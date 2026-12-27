@@ -1,0 +1,58 @@
+@font-face { font-family: "Grenze Gotisch"; font-weight: 600; font-display: swap; src: url("../fonts/grenze-gotisch-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Grenze"; font-weight: 400; font-display: swap; src: url("../fonts/grenze-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Grenze"; font-weight: 600; font-display: swap; src: url("../fonts/grenze-latin-600-normal.woff2") format("woff2"); }
+
+:root {
+  --ground: #0b1013;
+  --raised: #182126;
+  --edge: #2c3a40;
+  --bone: #ebe2cd;
+  --bone-dim: #a9a797;
+  --title: "Grenze Gotisch", serif;
+  --text: "Grenze", Georgia, serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--ground);
+  color: var(--bone);
+  font: 400 16px/1.3 var(--text);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  position: fixed;
+  inset: 0;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--bone); outline-offset: 2px; }
+
+.app {
+  height: 100%;
+  max-width: 430px;
+  max-height: 932px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+
+.rotate { display: none; }
+/* Phones only: a short, wide desktop window keeps the normal layout. */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .app { display: none; }
+  .rotate { display: grid; place-items: center; height: 100%; font: 600 26px/1.2 var(--title); }
+}

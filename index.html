@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Bonewright</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="description" content="A dark fantasy card game about building a character piece by piece.">
+  <meta name="theme-color" content="#0b1013">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Bonewright">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preload" href="fonts/grenze-gotisch-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/cards.css">
+  <link rel="stylesheet" href="css/showcase.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <span id="version"></span>
+      <span id="fps" class="fps">Measuring…</span>
+    </header>
+    <main class="main">
+      <section id="stage" class="stage" aria-label="Card at full size">
+        <div id="holder" class="holder"></div>
+        <canvas id="embers" class="embers" hidden></canvas>
+      </section>
+      <section id="grid" class="grid" aria-label="Cards at thumbnail size" hidden></section>
+      <p id="toast" class="toast" role="status"></p>
+    </main>
+    <nav class="controls" aria-label="Showcase controls">
+      <div id="rarities" class="row"></div>
+      <div class="row">
+        <button id="kind" class="tool" type="button"><span></span></button>
+        <button id="size" class="tool" type="button"><span></span></button>
+        <button id="tilt" class="tool" type="button"><span></span></button>
+        <button id="effects" class="tool" type="button"><span></span></button>
+      </div>
+    </nav>
+  </div>
+  <div class="rotate">
+    <p>Turn your phone upright to play.</p>
+  </div>
+</body>
+</html>
