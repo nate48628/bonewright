@@ -2,41 +2,49 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { CARDS } from '../data/cards.js';
+import { EFFECTS } from '../data/effects.js';
 import { RARITIES, SLOT_NAMES } from '../data/theme.js';
 import { PART_MULTIPLIER } from '../data/balance.js';
 
 const root = new URL('../', import.meta.url);
-const files = (dir) => readdirSync(new URL(dir, root), { recursive: true, withFileTypes: true })
-  .filter((f) => f.isFile() && /\.(js|css|svg|png|webp|woff2)$/.test(f.name))
-  .map((f) => `${f.parentPath ?? f.path}/${f.name}`.split(`${root.pathname}`).pop().replace(/\/+/g, '/'));
+const files = (dir) => readdirSync(new URL(dir, root), { recursive: true }).map((f) => `${dir}/${f}`);
 
 test('every file the game needs is saved for offline play', () => {
-  // Run only the two lists at the top of the service worker.
-  const source = readFileSync(new URL('sw.js', root), 'utf8').split('self.addEventListener')[0];
-  const listed = new Set(new Function(`${source}; return [...CODE, ...MEDIA];`)());
-  for (const dir of ['js', 'css', 'data', 'art', 'fonts', 'icons']) {
-    for (const file of files(dir)) assert.ok(listed.has(file), `${file} is missing from sw.js`);
-  }
-  for (const file of listed) assert.ok(existsSync(new URL(file, root)), `sw.js lists ${file}, which does not exist`);
+  const source = readFileSync(new URL('sw.js', root), 'utf8');
+  const core = new Function(`${source.slice(source.indexOf('const CORE'), source.indexOf('];') + 2)} return CORE;`)();
+  const needed = ['js', 'css', 'data', 'fonts', 'icons'].flatMap(files).filter((f) => /\.(js|css|woff2|png)$/.test(f));
+  for (const f of needed) assert.ok(core.includes(f), `${f} is missing from sw.js`);
+  for (const f of core) assert.ok(existsSync(new URL(f, root)), `sw.js lists ${f}, which does not exist`);
+  const art = files('art').filter((f) => /\.(webp|png|svg|jpe?g)$/.test(f)).map((f) => f.slice(4)).sort();
+  assert.deepEqual(JSON.parse(readFileSync(new URL('art/list.json', root), 'utf8')), art, 'run: node tools/art-list.mjs');
 });
 
-test('every card is well formed and its art exists', () => {
-  assert.equal(new Set(CARDS.map((c) => c.id)).size, CARDS.length, 'card ids must be unique');
-  for (const card of CARDS) {
-    assert.ok(RARITIES.some((r) => r.id === card.rarity), card.id);
-    assert.ok(existsSync(new URL(card.art.subject, root)) && existsSync(new URL(card.art.background, root)), `${card.id} art`);
-    if (card.kind === 'part') assert.ok(card.slot in SLOT_NAMES, card.id);
-    else assert.ok(card.slots.length && card.slots.every((s) => s in SLOT_NAMES), card.id);
-  }
-});
-
-test('the showcase has a body part and an ability for each rarity', () => {
-  for (const { id } of RARITIES) {
-    for (const kind of ['part', 'ability']) assert.ok(CARDS.some((c) => c.rarity === id && c.kind === kind), `${id} ${kind}`);
+test('there are 100 cards: half parts, half abilities, spread evenly over slots', () => {
+  const wanted = { common: 32, uncommon: 28, rare: 20, epic: 12, legendary: 8 };
+  assert.equal(CARDS.length, 100);
+  assert.equal(new Set(CARDS.map((c) => c.id)).size, 100);
+  assert.equal(new Set(CARDS.map((c) => c.name)).size, 100);
+  for (const [rarity, total] of Object.entries(wanted)) {
+    const parts = CARDS.filter((c) => c.rarity === rarity && c.kind === 'part');
+    assert.equal(parts.length, total / 2, rarity);
+    assert.equal(CARDS.filter((c) => c.rarity === rarity && c.kind === 'ability').length, total / 2, rarity);
+    const perSlot = Object.keys(SLOT_NAMES).map((s) => parts.filter((c) => c.slot === s).length);
+    assert.ok(Math.max(...perSlot) - Math.min(...perSlot) <= 1, `${rarity}: ${perSlot}`);
   }
 });
 
-test('rarities have different icons and rising multipliers', () => {
+test('every card is well formed and has its pictures', () => {
+  for (const c of CARDS) {
+    for (const dir of ['', 'small/']) for (const f of [c.art.subject, c.art.background]) assert.ok(existsSync(new URL(`art/${dir}${f}.webp`, root)), `${c.id}: ${dir}${f}`);
+    if (c.kind === 'part') assert.ok(c.slot in SLOT_NAMES && Object.values(c.stats).every((v) => v >= 0), c.id);
+    else {
+      assert.ok(c.slots.length && c.slots.every((s) => s in SLOT_NAMES) && c.power > 0 && c.cooldown >= 0, c.id);
+      if (c.effect) assert.ok(c.effect[0] in EFFECTS && !EFFECTS[c.effect[0]](...c.effect.slice(1)).includes('undefined'), c.id);
+    }
+  }
+});
+
+test('rarities have different icons and the agreed multipliers', () => {
   assert.equal(new Set(RARITIES.map((r) => r.icon)).size, 5);
   assert.deepEqual(RARITIES.map((r) => PART_MULTIPLIER[r.id]), [1, 1.15, 1.35, 1.6, 2]);
 });

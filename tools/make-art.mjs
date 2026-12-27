@@ -4,10 +4,13 @@
 // your own art, replace a file in art/ and do not run this again for that card.
 //
 //   node tools/make-art.mjs [card-id ...]      (needs Playwright with Chromium)
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { INK, reseed, between, pen, form, scratch, blob, spiral, eye, stitches, tree, grave, curlHill, sky, ground } from './ink.mjs';
+import { SUBJECTS, SCENES, TALL } from './art-more.mjs';
+import { writeList } from './art-list.mjs';
+import { CARDS } from '../data/cards.js';
 
 const OUT = fileURLToPath(new URL('../art/', import.meta.url));
 const only = process.argv.slice(2);
@@ -151,6 +154,17 @@ card('last-sunfall', 700,
       pen('238,560 214,590 220,620', { w: 5 }) + form('218,630 250,612 286,628 300,652 204,654', '#1d0607', { w: 6 });
   });
 
+// ===== everything from art-more.mjs =====
+const seedOf = (id) => [...id].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7);
+for (const [id, draw] of Object.entries(SUBJECTS)) {
+  if (only.length && !only.includes(id)) continue;
+  reseed(seedOf(id)); pictures.push([id, TALL.has(id) ? 700 : 500, draw(), false]);
+}
+for (const [id, [h, draw]] of Object.entries(SCENES)) {
+  if (only.length && !only.includes(id)) continue;
+  reseed(seedOf(id)); pictures.push([id, h, draw(), true]);
+}
+
 // ===== print =====
 // Watercolour mottling and slightly rough edges, baked into the picture.
 const paper = `<filter id="paper" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
@@ -158,22 +172,33 @@ const paper = `<filter id="paper" x="-5%" y="-5%" width="110%" height="110%" col
 <feTurbulence type="fractalNoise" baseFrequency=".014 .02" numOctaves="4" seed="9"/><feColorMatrix values="0 0 0 0 .1  0 0 0 0 .06  0 0 0 0 .1  0 0 0 1.5 -.72" result="wash"/><feComposite in="wash" in2="art" operator="in" result="wash2"/>
 <feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="2"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 .95  0 0 0 0 .85  0 0 0 1 -.6"/><feComposite in2="art" operator="in" result="grain"/>
 <feMerge><feMergeNode in="art"/><feMergeNode in="wash2"/><feMergeNode in="grain"/></feMerge></filter>`;
-mkdirSync(OUT, { recursive: true });
+mkdirSync(OUT + 'small', { recursive: true });
 const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch();
 const page = await browser.newPage();
-for (const [name, h, body, opaque] of pictures) {
-  const W = opaque ? 720 : 860, H = Math.round((W * h) / 500);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 ${h}" width="${W}" height="${H}"><defs>${paper}</defs><g filter="url(#paper)">${opaque ? `<g transform="translate(-12 -${h * 0.024}) scale(1.048)">${body}</g>` : body}</g></svg>`;
-  const data = await page.evaluate(async ([svg, W, H]) => {
+// Full size for the focused card, and a small copy so grids stay light.
+async function bake([name, h, body, opaque]) {
+  const W = opaque ? 720 : 780, H = Math.round((W * h) / 500);
+  const inner = opaque ? `<g transform="translate(-12 -${h * 0.024}) scale(1.048)">${body}</g>` : body;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 ${h}" width="${W}" height="${H}"><defs>${paper}</defs><g filter="url(#paper)">${inner}</g></svg>`;
+  const [big, small] = await page.evaluate(async ([svg, W, H]) => {
     const img = new Image();
     img.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
     await img.decode();
-    const c = Object.assign(document.createElement('canvas'), { width: W, height: H });
-    c.getContext('2d').drawImage(img, 0, 0, W, H);
-    return c.toDataURL('image/webp', 0.82).split(',')[1];
+    return [1, 0.4].map((k) => {
+      const c = Object.assign(document.createElement('canvas'), { width: W * k, height: Math.round(H * k) });
+      const g = c.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL('image/webp', 0.8).split(',')[1];
+    });
   }, [svg, W, H]);
-  writeFileSync(`${OUT}${name}.webp`, Buffer.from(data, 'base64'));
+  writeFileSync(`${OUT}${name}.webp`, Buffer.from(big, 'base64'));
+  writeFileSync(`${OUT}small/${name}.webp`, Buffer.from(small, 'base64'));
 }
+for (const picture of pictures) await bake(picture);
 await browser.close();
+writeList();
+const missing = CARDS.filter((c) => !readdirSync(OUT).includes(`${c.id}.webp`)).map((c) => c.id);
+if (missing.length) console.log('no picture yet for:', missing.join(', '));
 console.log(`${pictures.length} pictures written to ${OUT}`);

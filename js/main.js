@@ -1,169 +1,92 @@
-// Milestone 1: the card showcase.
-import { CARDS } from '../data/cards.js';
-import { GAME, RARITIES } from '../data/theme.js';
-import { createCard, describe, el, rarityIcon, rarityOf } from './ui/card.js';
-import { CardMotion } from './ui/motion.js';
-import { Embers } from './ui/particles.js';
-import { startFps } from './ui/fps.js';
-import { settings, setSetting } from './settings.js';
-import { startTilt, stopTilt, tilt } from './tilt.js';
+import { game } from './store.js';
+import { wake } from './audio.js';
+import { packCount } from './core/game.js';
+import { button, toast } from './ui/dom.js';
+import { el } from './ui/card.js';
+import { detailsOpen } from './ui/details.js';
+import { quality, watchFrames } from './ui/quality.js';
+import { Reveal } from './ui/reveal.js';
+import { battleScreen, characterScreen, collectionScreen, packsScreen } from './ui/screens.js';
 
-const $ = (id) => document.getElementById(id);
-const stage = $('stage');
-const holder = $('holder');
-const grid = $('grid');
-const embers = new Embers($('embers'));
-const motion = new CardMotion(stage, embers);
-const view = { rarity: 'legendary', kind: 'part', grid: false };
-let shownKey = '';
-// Turned on for this visit when the phone cannot keep up with full effects.
-let lite = false;
-let slowSeconds = 0;
+const TABS = [
+  { id: 'packs', name: 'Packs', icon: 'M5 3h14v4H5zM5 8.5h14V21H5zM12 11.5l2.6 3.2L12 18l-2.6-3.3z', screen: () => packsScreen({ onOpen: (type) => reveal.startTear(type) }) },
+  { id: 'character', name: 'Character', icon: 'M12 2c4.500 0 7 3 7 7.500V15l-3 2v5H8v-5l-3-2V9.500C5 5 7.500 2 12 2zM8 10v2.500h3V10zM13 10v2.500h3V10z', screen: characterScreen },
+  { id: 'battle', name: 'Battle', icon: 'M3 2l4 1 7.500 9-2 2L3.500 6zM21 2l-4 1L5.500 16.500l-2-1-1.500 1.500L4 19l-1 2 1 1 2-1 2 2 1.500-1.500-1-2L20.500 6zM15.500 14.500l1.500-1.500 4.500 5 .5 4-4-.5z', screen: battleScreen },
+  { id: 'collection', name: 'Collection', icon: 'M3 3h5.500v7.500H3zM10 3h5.500v7.500H10zM17 3h4v7.500h-4zM3 12.500h5.500V21H3zM10 12.500h5.500V21H10zM17 12.500h4V21h-4z', screen: collectionScreen },
+];
+let tab = TABS[0];
+const view = document.getElementById('view');
+const nav = document.getElementById('tabs');
 
-const current = () => CARDS.find((c) => c.rarity === view.rarity && c.kind === view.kind);
-
-function buildControls() {
-  for (const rarity of RARITIES) {
-    const button = el('button', 'pick', rarityIcon(rarity), el('span', '', rarity.name));
-    button.type = 'button';
-    button.dataset.rarity = rarity.id;
-    button.style.setProperty('--rarity', rarity.color);
-    button.addEventListener('click', () => {
-      view.rarity = rarity.id;
-      render();
-    });
-    $('rarities').append(button);
-  }
-  for (const kind of ['part', 'ability']) {
-    for (const rarity of RARITIES) {
-      const card = CARDS.find((c) => c.rarity === rarity.id && c.kind === kind);
-      const button = el('button', 'thumb', createCard(card, 'thumb'));
-      button.type = 'button';
-      button.setAttribute('aria-label', `${card.name}, ${rarity.name}, ${describe(card)}`);
-      button.addEventListener('click', () => {
-        Object.assign(view, { rarity: rarity.id, kind, grid: false });
-        render();
-      });
-      grid.append(button);
-    }
-  }
+function tabIcon(d) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', d);
+  path.setAttribute('fill-rule', 'evenodd');
+  svg.append(path);
+  return svg;
 }
 
-function setButton(id, label, pressed) {
-  $(id).querySelector('span').textContent = label;
-  if (pressed !== undefined) $(id).setAttribute('aria-pressed', pressed);
+function renderTabs() {
+  const packs = packCount(game.state);
+  nav.replaceChildren(...TABS.map((t) => {
+    const b = button([tabIcon(t.icon), el('span', '', t.name)], () => {
+      tab = t;
+      render(true);
+    }, 'tab');
+    if (t.id === 'packs' && packs) b.append(el('span', 'tab__badge', packs > 99 ? '99+' : String(packs)));
+    b.setAttribute('aria-current', t === tab ? 'page' : 'false');
+    return b;
+  }));
 }
 
-function render() {
-  document.documentElement.classList.toggle('low-effects', settings.lowEffects);
-  document.documentElement.classList.toggle('lite', lite);
-  stage.hidden = view.grid;
-  grid.hidden = !view.grid;
-  $('rarities').hidden = view.grid;
-  $('kind').disabled = view.grid;
-
-  setButton('kind', view.kind === 'part' ? 'See ability' : 'See body part');
-  setButton('size', view.grid ? 'Full size' : 'Thumbnails');
-  setButton('tilt', tilt.active ? 'Tilt on' : 'Tilt off', tilt.active);
-  setButton('effects', settings.lowEffects ? 'Low effects' : lite ? 'Auto effects' : 'Full effects', !settings.lowEffects);
-  for (const b of $('rarities').children) b.setAttribute('aria-pressed', b.dataset.rarity === view.rarity);
-
-  const card = current();
-  if (view.grid) {
-    motion.setCard(null);
-    shownKey = '';
-  } else {
-    const key = `${card.id}|${settings.lowEffects}`;
-    if (key !== shownKey) {
-      const node = createCard(card);
-      node.classList.add('is-arriving');
-      holder.replaceChildren(node);
-      motion.setCard(node, card);
-      shownKey = key;
-    }
-  }
-  stage.style.setProperty('--rarity', rarityOf(card).color);
-  embers.setActive(!view.grid && card.rarity === 'legendary' && !settings.lowEffects && !lite);
+function render(fresh = false) {
+  const scroller = () => view.querySelector('.grid, .loadout');
+  const top = fresh ? 0 : scroller()?.scrollTop ?? 0;
+  view.replaceChildren(tab.screen());
+  if (top && scroller()) scroller().scrollTop = top;
+  renderTabs();
 }
 
-let toastTimer;
-function toast(text) {
-  $('toast').textContent = text;
-  $('toast').classList.add('is-shown');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $('toast').classList.remove('is-shown'), 4500);
-}
-
-const TILT_HELP = {
-  insecure: 'Tilt needs an https:// address. Drag the card instead.',
-  denied: 'Motion access was not allowed. Close the page fully and reopen it to be asked again.',
-  missing: 'No motion sensor found. Drag the card instead.',
-};
-
-async function toggleTilt() {
-  if (tilt.active) {
-    stopTilt();
-  } else {
-    const result = await startTilt();
-    if (result !== 'on') toast(TILT_HELP[result]);
-  }
-  render();
-}
-
-function step(by) {
-  const i = RARITIES.findIndex((r) => r.id === view.rarity);
-  view.rarity = RARITIES[(i + by + RARITIES.length) % RARITIES.length].id;
-  render();
-}
-
-const toggleKind = () => {
-  view.kind = view.kind === 'part' ? 'ability' : 'part';
-  render();
-};
-const toggleSize = () => {
-  view.grid = !view.grid;
-  render();
-};
-const toggleEffects = () => {
-  setSetting('lowEffects', !settings.lowEffects);
-  render();
-};
-
-buildControls();
-$('kind').addEventListener('click', toggleKind);
-$('size').addEventListener('click', toggleSize);
-$('effects').addEventListener('click', toggleEffects);
-$('tilt').addEventListener('click', toggleTilt);
-$('version').textContent = `${GAME.title} ${GAME.version}`;
+const reveal = new Reveal({ onDone: () => render() });
+game.onChange(() => {
+  if (!reveal.active) render();
+});
+game.onSaveError = () => toast('Your phone refused to save, so nothing was changed. Free some storage and try again.');
+window.addEventListener('render', () => render());
 
 window.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const key = e.key.toLowerCase();
-  if (key === 't') toggleSize();
-  else if (key === 'e') toggleEffects();
-  else if (!view.grid && key === 'arrowright') step(1);
-  else if (!view.grid && key === 'arrowleft') step(-1);
-  else if (!view.grid && (key === 'arrowup' || key === 'arrowdown')) toggleKind();
-  else return;
-  e.preventDefault();
+  if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+  if (reveal.active) {
+    if (reveal.key(e)) e.preventDefault();
+    return;
+  }
+  const n = Number(e.key);
+  if (n >= 1 && n <= TABS.length) {
+    tab = TABS[n - 1];
+    render(true);
+  }
 });
 
-new ResizeObserver(() => {
-  motion.measure();
-  if (embers.on) embers.resize();
-}).observe(stage);
+// Sound may only start after a tap, and phones pause it in the background.
+for (const type of ['pointerup', 'keydown']) window.addEventListener(type, wake, { passive: true });
 
 // iPhones ignore the viewport zoom limit, so block pinch zoom here too.
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-startFps($('fps'), (fps) => {
-  if (lite || settings.lowEffects || view.grid) return;
-  slowSeconds = fps < 45 ? slowSeconds + 1 : 0;
-  if (slowSeconds < 3) return;
-  lite = true;
-  render();
-});
-render();
+quality.apply();
+watchFrames(() => reveal.active || detailsOpen);
+render(true);
+if (game.testMode) import('./dev/panel.js').then((m) => m.startTestMode());
+if (game.problem === 'blocked') toast('This browser is blocking storage, so progress cannot be saved here.');
+else if (game.problem) toast('Your save was damaged, so a new game was started. The old file was kept.');
+if (game.state.reveal) reveal.resume();
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+navigator.storage?.persist?.().catch(() => {});
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then((r) => r.active?.postMessage('save-art')).catch(() => {});
+}

@@ -1,14 +1,19 @@
-// Embers for the focused Legendary card. One canvas, one pre-drawn sprite.
+// Embers for the focused Epic or Legendary card. One canvas, one sprite each.
 const COUNT = 24;
 
-function makeSprite() {
+const TINTS = {
+  legendary: ['#fff6d0', '#ffc648', 'rgba(255,120,20,0)'],
+  epic: ['#fff0ff', '#f08cff', 'rgba(150,40,255,0)'],
+};
+
+function makeSprite(colours) {
   const c = document.createElement('canvas');
   c.width = c.height = 32;
   const g = c.getContext('2d');
   const fill = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-  fill.addColorStop(0, '#fff6d0');
-  fill.addColorStop(0.25, '#ffc648');
-  fill.addColorStop(1, 'rgba(255,120,20,0)');
+  fill.addColorStop(0, colours[0]);
+  fill.addColorStop(0.25, colours[1]);
+  fill.addColorStop(1, colours[2]);
   g.fillStyle = fill;
   g.fillRect(0, 0, 32, 32);
   return c;
@@ -18,7 +23,8 @@ export class Embers {
   constructor(canvas) {
     this.canvas = canvas;
     this.g = canvas.getContext('2d');
-    this.sprite = makeSprite();
+    this.sprites = Object.fromEntries(Object.entries(TINTS).map(([k, v]) => [k, makeSprite(v)]));
+    this.sprite = this.sprites.legendary;
     this.on = false;
     this.list = Array.from({ length: COUNT }, () => this.spawn({}, true));
   }
@@ -43,7 +49,8 @@ export class Embers {
     this.g.globalCompositeOperation = 'lighter';
   }
 
-  setActive(on) {
+  setActive(on, tint = 'legendary') {
+    this.sprite = this.sprites[tint];
     this.on = on;
     this.canvas.hidden = !on;
     if (on) this.resize();

@@ -1,5 +1,7 @@
 import { RARITIES, SLOT_NAMES } from '../../data/theme.js';
 import { PART_MULTIPLIER } from '../../data/balance.js';
+import { effectText } from '../../data/effects.js';
+import { powerAt, statsAt } from '../core/game.js';
 import { FOILS } from './foil.js';
 
 export const rarityOf = (card) => RARITIES.find((r) => r.id === card.rarity);
@@ -39,16 +41,19 @@ function depth(node, amount) {
   return node;
 }
 
-const slotList = (card) => card.slots.map((s) => SLOT_NAMES[s].toLowerCase()).join(' or ');
+export const artUrl = (name, small = false) => `art/${small ? 'small/' : ''}${name}.webp`;
+
+export const slotList = (card) => card.slots.map((s) => SLOT_NAMES[s].toLowerCase()).join(' or ');
 
 export function describe(card) {
   return card.kind === 'part' ? `${SLOT_NAMES[card.slot]} part` : 'Ability';
 }
 
-function numbers(card) {
+function numbers(card, level) {
+  const stats = card.stats && statsAt(card, level);
   const pairs = card.kind === 'part'
-    ? [['Health', card.stats.health], ['Attack', card.stats.attack], ['Defense', card.stats.defense], ['Speed', card.stats.speed]]
-    : [['Power', card.power], ['Cooldown', `${card.cooldown} ${card.cooldown === 1 ? 'turn' : 'turns'}`]];
+    ? [['Health', stats.health], ['Attack', stats.attack], ['Defense', stats.defense], ['Speed', stats.speed]]
+    : [['Power', powerAt(card, level)], ['Cooldown', card.cooldown ? `${card.cooldown} ${card.cooldown === 1 ? 'turn' : 'turns'}` : 'None']];
   const list = el('dl', 'card__numbers');
   for (const [label, value] of pairs) list.append(el('div', '', el('dt', '', label), el('dd', '', String(value))));
   return list;
@@ -56,7 +61,7 @@ function numbers(card) {
 
 function rules(card) {
   if (card.kind === 'part') return [el('p', '', `Attached abilities deal ×${PART_MULTIPLIER[card.rarity]} damage.`)];
-  return [card.effect ? el('p', '', card.effect.text) : null, el('p', 'card__fits', `Fits ${slotList(card)}.`)];
+  return [card.effect ? el('p', '', effectText(card.effect)) : null, el('p', 'card__fits', `Fits ${slotList(card)}.`)];
 }
 
 // Frame shapes are painted over the picture instead of clipping it, because a
@@ -85,12 +90,12 @@ function foil(name, full, amount) {
 }
 
 /** mode 'full' has every layer and the rules text. 'thumb' is static. */
-export function createCard(card, mode = 'full') {
+export function createCard(card, mode = 'full', { level = 1, known = true } = {}) {
   const rarity = rarityOf(card);
   const full = mode === 'full';
   const is = (id) => card.rarity === id;
-  const subject = depth(image(card.art.subject, 'card__subject'), -1.8);
-  const frame = el('div', 'card__window', depth(image(card.art.background, 'card__bg'), 1.6));
+  const subject = depth(image(artUrl(card.art.subject, !full), 'card__subject'), -1.8);
+  const frame = el('div', 'card__window', depth(image(artUrl(card.art.background, !full), 'card__bg'), 1.6));
   const body = el('div', 'card__body', el('div', 'card__glow'), el('div', 'card__plate'), frame);
 
   if (is('epic')) {
@@ -106,11 +111,11 @@ export function createCard(card, mode = 'full') {
     if (is('legendary')) body.append(el('div', 'card__filigree'));
   }
 
-  const info = el('div', 'card__info', el('h2', 'card__name', card.name));
-  if (full) info.append(el('p', 'card__type', `${rarity.name} · ${describe(card)}`), numbers(card), el('div', 'card__rules', ...rules(card)));
+  const info = el('div', 'card__info', el('h2', 'card__name', known ? card.name : 'Undiscovered'));
+  if (full) info.append(el('p', 'card__type', `${rarity.name} · ${describe(card)} · Level ${level}`), numbers(card, level), el('div', 'card__rules', ...rules(card).filter(Boolean)));
   body.append(info, el('div', 'card__gem', rarityIcon(rarity)));
 
-  const node = el('article', `card card--${mode} card--${card.rarity}`, body);
+  const node = el('article', `card card--${mode} card--${card.rarity}${known ? '' : ' card--unknown'}`, body);
   node.style.setProperty('--rarity', rarity.color);
   return node;
 }

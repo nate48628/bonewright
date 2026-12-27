@@ -1,0 +1,368 @@
+// Opening a pack: tear, flip each card from lowest to highest, summary.
+// The cards are rolled and saved in one step before the first animation, and
+// the place in the pack is saved at every flip.
+import { CARD_BY_ID } from '../../data/cards.js';
+import { MAX_LEVEL } from '../../data/balance.js';
+import { PACK_TYPES } from '../../data/odds.js';
+import { equip, openPack, packCount } from '../core/game.js';
+import { buzz, play } from '../audio.js';
+import { settings, setSetting } from '../settings.js';
+import { shareLegend } from '../share.js';
+import { game } from '../store.js';
+import { comparison } from './compare.js';
+import { createCard, el, rarityIcon, rarityOf } from './card.js';
+import { button, toast } from './dom.js';
+import { FocusCard } from './focus-card.js';
+import { paintRays } from './foil.js';
+import { quality } from './quality.js';
+
+// Milliseconds. build: suspense before the flip. rest: how long the finished
+// card holds the screen before taps count again.
+const PACE = {
+  common: { build: 0, flip: 200, rest: 0 },
+  uncommon: { build: 0, flip: 260, rest: 0 },
+  rare: { build: 450, flip: 560, rest: 150 },
+  epic: { build: 2100, flip: 700, rest: 900 },
+  legendary: { build: 5200, flip: 1000, rest: 1800 },
+};
+const isBig = (rarity) => rarity === 'epic' || rarity === 'legendary';
+
+export class Reveal {
+  constructor({ onDone }) {
+    this.onDone = onDone;
+    this.focus = new FocusCard({ onTap: () => this.tap() });
+    this.dark = el('div', 'fx fx--dark');
+    this.rays = el('canvas', 'fx-rays');
+    this.flash = el('div', 'fx fx--flash');
+    this.focus.node.prepend(this.dark, this.rays);
+    this.focus.node.append(this.flash);
+    this.count = el('p', 'reveal__count');
+    this.skipButton = button('', () => {
+      setSetting('skipAnimations', !settings.skipAnimations);
+      this.hurry();
+      this.renderTop();
+    }, 'chip');
+    this.soundButton = button('', () => {
+      setSetting('sound', !settings.sound);
+      this.renderTop();
+    }, 'chip');
+    this.info = el('div', 'info');
+    this.actions = el('div', 'actions');
+    this.body = el('div', 'reveal__body');
+    this.node = el('section', 'reveal', el('header', 'reveal__top', this.count, this.skipButton, this.soundButton), this.body, this.info, this.actions);
+    this.node.setAttribute('aria-label', 'Opening a pack');
+    this.running = new Set();
+    this.phase = 'closed';
+  }
+
+  get active() {
+    return this.phase !== 'closed';
+  }
+
+  open() {
+    document.getElementById('shell').inert = true;
+    if (!this.node.isConnected) document.querySelector('.app').append(this.node);
+    this.auto = false;
+    this.renderTop();
+  }
+
+  close() {
+    this.phase = 'closed';
+    this.focus.clear();
+    this.node.remove();
+    document.getElementById('shell').inert = false;
+    this.onDone();
+  }
+
+  renderTop() {
+    this.skipButton.textContent = settings.skipAnimations ? 'Animations off' : 'Animations on';
+    this.skipButton.setAttribute('aria-pressed', !settings.skipAnimations);
+    this.soundButton.textContent = settings.sound ? 'Sound on' : 'Sound off';
+    this.soundButton.setAttribute('aria-pressed', settings.sound);
+  }
+
+  // ---------- timing helpers: a tap ends whatever is playing ----------
+  hurry() {
+    this.hurried = true;
+    for (const stop of [...this.running]) stop();
+  }
+  wait(ms) {
+    if (this.hurried || ms <= 0) return Promise.resolve();
+    return new Promise((done) => {
+      const stop = () => {
+        clearTimeout(timer);
+        this.running.delete(stop);
+        done();
+      };
+      const timer = setTimeout(stop, ms);
+      this.running.add(stop);
+    });
+  }
+  animate(node, frames, options) {
+    const a = node.animate(frames, { fill: 'both', easing: 'ease-out', ...options });
+    const stop = () => {
+      if (a.playState === 'running') a.effect.getTiming().iterations === Infinity ? a.cancel() : a.finish();
+    };
+    this.running.add(stop);
+    if (this.hurried) stop();
+    return a.finished.catch(() => {}).finally(() => this.running.delete(stop));
+  }
+  clearEffects() {
+    for (const node of [this.dark, this.rays, this.flash, this.focus.holder]) for (const a of node.getAnimations()) a.cancel();
+  }
+
+  // ---------- 1. tear ----------
+  startTear(type) {
+    this.open();
+    this.phase = 'tear';
+    this.type = type;
+    this.count.textContent = PACK_TYPES[type].name;
+    const top = el('div', 'pack__top'), rest = el('div', 'pack__rest');
+    const pack = el('div', 'pack', rest, top);
+    const area = el('div', 'tear', el('div', 'tear__glow'), pack);
+    this.body.replaceChildren(area);
+    this.info.replaceChildren(el('p', 'info__status', 'Swipe across the top to tear it open.'));
+    this.actions.replaceChildren(button('Back', () => this.close()), button('Tear open', () => this.finishTear(top, rest, 1), 'button button--main'));
+    let from = null, progress = 0, side = 1;
+    const place = () => {
+      top.style.transformOrigin = side > 0 ? '100% 100%' : '0% 100%';
+      top.style.transform = `translateY(${-progress * 14}px) rotate(${side * progress * 13}deg)`;
+    };
+    area.addEventListener('pointerdown', (e) => {
+      if (this.phase !== 'tear') return;
+      from = e.clientX;
+      area.setPointerCapture(e.pointerId);
+    });
+    area.addEventListener('pointermove', (e) => {
+      if (from === null || this.phase !== 'tear') return;
+      const moved = e.clientX - from;
+      side = moved < 0 ? -1 : 1;
+      progress = Math.min(1, Math.abs(moved) / (pack.clientWidth * 0.8));
+      place();
+      if (progress === 1) this.finishTear(top, rest, side);
+    });
+    const release = () => {
+      from = null;
+      if (this.phase !== 'tear') return;
+      if (progress > 0.55) this.finishTear(top, rest, side);
+      else {
+        progress = 0;
+        place();
+      }
+    };
+    area.addEventListener('pointerup', release);
+    area.addEventListener('pointercancel', release);
+  }
+
+  async finishTear(top, rest, side) {
+    if (this.phase !== 'tear') return;
+    this.phase = 'busy';
+    // Rolled, added to the collection and saved here, before anything is shown.
+    const options = game.testMode && game.testRoll ? { roll: game.testRoll } : {};
+    if (!game.commit((s) => openPack(s, this.type, options))) {
+      this.close();
+      return;
+    }
+    this.hurried = false;
+    play('tear');
+    buzz([20, 30, 40]);
+    this.info.replaceChildren();
+    this.actions.replaceChildren();
+    const ms = settings.skipAnimations ? 120 : 520;
+    await Promise.all([
+      this.animate(top, [{ transform: top.style.transform || 'none', opacity: 1 }, { transform: `translate(${side * 160}px, -260px) rotate(${side * 70}deg)`, opacity: 0 }], { duration: ms, fill: 'forwards' }),
+      this.animate(rest, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(30%) scale(.9)', opacity: 0 }], { duration: ms, delay: ms * 0.3, fill: 'forwards' }),
+    ]);
+    this.resume();
+  }
+
+  // ---------- 2. cards ----------
+  resume() {
+    this.open();
+    this.showNext();
+  }
+
+  showNext() {
+    const { reveal } = game.state;
+    this.hurried = false;
+    this.clearEffects();
+    if (reveal.next >= reveal.cards.length) return this.showSummary();
+    this.index = reveal.next;
+    this.result = reveal.cards[this.index];
+    this.card = CARD_BY_ID.get(this.result.id);
+    const rarity = rarityOf(this.card);
+    if (this.focus.node.parentElement !== this.body) this.body.replaceChildren(this.focus.node);
+    this.count.textContent = `Card ${this.index + 1} of ${reveal.cards.length}`;
+    const back = el('div', `back back--${rarity.id}`, el('div', 'back__glow'), el('div', 'back__face'));
+    this.focus.showOther(back);
+    this.focus.node.style.setProperty('--rarity', rarity.color);
+    this.info.replaceChildren(el('p', 'info__status', isBig(rarity.id) ? 'Something stirs. Tap to reveal.' : 'Tap the card to flip it.'));
+    if (isBig(rarity.id)) this.auto = false;
+    this.actions.replaceChildren(
+      button('Flip all', () => {
+        this.auto = !isBig(rarity.id);
+        this.flip();
+      }),
+      button(isBig(rarity.id) ? 'Reveal' : 'Flip', () => this.flip(), 'button button--main'),
+    );
+    this.phase = 'back';
+    this.animate(this.focus.holder, [{ transform: 'translateY(26px) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: settings.skipAnimations || this.auto ? 90 : 190, fill: 'none' });
+    if (this.auto) this.flip();
+  }
+
+  async flip() {
+    if (this.phase !== 'back') return;
+    this.phase = 'busy';
+    // Marks this card as seen. It has been owned since the pack was torn.
+    if (!game.commit((s) => void (s.reveal.next = this.index + 1))) {
+      this.phase = 'back';
+      return;
+    }
+    const { id } = rarityOf(this.card);
+    const pace = PACE[id];
+    const { holder } = this.focus;
+    this.hurried = settings.skipAnimations;
+    this.actions.replaceChildren(button('Skip', () => this.hurry()));
+    if (isBig(id)) this.info.replaceChildren(el('p', 'info__status', ''));
+    if (id === 'rare') await this.buildRare(pace.build);
+    if (id === 'epic') await this.buildEpic(pace.build);
+    if (id === 'legendary') await this.buildLegendary(pace.build);
+
+    const half = this.hurried ? 60 : (this.auto ? 160 : pace.flip) / 2;
+    await holder.animate([{ transform: 'perspective(900px) rotateY(0)' }, { transform: 'perspective(900px) rotateY(90deg)' }], { duration: half, easing: 'ease-in' }).finished;
+    this.focus.show(this.card, this.result.level, { calm: true });
+    play(id);
+    if (id === 'rare') buzz(30);
+    if (id === 'epic') buzz([60, 40, 120]);
+    if (id === 'legendary') buzz([120, 60, 120, 60, 400]);
+    if (isBig(id) && !settings.lowEffects) this.animate(this.flash, [{ opacity: id === 'epic' ? 0.75 : 1 }, { opacity: 0 }], { duration: id === 'epic' ? 650 : 1300 });
+    await holder.animate([{ transform: `perspective(900px) rotateY(-90deg) scale(${isBig(id) ? 1.12 : 1})` }, { transform: 'perspective(900px) rotateY(0) scale(1)' }], { duration: half * (isBig(id) ? 1.6 : 1), easing: 'cubic-bezier(.2,.9,.3,1.1)' }).finished;
+    this.showResult();
+    await this.wait(this.auto ? 0 : pace.rest);
+    this.phase = 'face';
+    // The rays and darkness cost a lot to draw, so they leave once the card lands.
+    if (isBig(id)) for (const node of [this.rays, this.dark]) this.animate(node, [{ opacity: getComputedStyle(node).opacity }, { opacity: 0 }], { duration: 900 });
+    if (this.auto) {
+      await this.wait(330);
+      if (this.auto && this.phase === 'face') this.showNext();
+    }
+  }
+
+  async buildRare(ms) {
+    this.animate(this.focus.holder, [{ transform: 'scale(1)' }, { transform: 'scale(1.05)' }], { duration: ms, fill: 'none' });
+    await this.wait(this.auto ? 120 : ms);
+  }
+
+  startRays(ms) {
+    if (settings.lowEffects) return;
+    paintRays(this.rays, rarityOf(this.card).color);
+    this.animate(this.rays, [{ opacity: 0, transform: 'scale(.3) rotate(0deg)' }, { opacity: 1, transform: 'scale(1) rotate(50deg)' }], { duration: ms });
+  }
+
+  async buildEpic(ms) {
+    if (settings.lowEffects) ms = 700;
+    play('epicRise');
+    this.animate(this.dark, [{ opacity: 0 }, { opacity: 0.85 }], { duration: ms * 0.4 });
+    this.startRays(ms);
+    if (!settings.lowEffects) this.shake(ms, 5);
+    buzz([15, 200, 20, 160, 30, 120, 40, 80, 60]);
+    await this.wait(ms);
+  }
+
+  async buildLegendary(ms) {
+    if (settings.lowEffects) ms = 1200;
+    const beat = ms * 0.17;
+    this.animate(this.dark, [{ opacity: 0 }, { opacity: 0.97 }], { duration: beat });
+    // Three heartbeats in the dark, then the light breaks through.
+    for (let i = 0; i < 3 && !this.hurried; i++) {
+      play('heartbeat');
+      buzz([40, 160, 60]);
+      const size = 1 + 0.035 * (i + 1);
+      if (!settings.lowEffects) this.animate(this.focus.holder, [{ transform: 'scale(1)' }, { transform: `scale(${size})`, offset: 0.18 }, { transform: 'scale(1)', offset: 0.36 }, { transform: `scale(${size})`, offset: 0.5 }, { transform: 'scale(1)' }], { duration: beat * 0.9, fill: 'none' });
+      await this.wait(beat);
+    }
+    if (this.hurried) return;
+    play('legendaryRise');
+    const rise = ms - beat * 3;
+    this.startRays(rise);
+    if (!settings.lowEffects) this.shake(rise, 9);
+    await this.wait(rise);
+  }
+
+  shake(ms, size) {
+    const steps = Math.round(ms / 45);
+    const frames = Array.from({ length: steps }, (_, i) => {
+      const s = (i / steps) ** 2 * size;
+      return { transform: `translate(${((i % 2) * 2 - 1) * s}px, ${Math.sin(i * 1.7) * s * 0.6}px) scale(${1 + (i / steps) * 0.07})` };
+    });
+    this.animate(this.focus.holder, frames, { duration: ms, easing: 'linear', fill: 'none' });
+  }
+
+  outcome(result) {
+    if (result.shards) return `+${result.shards.toLocaleString()} shards`;
+    return result.isNew ? 'New' : `Level ${result.level}`;
+  }
+
+  showResult() {
+    const { result, card } = this;
+    const { id } = card;
+    const status = result.shards ? `Already level ${MAX_LEVEL}: +${result.shards.toLocaleString()} shards` : result.isNew ? 'New card' : `Upgraded to level ${result.level} (+5%)`;
+    if (result.shards) play('shards');
+    const pull = card.rarity === 'legendary' ? game.state.legends.find((l) => l.id === id && l.pack === game.state.reveal.pack) : null;
+    const { equipped, node } = comparison(game.state, id);
+    this.info.replaceChildren(el('p', `info__status ${result.isNew ? 'is-new' : ''}`, status), node);
+    const last = this.index + 1 === game.state.reveal.cards.length;
+    this.actions.replaceChildren(
+      equipped ? Object.assign(button('Equipped', () => {}), { disabled: true }) : button('Equip now', () => {
+        if (!game.commit((s) => equip(s, id))) return;
+        this.auto = false;
+        play('equip');
+        this.showResult();
+      }),
+      ...(pull ? [button('Share', () => shareLegend(pull).catch(() => toast('The picture could not be made.')))] : []),
+      button(last ? 'See all 10' : 'Next card', () => this.tap(), 'button button--main'),
+    );
+  }
+
+  tap() {
+    if (this.phase === 'back') this.flip();
+    else if (this.phase === 'busy') this.hurry();
+    else if (this.phase === 'face') this.showNext();
+  }
+
+  // ---------- 3. summary ----------
+  showSummary() {
+    this.phase = 'summary';
+    this.focus.clear();
+    const { reveal } = game.state;
+    this.count.textContent = `Pack ${reveal.pack}`;
+    const best = [...reveal.cards].reverse();
+    const grid = el('div', 'summary', ...best.map((r) => {
+      const card = CARD_BY_ID.get(r.id);
+      const cell = el('div', 'summary__cell', createCard(card, 'thumb', { level: r.level }), el('span', r.isNew ? 'is-new' : '', this.outcome(r)));
+      return cell;
+    }));
+    this.body.replaceChildren(grid);
+    const fresh = reveal.cards.filter((c) => c.isNew).length;
+    const shards = reveal.cards.reduce((a, c) => a + c.shards, 0);
+    const ups = reveal.cards.filter((c) => !c.isNew && !c.shards).length;
+    this.info.replaceChildren(el('p', 'info__status', [fresh && `${fresh} new`, ups && `${ups} upgraded`, shards && `+${shards.toLocaleString()} shards`].filter(Boolean).join(', ')));
+    const finish = () => game.commit((s) => void (s.reveal = null));
+    const left = packCount(game.state);
+    this.actions.replaceChildren(
+      button('Done', () => finish() && this.close(), left ? 'button' : 'button button--main'),
+      ...(left ? [button(`Open another (${left})`, () => {
+        if (!finish()) return;
+        this.startTear(game.state.packs[this.type] ? this.type : Object.keys(PACK_TYPES).find((t) => game.state.packs[t]));
+      }, 'button button--main')] : []),
+    );
+  }
+
+  key(e) {
+    if (e.key !== ' ' && e.key !== 'Enter' && e.key !== 'ArrowRight') return false;
+    if (document.activeElement?.closest?.('.reveal button') && e.key !== 'ArrowRight') return false;
+    if (this.phase === 'tear') this.actions.lastChild.click();
+    else this.tap();
+    return true;
+  }
+}

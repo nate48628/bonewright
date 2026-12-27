@@ -5,7 +5,8 @@ CSS and JavaScript modules, with no framework, build step, accounts or purchases
 "Bonewright" is a placeholder title: change it in `data/theme.js`, `index.html`
 and `manifest.webmanifest`.
 
-**Status: Milestone 1 of 5, the card showcase.**
+**Status: Milestone 2 of 5. Pack opening, 100 cards, collection, shop and saving.
+The character builder comes next, then battles.**
 
 ## Run it on a computer
 
@@ -17,10 +18,9 @@ Then open http://localhost:8000. Any other static file server works too.
 
 | Key | Action |
 | --- | --- |
-| Left / Right | Change rarity |
-| Up / Down | Switch between body part and ability |
-| T | Thumbnails or full size |
-| E | Full or low effects |
+| 1 to 4 | Switch tab |
+| Space, Enter or Right | Tear the pack, flip, skip an animation, next card |
+| Escape | Close a panel |
 
 ## Test it on a phone
 
@@ -36,7 +36,8 @@ is exempt, but only on the same device.)
    on your phone.
 
 Each push to `main` updates the site. The game loads new code when it is opened
-online. Replaced art shows the second time you open it.
+online. Replaced art shows the second time you open it. For offline play, open the
+game once online and leave it open for a minute while it saves the art (about 9 MB).
 
 ### Same Wi-Fi (quick look only)
 
@@ -48,42 +49,66 @@ and dragging work. Tilt, installation and offline play do not, as this is not HT
 - **iPhone:** in Safari, Share > Add to Home Screen.
 - **Android:** in Chrome, menu > Add to Home screen > Install.
 
-On iPhone the installed app keeps its own storage, separate from Safari. Once
-saving arrives, play in one place or move progress with export and import.
+On iPhone the installed app keeps its own storage, separate from Safari. Play in
+one place, or move your game with Export and Import in Settings.
 
 ### Tilt
 
-Tap **Tilt off** to turn it on. iPhones ask for motion access. If you refuse,
+Turn on **Tilt to move foil** in Settings. iPhones ask for motion access. If you refuse,
 close the page fully and reopen it to be asked again.
 
 ### Frame rate
 
-The counter at the top right shows the average and the slowest frame over the
-last second. The aim is 60 fps. iPhones in Low Power Mode are capped at 30 fps.
-After three seconds below 45 fps, the game drops some effects for that visit and
-the button reads **Auto effects**.
+Test mode shows the average and the slowest frame over the last second. The aim
+is 60 fps. iPhones in Low Power Mode are capped at 30 fps. After three seconds
+below 45 fps on a large card, the game drops some effects for that visit.
+
+## Saving
+
+The game is kept in the browser's local storage. A pack is rolled, added to the
+collection and saved in one step before its first animation, so closing the game
+never loses or rerolls a card: reopening it continues at the next unflipped card.
+
+## Odds
+
+`data/odds.js` holds the odds, and the in-game odds page is calculated from the
+same numbers. Every card is an independent roll in `js/core/packs.js`. The tests
+simulate a million cards for each pack type and check that no normal code path
+can choose a rarity.
+
+## Test mode
+
+Open Settings and tap the version number seven times. Test mode can force a
+rarity, add packs and shards, and unlock every card. It has its own save and
+never touches the real game. Its code is in `js/dev/`.
 
 ## Change the art and numbers
 
 | File | Contents |
 | --- | --- |
 | `data/theme.js` | Title, rarity names, colours, icons |
-| `data/cards.js` | Cards and the art files they use |
+| `data/cards.js` | All 100 cards and the art they use |
+| `data/effects.js` | What ability effects do, in words |
+| `data/odds.js` | Pack size and odds |
 | `data/balance.js` | Balance numbers |
-| `art/` | A background and a transparent subject for each card |
+| `art/` | Card backgrounds and transparent subjects, `shop.webp`, `pack.webp`, `card-back.webp` |
+| `art/small/` | The same card art at 40% size, for grids |
 
-Replace a file in `art/`, or point a card at a new SVG, PNG or WebP. Add new
-files to the lists in `sw.js`, or they will be missing offline: the tests check
-this. `node tools/make-art.mjs` drew
-the placeholders and overwrites them if run. It needs Playwright, but the game
-does not.
+Replace a WebP file in `art/` with one of the same name and shape, and its copy in
+`art/small/` too. After adding or removing files, run `node tools/art-list.mjs`,
+or they will be missing offline: the tests check this.
+
+`node tools/make-art.mjs [name ...]` drew the card placeholders and
+`node tools/make-shop.mjs` the shop and pack. Both overwrite what is there, and
+need Playwright. The game itself does not.
 
 ## Art direction
 
 - **Cards:** hand-drawn gothic cartoon. Wobbly ink, cross-hatching, loose colour
   washes, crooked shapes and big hollow eyes.
-- **Outside the cards:** semi-realistic. The card shop and the NPCs in it arrive
-  with Milestone 2, and the NPCs you battle with Milestone 4.
+- **Outside the cards:** semi-realistic people in a painted, cinematic style with
+  clean linework. `docs/art-prompts.md` has prompts for making the final art.
+- **The player** is seen in first person and has no portrait.
 
 ## Tests
 

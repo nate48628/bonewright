@@ -44,3 +44,26 @@ export const FOILS = {
     [0.58, 'rgba(170,235,255,.12)'], [0.72, 'rgba(255,245,215,0)'], [1, 'rgba(255,245,215,0)'],
   ])),
 };
+
+/** Light rays for big reveals, fading out before the edge. */
+export function paintRays(canvas, colour) {
+  const size = 320, half = size / 2;
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d');
+  g.translate(half, half);
+  g.fillStyle = colour;
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2, w = i % 2 ? 0.05 : 0.09;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(Math.cos(a - w) * half, Math.sin(a - w) * half);
+    g.lineTo(Math.cos(a + w) * half, Math.sin(a + w) * half);
+    g.fill();
+  }
+  const fade = g.createRadialGradient(0, 0, half * 0.2, 0, 0, half);
+  fade.addColorStop(0, 'rgba(0,0,0,.95)');
+  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalCompositeOperation = 'destination-in';
+  g.fillStyle = fade;
+  g.fillRect(-half, -half, size, size);
+}

@@ -1,7 +1,10 @@
-// Small device preferences. Game progress will be stored separately.
+// Small device preferences. Game progress is saved separately.
 const KEY = 'bonewright.settings';
 const defaults = {
   lowEffects: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  sound: true,
+  vibration: true,
+  skipAnimations: false,
 };
 
 function read() {

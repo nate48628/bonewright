@@ -2,32 +2,44 @@
 // Code and data: newest version when online, saved copy when offline or slow.
 // Art, fonts and icons: saved copy at once, refreshed in the background, so a
 // replaced picture appears the second time the game is opened.
-const CACHE = 'bonewright-v3';
+const CACHE = 'bonewright-v4';
 const SLOW_MS = 4000;
 
-const CODE = [
-  './', 'index.html', 'manifest.webmanifest',
-  'css/base.css', 'css/cards.css', 'css/showcase.css',
-  'data/theme.js', 'data/balance.js', 'data/cards.js',
-  'js/main.js', 'js/settings.js', 'js/tilt.js',
-  'js/ui/card.js', 'js/ui/motion.js', 'js/ui/particles.js', 'js/ui/fps.js', 'js/ui/foil.js',
-];
-const CARD_ART = [
-  'ashen-hood', 'rusted-cleave', 'bronze-grasp', 'bog-venom', 'stormglass-greaves',
-  'winters-needle', 'candle-choir', 'raven-eclipse', 'hollow-king', 'last-sunfall',
-];
-const MEDIA = [
-  ...CARD_ART.flatMap((name) => [`art/${name}.webp`, `art/${name}-bg.webp`]),
+const CORE = [
+  './', 'index.html', 'manifest.webmanifest', 'art/list.json',
+  'css/base.css', 'css/cards.css', 'css/app.css',
+  'data/theme.js', 'data/balance.js', 'data/cards.js', 'data/effects.js', 'data/odds.js',
+  'js/main.js', 'js/store.js', 'js/settings.js', 'js/tilt.js', 'js/audio.js', 'js/share.js',
+  'js/core/game.js', 'js/core/packs.js', 'js/core/save.js',
+  'js/dev/panel.js', 'js/dev/forced.js',
+  'js/ui/card.js', 'js/ui/compare.js', 'js/ui/details.js', 'js/ui/dom.js', 'js/ui/focus-card.js', 'js/ui/foil.js',
+  'js/ui/motion.js', 'js/ui/panels.js', 'js/ui/particles.js', 'js/ui/quality.js', 'js/ui/reveal.js', 'js/ui/screens.js',
   'fonts/grenze-gotisch-latin-600-normal.woff2', 'fonts/grenze-latin-400-normal.woff2', 'fonts/grenze-latin-600-normal.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
 ];
 
+// Card art is saved after the game itself, a few files at a time. Anything
+// missed on a poor connection is picked up the next time the game opens.
+async function saveArt() {
+  const cache = await caches.open(CACHE);
+  const names = await (await cache.match('art/list.json')).json();
+  const have = new Set((await cache.keys()).map((r) => r.url));
+  const todo = names.map((n) => new URL(`art/${n}`, self.registration.scope).href).filter((url) => !have.has(url));
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    while (todo.length) await cache.add(todo.pop()).catch(() => {});
+  }));
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((cache) => cache.addAll([...CODE, ...MEDIA].map((url) => new Request(url, { cache: 'reload' }))))
+      .then((cache) => cache.addAll(CORE.map((url) => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting()),
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data === 'save-art') event.waitUntil(saveArt());
 });
 
 self.addEventListener('activate', (event) => {
@@ -57,7 +69,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== location.origin) return;
-  if (/\/(art|fonts|icons)\//.test(url.pathname)) {
+  if (/\.(webp|woff2|png)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cached = await (await caches.open(CACHE)).match(request);
       const fresh = refresh(request);

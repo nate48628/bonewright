@@ -1,8 +1,21 @@
 // Balance numbers. More are added as later milestones need them.
-export const PART_MULTIPLIER = {
-  common: 1,
-  uncommon: 1.15,
-  rare: 1.35,
-  epic: 1.6,
-  legendary: 2,
+export const PART_MULTIPLIER = { common: 1, uncommon: 1.15, rare: 1.35, epic: 1.6, legendary: 2 };
+
+export const MAX_LEVEL = 5;
+export const LEVEL_BONUS = 0.05; // per level above 1
+
+export const EXTRA_SHARDS = { common: 5, uncommon: 10, rare: 25, epic: 100, legendary: 1000 };
+export const PACK_PRICE = 200;
+
+export const SLOTS = ['head', 'torso', 'arms', 'legs'];
+export const ABILITIES_PER_PART = 2;
+
+export const STARTER = {
+  packs: 1,
+  loadout: {
+    head: { part: 'burlap-visage', abilities: ['crow-peck', null] },
+    torso: { part: 'gravediggers-coat', abilities: ['bone-club', null] },
+    arms: { part: 'splinted-arms', abilities: ['stone-toss', null] },
+    legs: { part: 'worn-boots', abilities: ['hungry-rat', null] },
+  },
 };

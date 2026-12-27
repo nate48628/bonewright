@@ -1,0 +1,45 @@
+// Test mode panel. Loaded only after test mode is switched on, and it works on
+// its own save.
+import { CARDS } from '../../data/cards.js';
+import { MAX_LEVEL } from '../../data/balance.js';
+import { PACK_TYPES } from '../../data/odds.js';
+import { RARITIES } from '../../data/theme.js';
+import { game } from '../store.js';
+import { el } from '../ui/card.js';
+import { button, openPanel } from '../ui/dom.js';
+import { quality } from '../ui/quality.js';
+import { forcedRoll } from './forced.js';
+
+let forced = null;
+
+export function startTestMode() {
+  const fps = el('span');
+  setInterval(() => (fps.textContent = `${quality.fps} fps, slowest ${quality.slowest} ms${quality.lite ? ', auto effects' : ''}`), 1000);
+  document.querySelector('.app').prepend(el('div', 'testbar', button('Test mode', open, 'chip'), fps));
+}
+
+function open() {
+  const choices = [[null, 'Real odds'], ...RARITIES.map((r) => [r.id, r.name]), ['mixed', '2 of each']];
+  const buttons = choices.map(([value, label]) => {
+    const b = button(label, () => {
+      forced = value;
+      game.testRoll = value ? forcedRoll(value) : null;
+      mark();
+    }, 'chip');
+    b.value = value ?? '';
+    return b;
+  });
+  const mark = () => buttons.forEach((b) => b.setAttribute('aria-pressed', b.value === (forced ?? '')));
+  mark();
+  openPanel('Test mode', el('div', 'panel__scroll',
+    el('p', '', 'This uses a separate save. Your real game is untouched.'),
+    el('h2', '', 'Next packs contain'), el('div', 'chips', ...buttons),
+    el('h2', '', 'Add'),
+    el('div', 'actions actions--flat',
+      button('10 of each pack', () => game.commit((s) => { for (const t of Object.keys(PACK_TYPES)) s.packs[t] += 10; })),
+      button('1,000 shards', () => game.commit((s) => void (s.shards += 1000)))),
+    el('div', 'actions actions--flat',
+      button('Unlock all cards', () => game.commit((s) => { for (const c of CARDS) s.cards[c.id] ??= 1; })),
+      button('Max all cards', () => game.commit((s) => { for (const c of CARDS) s.cards[c.id] = MAX_LEVEL; }))),
+    button('Leave test mode', () => game.setTestMode(false), 'button button--wide')));
+}
