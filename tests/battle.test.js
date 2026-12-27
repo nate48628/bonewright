@@ -3,18 +3,16 @@ import assert from 'node:assert/strict';
 import { EFFECTS } from '../data/effects.js';
 import { OPPONENTS } from '../data/opponents.js';
 import { RACES } from '../data/races.js';
-import { act, chooseMove, damageOf, fighters, foeLoadout, leaveBattle, startBattle, statsNow } from '../js/core/battle.js';
+import { act, chooseMove, damageOf, fighters, foeFighter, foeLoadout, leaveBattle, startBattle, statsNow } from '../js/core/battle.js';
 import { cardOf, keyFor, raceOf } from '../js/core/copies.js';
-import { equip, fillRaces, newGame, setRace } from '../js/core/game.js';
+import { equip, newGame, setRace } from '../js/core/game.js';
 import { checkSave, load, SAVE_KEY, store } from '../js/core/save.js';
 import { memoryStorage } from './helpers.js';
 
 const begin = (foe = 'baker', race = 'knight', theirs = 'knight') => {
   const s = newGame();
   setRace(s, race);
-  fillRaces(s);
-  s.foeRaces[foe] = theirs;
-  assert.equal(startBattle(s, foe), true);
+  assert.equal(startBattle(s, foe, theirs), true);
   return s;
 };
 /** Plays a whole fight, both sides choosing as an opponent would. */
@@ -43,7 +41,6 @@ test('damage follows the published formula', () => {
   setRace(t, 'orc');
   t.cards[keyFor('hollow-king', 'knight')] = 1;
   equip(t, keyFor('hollow-king', 'knight'));
-  fillRaces(t);
   startBattle(t, 'baker');
   assert.equal(fighters(t).you.moves[0].power, 33.6); // 14 x 1.2 x 2
 });
@@ -153,9 +150,9 @@ test('a win pays once, a loss pays 10 shards, giving up pays nothing', () => {
     assert.equal(leaveBattle(s), true);
     assert.deepEqual(s, { ...paid, battle: null });
   }
-  const s = begin('baker', 'orc', 'archer'), before = { shards: s.shards, races: { ...s.foeRaces } };
+  const s = begin('baker', 'orc', 'archer'), before = s.shards;
   leaveBattle(s);
-  assert.deepEqual({ shards: s.shards, races: s.foeRaces }, before);
+  assert.deepEqual([s.shards, s.battle], [before, null], 'giving up pays nothing');
 });
 
 test('opponents have the promised number of cards for their race', () => {
@@ -163,6 +160,26 @@ test('opponents have the promised number of cards for their race', () => {
     const keys = Object.values(foeLoadout(o, race)).flatMap((x) => [x.part, ...x.abilities]);
     assert.equal(keys.filter((key) => raceOf(key) === race).length, o.attuned, `${o.id} ${race}`);
     assert.ok(keys.every((key) => cardOf(key).rarity !== 'legendary'));
+  }
+});
+
+test('an opponent’s race is drawn as the fight starts, and nothing gives it away before', () => {
+  for (const o of OPPONENTS) {
+    const seen = new Set(), stats = new Set();
+    for (let i = 0; i < 120; i++) {
+      const s = newGame();
+      setRace(s, 'orc');
+      assert.doesNotMatch(JSON.stringify(s), /foeRace/);
+      startBattle(s, o.id);
+      assert.equal(checkSave(structuredClone(s)).battle.race, s.battle.race, 'closing the game keeps it');
+      seen.add(s.battle.race);
+    }
+    assert.equal(seen.size, 5, o.id);
+    for (const race of Object.keys(RACES)) {
+      const { stats: now, moves } = foeFighter(o, race);
+      stats.add(JSON.stringify([now, moves.map((m) => m.power)]));
+    }
+    assert.equal(stats.size, 1, `${o.id} has the same stats as any race`);
   }
 });
 
@@ -195,8 +212,7 @@ test('a new player who only taps the biggest number beats the first opponent', (
   for (const [you, foe] of [['knight', 'knight'], ['knight', 'archer'], ['orc', 'knight']]) {
     const s = newGame();
     setRace(s, you);
-    s.foeRaces.baker = foe;
-    startBattle(s, 'baker');
+    startBattle(s, 'baker', foe);
     while (!s.battle.result) {
       const all = fighters(s), side = s.battle.turn;
       const damage = all[side].moves.map((m, i) => (s.battle.wait[side][i] ? -1 : damageOf(s.battle, all, side, m)));
@@ -218,8 +234,6 @@ test('a strong build with no Legendaries beats the last opponent', () => {
     for (const key of [part, ...abilities]) s.cards[key] = 2;
     s.loadout[slot] = { part, abilities };
   }
-  fillRaces(s);
-  s.foeRaces.demon = 'orc';
-  startBattle(s, 'demon');
+  startBattle(s, 'demon', 'orc');
   assert.equal(finish(s).battle.result, 'won');
 });

@@ -77,11 +77,8 @@ export function checkSave(data) {
   }
   const known = new Set(Array.isArray(data.found) ? data.found : []);
   for (const key of Object.keys(cards)) known.add(baseOf(key));
-  // Older saves have no races, or ones that no longer exist: those are asked for
-  // or drawn again.
-  const isRace = (r) => typeof r === 'string' && Object.hasOwn(RACES, r);
-  const race = isRace(data.race) ? data.race : null;
-  const foeRaces = Object.fromEntries(OPPONENTS.filter((o) => isRace(data.foeRaces?.[o.id])).map((o) => [o.id, data.foeRaces[o.id]]));
+  // Older saves have no race, or one that no longer exists: it is asked for again.
+  const race = typeof data.race === 'string' && Object.hasOwn(RACES, data.race) ? data.race : null;
   const used = new Set();
   const loadout = {};
   for (const slot of SLOTS) {
@@ -114,7 +111,7 @@ export function checkSave(data) {
     }) };
   }
   const wins = Object.fromEntries(OPPONENTS.filter((o) => whole(data.wins?.[o.id]) && data.wins[o.id]).map((o) => [o.id, data.wins[o.id]]));
-  const state = { version: SAVE_VERSION, shards: data.shards, packs, opened: data.opened, race, foeRaces, cards, found: [...known].filter((id) => CARD_BY_ID.has(id)), loadout, legends, reveal, battle: null, wins };
+  const state = { version: SAVE_VERSION, shards: data.shards, packs, opened: data.opened, race, cards, found: [...known].filter((id) => CARD_BY_ID.has(id)), loadout, legends, reveal, battle: null, wins };
   state.battle = checkBattle(data.battle, state);
   return state;
 }

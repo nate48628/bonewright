@@ -35,17 +35,18 @@ export class Fight {
   open() {
     const { battle } = game.state;
     this.active = true;
+    this.busy = false;
     this.foe = foeById(battle.foe);
     this.all = fighters(game.state);
     this.bars = { you: this.bar('Your health'), foe: this.bar(`${this.foe.name}, health`) };
     this.round = el('span', 'fight__round');
-    this.quit = button('Give up', () => confirmFirst('Give up?', `You get nothing, and ${this.foe.name} keeps the same race.`, 'Give up', () => this.leave('battle')), 'chip');
+    this.quit = button('Give up', () => confirmFirst('Give up?', `You get nothing, and ${this.foe.name}’s race will be drawn again.`, 'Give up', () => this.leave('battle')), 'chip');
     this.log = el('div', 'fight__log', matchupLine(this.all.you.race, battle.race));
     this.log.setAttribute('aria-live', 'polite');
     this.bodies = { foe: bodyOf(foeLoadout(this.foe, battle.race), `${this.foe.name}’s`), you: bodyOf(game.state.loadout) };
     for (const side of ['foe', 'you']) this.bodies[side].classList.add(`body--${side}`);
     this.stage = el('div', 'fight__stage', showPortrait(this.foe.appearance), el('div', 'fight__shade'),
-      el('header', 'topbar', el('div', '', el('h1', '', this.foe.name), el('p', 'fight__race', emblem(battle.race), `Level ${this.foe.level} ${RACES[battle.race].name}`, this.round)), this.quit),
+      el('header', 'topbar', el('div', '', el('h1', '', this.foe.name), this.foeRace = el('p', 'fight__race', emblem(battle.race), `Level ${this.foe.level} ${RACES[battle.race].name}`, this.round)), this.quit),
       el('div', 'fight__side fight__side--foe', this.bars.foe.node), this.bodies.foe, this.bodies.you);
     this.you = el('div', 'fight__side fight__side--you', el('p', 'fight__race', emblem(this.all.you.race), `You, ${RACES[this.all.you.race].name}`), this.bars.you.node);
     this.bottom = el('div', 'fight__bottom');
@@ -73,9 +74,12 @@ export class Fight {
       }
     }
     this.render();
-    if (battle.result || battle.turn === 'you' || quality.still) return this.next();
-    // An opponent that goes first waits until both have walked in.
-    setTimeout(() => this.active && this.next(), 700);
+    const isNew = !battle.result && battle.round === 1 && !battle.second;
+    // The race was unknown until now, so it is shown off for a moment.
+    if (isNew && !quality.still) this.foeRace.animate([{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1.5)', opacity: 1, offset: 0.35 }, { transform: 'none', opacity: 1 }], { duration: 900, easing: 'ease-out' });
+    if (battle.result || battle.turn === 'you') return this.next();
+    // An opponent that goes first waits until both have walked in and the race is read.
+    this.waiting = setTimeout(() => this.next(), isNew ? 1500 : quality.still ? 0 : 700);
   }
 
   bar(label) {
@@ -143,6 +147,7 @@ export class Fight {
 
   async turn(index) {
     this.busy = true;
+    const { node } = this; // another fight may have started by the time this turn has been shown
     const { battle } = game.state, side = battle.turn, move = this.all[side].moves[index];
     this.bottom.querySelectorAll('.move').forEach((b, i) => {
       b.disabled = true;
@@ -150,8 +155,8 @@ export class Fight {
     });
     const events = game.commit((s) => act(s, index));
     if (events) await this.show(side, move, events);
+    if (!this.active || this.node !== node) return;
     this.busy = false;
-    if (!this.active) return;
     this.render();
     if (events) this.next();
     // Not saved, so not played: the phone's storage is full.
@@ -159,13 +164,14 @@ export class Fight {
   }
 
   async show(side, move, events) {
+    const { node } = this;
     const quick = settings.skipAnimations || quality.still;
     const wait = (ms) => new Promise((done) => setTimeout(done, quick ? ms * 0.55 : ms));
     const who = side === 'you' ? 'You use' : `${this.foe.name} uses`;
     const effect = events.some((e) => e.type === 'effect') ? `. ${effectShort(move.effect)}` : '';
     this.say(`${who} ${move.name}: ${events[0].amount} damage${effect}`);
     for (const e of events) {
-      if (!this.active) return;
+      if (!this.active || this.node !== node) return;
       if (e.type === 'effect') continue;
       if (e.type === 'hit') {
         if (!quality.still) strike(this.bodies[side], move.slot, side === 'you' ? -1 : 1);
@@ -173,6 +179,7 @@ export class Fight {
           this.cast(move, side);
           await wait(330);
         } else await wait(120);
+        if (!this.active || this.node !== node) return;
         play(side === 'you' ? 'strike' : 'hurt');
         // Healing has its own sound, once the health comes back.
         if (move.effect && move.effect[0] !== 'heal' && events.some((x) => x.type === 'effect')) play(move.effect[0]);
@@ -182,6 +189,7 @@ export class Fight {
         if (!quality.still) flinch(this.bodies[e.to], side === 'you' ? -1 : 1);
       } else {
         await wait(380);
+        if (!this.active || this.node !== node) return;
         if (OVER_TIME[e.type]) this.say(`${OVER_TIME[e.type]}: ${e.to === 'you' ? 'you lose' : `${this.foe.name} loses`} ${e.amount} health`);
         play(e.type === 'heal' ? 'heal' : 'tick');
       }
@@ -228,18 +236,18 @@ export class Fight {
     play('fell');
     setTimeout(() => play(won ? 'win' : 'lose'), 320);
     this.say(won ? `${this.foe.name} is beaten` : 'You were beaten');
-    const mine = this.all.you.race, theirs = this.all.foe.race, name = (race) => `${/^[AO]/.test(RACES[race].name) ? 'an' : 'a'} ${RACES[race].name}`;
+    const mine = this.all.you.race, theirs = this.all.foe.race;
     const weak = !won && matchup(mine, theirs) < 1;
     this.bottom.replaceChildren(
       el('div', 'fight__result', el('h2', '', won ? 'You win' : 'You lose'), el('p', '', won ? prizeText(this.foe.reward) : `${LOSS_SHARDS} shards`),
-        ...(weak ? [el('p', 'fight__hint', `${RACES[mine].name} is weak against ${RACES[theirs].name}. You can change race on the Character screen.`)] : []),
-        el('p', 'fight__hint', `Next time, ${this.foe.name} is ${name(game.state.foeRaces[this.foe.id])}.`)),
+        ...(weak ? [el('p', 'fight__hint', `${RACES[mine].name} is weak against ${RACES[theirs].name}, but ${this.foe.name}’s race changes every fight.`)] : [])),
       el('div', 'actions', button('Opponents', () => this.leave('battle')), button(won ? 'Open packs' : 'Change cards', () => this.leave(won ? 'packs' : 'character'), 'button button--main')),
     );
   }
 
   leave(tab) {
     if (!game.commit((s) => leaveBattle(s))) return;
+    clearTimeout(this.waiting);
     this.active = false;
     this.node.close();
     this.node.remove();

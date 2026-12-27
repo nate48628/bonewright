@@ -1,18 +1,18 @@
 // The four tabs.
 import { CARDS } from '../../data/cards.js';
-import { SLOTS } from '../../data/balance.js';
+import { ATTUNED, SLOTS } from '../../data/balance.js';
 import { PACK_TYPES } from '../../data/odds.js';
 import { OPPONENTS } from '../../data/opponents.js';
 import { RACES } from '../../data/races.js';
 import { RARITIES, SHOP_LINES, SLOT_NAMES } from '../../data/theme.js';
 import { foeFighter, foeLoadout } from '../core/battle.js';
+import { foeStrength, yourStrength } from '../core/strength.js';
 import { cardOf, keyFor, raceOf } from '../core/copies.js';
 import { canSell, payment, powerAt, sellPrice } from '../core/game.js';
 import { game } from '../store.js';
 import { bodyOf } from './body.js';
 import { builder, statList } from './builder.js';
 import { askToSell, priceOf } from './sale.js';
-import { matchupLine } from './race.js';
 import { createCard, describe, el, emblem, lookOf, rarityIcon, rarityOf } from './card.js';
 import { openDetails } from './details.js';
 import { button, openPanel } from './dom.js';
@@ -176,14 +176,17 @@ export const characterScreen = () => el('section', 'screen', topbar(el('p', 'top
 
 // ---------- battle ----------
 let foe = OPPONENTS[0];
+// An opponent's race is only drawn when the fight starts. Its cards, looks and stats
+// are the same as any race, so they are shown as this one, without naming it.
+const ANY_RACE = Object.keys(RACES)[0];
 
 function openLoadout() {
-  const race = game.state.foeRaces[foe.id], loadout = foeLoadout(foe, race);
+  const loadout = foeLoadout(foe, ANY_RACE);
   const row = (slot) => el('div', 'loadout__row', el('h2', '', SLOT_NAMES[slot]), ...[loadout[slot].part, ...loadout[slot].abilities].map((key) => {
-    const card = cardOf(key), matched = raceOf(key) === race;
-    return el('div', 'thumb', createCard(card, 'thumb', { level: foe.cardLevel, race: raceOf(key), matched }), el('span', 'thumb__level', card.kind === 'part' ? rarityOf(card).name : `Power ${powerAt(card, foe.cardLevel, matched)}`));
+    const card = cardOf(key), matched = raceOf(key) === ANY_RACE;
+    return el('div', 'thumb', createCard(card, 'thumb', { level: foe.cardLevel }), el('span', 'thumb__level', card.kind === 'part' ? rarityOf(card).name : `Power ${powerAt(card, foe.cardLevel, matched)}`));
   }));
-  openPanel(`${foe.name}'s cards`, el('div', 'panel__scroll loadout--foe', el('p', '', `All level ${foe.cardLevel}. ${foe.attuned} are ${RACES[race].name} cards, which are stronger for ${foe.name}.`), ...SLOTS.map(row)));
+  openPanel(`${foe.name}'s cards`, el('div', 'panel__scroll loadout--foe', el('p', '', `All level ${foe.cardLevel}. ${foe.attuned} of them match ${foe.name}’s race, whichever it turns out to be, and are ${Math.round((ATTUNED - 1) * 100)}% stronger.`), ...SLOTS.map(row)));
 }
 
 export function battleScreen({ onFight }) {
@@ -202,12 +205,12 @@ export function battleScreen({ onFight }) {
   });
   const show = () => {
     faces.forEach((b, i) => b.setAttribute('aria-pressed', OPPONENTS[i] === foe));
-    const race = game.state.foeRaces[foe.id];
-    stage.replaceChildren(showPortrait(foe.appearance), title, bodyOf(foeLoadout(foe, race), `${foe.name}’s`));
-    title.replaceChildren(el('h1', '', foe.name), el('p', '', emblem(race), `Level ${foe.level} ${RACES[race].name}${game.state.wins[foe.id] ? `, beaten ${game.state.wins[foe.id]}×` : ''}`));
+    const wins = game.state.wins[foe.id];
+    stage.replaceChildren(showPortrait(foe.appearance), title, bodyOf(foeLoadout(foe, ANY_RACE), `${foe.name}’s`));
+    title.replaceChildren(el('h1', '', foe.name), el('p', '', `Level ${foe.level}, unknown race${wins ? `, beaten ${wins}×` : ''}`));
     info.replaceChildren(
-      statList(foeFighter(foe, race).stats),
-      ...(game.state.race ? [matchupLine(game.state.race, race)] : []),
+      statList(foeFighter(foe, ANY_RACE).stats),
+      el('p', 'foe__strength', 'Average strength ', el('b', '', String(foeStrength(foe))), ...(game.state.race ? [' · Yours ', el('b', '', String(yourStrength(game.state)))] : [])),
       el('p', 'foe__reward', `Win: ${prizeText(foe.reward)}`),
     );
   };

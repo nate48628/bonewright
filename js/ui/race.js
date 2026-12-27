@@ -9,14 +9,18 @@ import { game } from '../store.js';
 import { el, emblem } from './card.js';
 import { button } from './dom.js';
 
+const upper = (text) => text[0].toUpperCase() + text.slice(1);
 export const losesTo = (race) => Object.keys(RACES).find((r) => RACES[r].beats === race);
 
-/** How the player's race fares against another, in one line. */
+/** "a Knight" or "an Orc". */
+export const aRace = (race) => `${/^[aeiou]/i.test(RACES[race].name) ? 'an' : 'a'} ${RACES[race].name}`;
+
+/** Names an opponent's race and how the player's fares against it, in one line. */
 export function matchupLine(mine, theirs) {
   const deal = matchup(mine, theirs);
-  if (deal === 1) return el('p', 'matchup', `Your ${RACES[mine].name}: an even match`);
+  if (deal === 1) return el('p', 'matchup', `${upper(aRace(theirs))}: an even match`);
   const good = deal > 1;
-  return el('p', `matchup ${good ? 'is-good' : 'is-bad'}`, `Your ${RACES[mine].name}: ${good ? '▲ strong' : '▼ weak'}. You deal ×${deal}, and take ×${matchup(theirs, mine)}`);
+  return el('p', `matchup ${good ? 'is-good' : 'is-bad'}`, `${upper(aRace(theirs))}: ${good ? '▲' : '▼'} you deal ×${deal} and take ×${matchup(theirs, mine)}`);
 }
 
 /** Asked on the first visit, where it needs an answer, and on request later. */
@@ -28,11 +32,10 @@ export function chooseRace() {
     play('equip');
     dialog.close();
   }, 'button button--main');
-  const a = (name) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`;
   const show = () => {
     for (const r of rows) r.setAttribute('aria-pressed', r.dataset.race === picked);
     confirm.disabled = picked === now;
-    if (picked) confirm.textContent = picked === now ? 'Your race' : `Play as ${a(RACES[picked].name)}`;
+    if (picked) confirm.textContent = picked === now ? 'Your race' : `Play as ${aRace(picked)}`;
   };
   // On the first visit every race would show the same number.
   const strength = now ? Object.fromEntries(Object.keys(RACES).map((id) => [id, bestStrength(game.state, id)])) : null;

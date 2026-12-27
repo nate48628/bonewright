@@ -54,13 +54,13 @@ function deck(rarity) {
 }
 function duel(mine, theirs, ...players) {
   const state = newGame(races[0]), other = (id) => (id ? keyFor(id, races[1]) : null); // nothing is attuned
-  state.race = state.foeRaces.dummy = races[0];
+  state.race = races[0];
   for (const slot of SLOTS) {
     const [part, a, b] = mine[slot];
     state.loadout[slot] = { part: other(part), abilities: [other(a), other(b)] };
   }
   dummy.loadout = theirs;
-  startBattle(state, 'dummy');
+  startBattle(state, 'dummy', races[0]);
   return play(state, ...players);
 }
 
@@ -137,8 +137,7 @@ for (const packs of [0, 1, 3, 8, 20, 50, 120]) {
     real.forEach((foe, i) => {
       for (const race of races) {
         state.battle = null;
-        state.foeRaces[foe.id] = race;
-        startBattle(state, foe.id);
+        startBattle(state, foe.id, race);
         wins[i] += play(state);
       }
     });

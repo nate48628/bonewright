@@ -111,8 +111,10 @@ the previous build until something else is changed.
 
 Knight beats Archer, Archer beats Wizard, Wizard beats Orc, Orc beats Succubus and
 Succubus beats Knight: ×1.25 damage one way and ×0.8 the other. Other pairings are
-even. Players can change race at any time. Opponents draw a race at random, which is saved
-and shown on the selection screen.
+even. Players can change race at any time. An opponent's race is drawn at random as
+the fight starts, so it cannot be known before. The selection screen shows its
+average strength next to the player's: its cards, stats and strength are the same as
+any race, and only the match-up changes.
 
 ## Battles
 
@@ -124,8 +126,7 @@ ready, or the basic attack.
 
 The buttons show exactly the damage that will be dealt. The same effect does not
 stack: the stronger one stays. Every turn is saved before it is shown. A win pays
-the listed prizes and a loss pays 10 shards. After either, the opponent draws a new
-race. Giving up pays nothing and the race stays.
+the listed prizes and a loss pays 10 shards. Giving up pays nothing.
 
 ## Balance
 

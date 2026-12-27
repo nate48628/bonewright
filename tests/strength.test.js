@@ -6,14 +6,16 @@ import { foeFighter, yourFighter } from '../js/core/battle.js';
 import { equipBest } from '../js/core/best.js';
 import { newGame, openPack, setRace } from '../js/core/game.js';
 import { rollPack } from '../js/core/packs.js';
-import { bestStrength, strengthOf } from '../js/core/strength.js';
+import { bestStrength, foeStrength, strengthOf, yourStrength } from '../js/core/strength.js';
 import { seeded } from './helpers.js';
 
 test('a new player has a strength of 100, and opponents get stronger in order', () => {
   const s = newGame();
   setRace(s, 'orc');
   assert.equal(strengthOf(yourFighter(s)), 100);
-  const foes = OPPONENTS.map((foe) => strengthOf(foeFighter(foe, 'orc')));
+  assert.equal(yourStrength(s), 100);
+  const foes = OPPONENTS.map(foeStrength);
+  assert.equal(foes[0], strengthOf(foeFighter(OPPONENTS[0], 'orc')));
   assert.deepEqual(foes, [...foes].sort((a, b) => a - b));
 });
 

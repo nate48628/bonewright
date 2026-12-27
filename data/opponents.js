@@ -1,8 +1,8 @@
 // The five opponents, weakest first. Saved games refer to them by id, so change
 // the name and leave the id alone.
 //
-// They have no fixed race: each draws one at random, which is saved and shown
-// before the player commits (see drawRace in js/core/game.js).
+// They have no fixed race: one is drawn at random when a fight starts, and cannot
+// be known before (see startBattle in js/core/battle.js).
 // loadout lists, for each slot, the body part and then its abilities.
 // attuned is how many of those cards, in order, match the race it drew.
 // reward is what a win pays. packs uses the pack types in data/odds.js.

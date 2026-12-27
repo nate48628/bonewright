@@ -1,6 +1,7 @@
-// One number for how good a build is in a fight, shown on the race screen.
+// One number for how good a build is in a fight, for the player and opponents.
 import { bestLoadout, effectWorth } from './best.js';
-import { yourFighter } from './battle.js';
+import { foeFighter, yourFighter } from './battle.js';
+import { RACES } from '../../data/races.js';
 
 const TURNS = 8; // about as long as a fight lasts
 const SCALE = 1.36; // makes a new player's build 100
@@ -28,6 +29,15 @@ function damagePerTurn({ moves, stats }) {
 export function strengthOf(fighter) {
   const toughness = fighter.stats.health * (1 + fighter.stats.defense / 100);
   return Math.round(SCALE * Math.sqrt(damagePerTurn(fighter) * toughness));
+}
+
+/** The strength of what the player has equipped now. */
+export const yourStrength = (state) => strengthOf(yourFighter(state));
+
+/** An opponent's average over every race it can turn out to be. */
+export function foeStrength(foe) {
+  const all = Object.keys(RACES).map((race) => strengthOf(foeFighter(foe, race)));
+  return Math.round(all.reduce((a, b) => a + b) / all.length);
 }
 
 /** The strength of what "Equip best" would give the player as another race. */

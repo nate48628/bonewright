@@ -3,7 +3,7 @@ export const GAME = {
   // Also in index.html and manifest.webmanifest, and printed on the packs in the
   // shop picture (see README). Saves are stored under an older name on purpose.
   title: 'Bone-er-Battles',
-  version: '0.5.4',
+  version: '0.5.5',
 };
 
 // Ordered lowest to highest. `icon` is SVG path data in a 24 x 24 box: every

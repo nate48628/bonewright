@@ -85,14 +85,13 @@ test('a half-shown Gilded pack and an older save without that pack both load', (
 test('races are saved, and older or unknown ones are dropped', () => {
   const s = newGame();
   s.race = 'orc';
-  s.foeRaces = { baker: 'wizard', demon: 'archer' };
   assert.deepEqual(checkSave(structuredClone(s)), s);
   const old = structuredClone(newGame());
   delete old.race;
-  delete old.foeRaces;
   assert.deepEqual(checkSave(old), newGame());
-  const { race, foeRaces } = checkSave({ ...s, race: 'fae', foeRaces: { baker: 'human', demon: 'orc' } });
-  assert.deepEqual([race, foeRaces], [null, { demon: 'orc' }]);
+  assert.equal(checkSave({ ...s, race: 'fae' }).race, null);
+  // Before version 0.5.5 the next race of each opponent was saved. It is dropped.
+  assert.deepEqual(checkSave({ ...structuredClone(s), foeRaces: { baker: 'human', demon: 'orc' } }), s);
 });
 
 test('a game from before attuned cards keeps every card, level and place, and draws races once', () => {

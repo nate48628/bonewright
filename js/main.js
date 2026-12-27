@@ -1,6 +1,6 @@
 import { game } from './store.js';
 import { playMusic, wake } from './audio.js';
-import { fillRaces, packCount } from './core/game.js';
+import { packCount } from './core/game.js';
 import { button, icon, toast } from './ui/dom.js';
 import { chooseRace } from './ui/race.js';
 import { el } from './ui/card.js';
@@ -75,9 +75,6 @@ for (const type of ['pointerup', 'keydown']) window.addEventListener(type, wake,
 // iPhones ignore the viewport zoom limit, so block pinch zoom here too.
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('contextmenu', (e) => e.preventDefault());
-
-// Opponents draw their races once, and the result is saved.
-if (fillRaces(game.state) && game.problem !== 'blocked') game.commit(() => true);
 
 quality.apply();
 watchFrames(() => reveal.active || fight.active || detailsOpen || tab.id === 'battle');

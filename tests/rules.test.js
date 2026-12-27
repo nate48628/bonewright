@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CARDS } from '../data/cards.js';
 import { baseOf, cardOf, keyFor, raceOf } from '../js/core/copies.js';
 import { ATTUNED, EXTRA_SHARDS, SELL_SHARDS } from '../data/balance.js';
-import { abilityPowerIn, addCard, equip, equipTarget, findEquipped, newGame, openPack, packCount, powerAt, statsAt, totalStats, matchup, drawRace, fillRaces, unequip, setRace, sell, canSell, partStats } from '../js/core/game.js';
+import { abilityPowerIn, addCard, equip, equipTarget, findEquipped, newGame, openPack, packCount, powerAt, statsAt, totalStats, matchup, unequip, setRace, sell, canSell, partStats } from '../js/core/game.js';
 import { PACK_TYPES } from '../data/odds.js';
 import { OPPONENTS } from '../data/opponents.js';
 import { RACES } from '../data/races.js';
@@ -165,22 +165,6 @@ test('the five races form one loop, with damage to match', () => {
     assert.deepEqual(ids.map((b) => matchup(a, b)).sort(), [0.8, 1, 1, 1, 1.25]);
     assert.deepEqual([matchup(a, RACES[a].beats), matchup(RACES[a].beats, a)], [1.25, 0.8]);
   }
-});
-
-test('any opponent can be any race, and a drawn race stays', () => {
-  const s = newGame();
-  const seen = Object.fromEntries(OPPONENTS.map((o) => [o.id, new Set()]));
-  for (let i = 0; i < 200; i++) for (const o of OPPONENTS) {
-    drawRace(s, o.id);
-    seen[o.id].add(s.foeRaces[o.id]);
-  }
-  for (const o of OPPONENTS) assert.equal(seen[o.id].size, 5, o.id);
-  const before = { ...s.foeRaces };
-  assert.equal(fillRaces(s), false);
-  assert.deepEqual(s.foeRaces, before);
-  delete s.foeRaces.oracle;
-  assert.equal(fillRaces(s), true);
-  assert.deepEqual({ ...s.foeRaces, oracle: 0 }, { ...before, oracle: 0 });
 });
 
 test('an ability moves between spaces and is never in two places', () => {

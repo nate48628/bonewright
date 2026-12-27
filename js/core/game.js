@@ -2,10 +2,9 @@
 // happened. They never touch the screen or storage.
 import { ABILITIES_PER_PART, ATTUNED, BASE_HEALTH, EXTRA_SHARDS, LEVEL_BONUS, MAX_LEVEL, PART_MULTIPLIER, SELL_SHARDS, SLOTS, STARTER } from '../../data/balance.js';
 import { PACK_TYPES } from '../../data/odds.js';
-import { OPPONENTS } from '../../data/opponents.js';
 import { RACES, STRONG, WEAK } from '../../data/races.js';
 import { baseOf, cardOf, keyFor, raceOf } from './copies.js';
-import { randomRace, RARITY_ORDER, rollPack } from './packs.js';
+import { RARITY_ORDER, rollPack } from './packs.js';
 
 export const SAVE_VERSION = 2;
 
@@ -23,7 +22,6 @@ export function newGame(race = 'knight') {
     packs: Object.fromEntries(Object.keys(PACK_TYPES).map((t) => [t, 0])), // won, not yet opened
     opened: 0,
     race: null, // chosen on the first visit, and changed at any time
-    foeRaces: {}, // opponent id: race
     cards, // copy (see copies.js): level, 1 to 5
     found: Object.keys(cards).map(baseOf), // ids of every card ever owned, even if sold
     loadout,
@@ -50,17 +48,6 @@ export function setRace(state, race) {
   }
   state.race = race;
   return true;
-}
-
-/** Gives an opponent a new race. Every race is equally likely. */
-export function drawRace(state, foeId, random) {
-  state.foeRaces[foeId] = randomRace(random);
-}
-/** Draws only the races still missing, so reopening the game rerolls nothing. */
-export function fillRaces(state, random) {
-  const missing = OPPONENTS.filter((o) => !state.foeRaces[o.id]);
-  for (const o of missing) drawRace(state, o.id, random);
-  return missing.length > 0;
 }
 
 // ---------- cards ----------

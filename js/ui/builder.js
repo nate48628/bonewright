@@ -7,6 +7,7 @@ import { bestLoadout, equipBest, sameLoadout } from '../core/best.js';
 import { cardOf, raceOf } from '../core/copies.js';
 import { abilityPowerIn, equip, findEquipped, isMatched, partStats, totalStats, unequip } from '../core/game.js';
 import { RARITY_ORDER } from '../core/packs.js';
+import { yourStrength } from '../core/strength.js';
 import { play } from '../audio.js';
 import { game } from '../store.js';
 import { bodyOf, pop } from './body.js';
@@ -86,7 +87,7 @@ export function builder() {
   const matched = equipped.filter((key) => isMatched(game.state, key)).length;
   return [
     el('div', 'hero', figure(loadout), el('div', 'hero__side',
-      ...(race ? [el('div', 'you', emblem(race), el('p', '', el('strong', '', RACES[race].name)), button('Change', chooseRace, 'chip')),
+      ...(race ? [el('div', 'you', emblem(race), el('p', '', el('strong', '', RACES[race].name), el('span', '', `Strength ${yourStrength(game.state)}`)), button('Change', chooseRace, 'chip')),
         el('p', 'hero__text', `Beats ${RACES[RACES[race].beats].name}. Loses to ${RACES[losesTo(race)].name}.`),
         el('p', 'hero__text', `${matched} of ${equipped.length} equipped cards match.`)] : []),
       statList(totalStats(SLOTS.map((s) => partStats(game.state, loadout[s].part)))))),

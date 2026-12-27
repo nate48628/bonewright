@@ -6,7 +6,8 @@ import { BASIC_ATTACK, LOSS_SHARDS, PART_MULTIPLIER, SLOTS } from '../../data/ba
 import { OPPONENTS } from '../../data/opponents.js';
 import { RACES } from '../../data/races.js';
 import { cardOf, keyFor, raceOf } from './copies.js';
-import { drawRace, matchup, powerAt, statsAt, totalStats } from './game.js';
+import { randomRace } from './packs.js';
+import { matchup, powerAt, statsAt, totalStats } from './game.js';
 
 export const SIDES = ['you', 'foe'];
 export const otherSide = (side) => (side === 'you' ? 'foe' : 'you');
@@ -17,7 +18,10 @@ const OWN_TURN = [...DAMAGE_OVER_TIME, 'weaken'];
 
 export const foeById = (id) => OPPONENTS.find((o) => o.id === id);
 
-/** An opponent's cards as copies: the first `attuned` ones match its race. */
+/**
+ * An opponent's cards as copies: the first `attuned` ones match its race. The same
+ * cards match whichever race it is, so its stats never give the race away.
+ */
 export function foeLoadout(foe, race) {
   const races = Object.keys(RACES);
   let n = 0;
@@ -68,10 +72,11 @@ export function damageOf(battle, all, side, move) {
 /** The faster side goes first each round. The player wins ties. */
 const faster = (battle, all) => (statsNow(battle, all, 'foe').speed > statsNow(battle, all, 'you').speed ? 'foe' : 'you');
 
-export function startBattle(state, foeId) {
+/** The opponent's race is drawn here, so nobody can know it before the fight. */
+export function startBattle(state, foeId, race = randomRace()) {
   const foe = foeById(foeId);
   if (!foe || state.battle || state.reveal || !state.race) return false;
-  state.battle = { foe: foeId, race: state.foeRaces[foeId], round: 1, turn: 'you', second: false, hp: {}, wait: {}, effects: { you: [], foe: [] }, result: null };
+  state.battle = { foe: foeId, race, round: 1, turn: 'you', second: false, hp: {}, wait: {}, effects: { you: [], foe: [] }, result: null };
   const { battle } = state, all = fighters(state);
   for (const side of SIDES) {
     battle.hp[side] = all[side].maxHp;
@@ -156,11 +161,9 @@ function finish(state, won) {
     for (const [type, n] of Object.entries(foe.reward.packs)) state.packs[type] += n;
     state.wins[foe.id] = (state.wins[foe.id] ?? 0) + 1;
   }
-  drawRace(state, foe.id);
 }
 
-/** Leaves the result screen, or gives up. Giving up pays nothing and the
- *  opponent keeps its race, so it is no way to look for a better one. */
+/** Leaves the result screen, or gives up, which pays nothing. */
 export function leaveBattle(state) {
   if (!state.battle) return false;
   state.battle = null;
