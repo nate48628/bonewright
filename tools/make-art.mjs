@@ -4,16 +4,19 @@
 // your own art, replace a file in art/ and do not run this again for that card.
 //
 //   node tools/make-art.mjs [card-id ...]      (needs Playwright with Chromium)
+//   node tools/make-art.mjs --body             the limbs of the player's character,
+//                                              cut out from the same drawings
 import { mkdirSync, writeFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { INK, reseed, between, pen, form, scratch, blob, spiral, eye, stitches, tree, grave, curlHill, sky, ground } from './ink.mjs';
-import { SUBJECTS, SCENES, TALL } from './art-more.mjs';
+import { makerArm, oneArm, SUBJECTS, SCENES, TALL } from './art-more.mjs';
 import { writeList } from './art-list.mjs';
 import { CARDS } from '../data/cards.js';
 
 const OUT = fileURLToPath(new URL('../art/', import.meta.url));
-const only = process.argv.slice(2);
+const body = process.argv.includes('--body');
+const only = process.argv.slice(2).filter((a) => a !== '--body');
 const pictures = [];
 function card(id, h, background, subject) {
   if (only.length && !only.includes(id)) return;
@@ -196,9 +199,46 @@ async function bake([name, h, body, opaque]) {
   writeFileSync(`${OUT}${name}.webp`, Buffer.from(big, 'base64'));
   writeFileSync(`${OUT}small/${name}.webp`, Buffer.from(small, 'base64'));
 }
-for (const picture of pictures) await bake(picture);
+// One limb each, trimmed to its edges, so the game can hang it on the figure.
+async function limb({ id, slot, art }) {
+  const drawn = pictures.find(([name]) => name === art.subject);
+  let [, h, inner] = drawn;
+  if (slot === 'arms' && id !== 'bronze-grasp') {
+    reseed(seedOf(id));
+    inner = oneArm(id === 'hands-of-the-maker' ? makerArm : SUBJECTS[id]);
+    h = 500;
+  }
+  // The king's long robe ends at the shoulders here.
+  if (id === 'hollow-king') h = 520;
+  // Room on every side, because antlers and horns reach past the card's edge.
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 -60 620 ${h + 60}" width="620" height="${h + 60}"><defs>${paper}</defs><g filter="url(#paper)">${inner}</g></svg>`;
+  const data = await page.evaluate(async (svg) => {
+    const img = new Image();
+    img.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    await img.decode();
+    const draw = (x, y, w, h, k) => {
+      const c = Object.assign(document.createElement('canvas'), { width: Math.round(w * k), height: Math.round(h * k) });
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, x, y, w, h, 0, 0, c.width, c.height);
+      return c;
+    };
+    const all = draw(0, 0, img.width, img.height, 1), px = all.getContext('2d').getImageData(0, 0, all.width, all.height).data;
+    let [x1, y1, x2, y2] = [1e9, 1e9, 0, 0];
+    for (let y = 0; y < all.height; y++) for (let x = 0; x < all.width; x++) {
+      if (px[(y * all.width + x) * 4 + 3] < 110) continue;
+      [x1, y1, x2, y2] = [Math.min(x1, x), Math.min(y1, y), Math.max(x2, x), Math.max(y2, y)];
+    }
+    return draw(x1, y1, x2 - x1 + 1, y2 - y1 + 1, 0.8).toDataURL('image/webp', 0.82).split(',')[1];
+  }, svg);
+  writeFileSync(`${OUT}body/${id}.webp`, Buffer.from(data, 'base64'));
+}
+if (body) {
+  mkdirSync(OUT + 'body', { recursive: true });
+  for (const card of CARDS) if (card.kind === 'part' && (!only.length || only.includes(card.id))) await limb(card);
+} else for (const picture of pictures) await bake(picture);
 await browser.close();
 writeList();
 const missing = CARDS.filter((c) => !readdirSync(OUT).includes(`${c.id}.webp`)).map((c) => c.id);
 if (missing.length) console.log('no picture yet for:', missing.join(', '));
-console.log(`${pictures.length} pictures written to ${OUT}`);
+console.log(`Pictures written to ${OUT}${body ? 'body/' : ''}`);

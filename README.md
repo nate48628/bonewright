@@ -79,7 +79,7 @@ can choose a rarity.
 ## Packs
 
 Standard packs are free and hold 10 cards. Gilded packs cost 200 shards and hold 5,
-with better odds. New players start with 200 shards.
+with better odds and no Commons. New players start with 200 shards.
 
 Each card pulled is attuned to one of the five races at random. It is 20% stronger
 (part stats or ability power) while the player is that race. The same card for
@@ -88,6 +88,16 @@ A duplicate, the same card for the same race, is sold for shards at once and rai
 the card's level, up to 5. Any card not equipped can be sold for a fifth of that from
 its details, or several at a time from the Collection. Winning a battle pays
 Gilded packs and shards, more for stronger opponents.
+
+## The character
+
+The figure on the Character and Battle screens is built from the equipped body
+parts. Each limb is its card's own drawing, from `art/body/<card id>.webp`, with a
+glow for its rarity: none for Common, up to a pulsing light with sparks for
+Legendary. In battle, the limb that holds an ability does the striking.
+`node tools/make-art.mjs --body [card-id ...]` cuts the limbs from the card
+drawings. To use your own, replace the picture, trimmed to its edges. Arms are a
+single left arm with the hand at the top.
 
 ## Races
 
@@ -123,6 +133,7 @@ never touches the real game. Its code is in `js/dev/`.
 | `data/cards.js` | All 100 cards and the art they use |
 | `data/opponents.js` | The five opponents: cards, rewards, pictures and movement |
 | `data/races.js` | The five races, which beats which, and their emblems |
+| `data/body.js` | How the character's limbs fit together |
 | `data/effects.js` | What ability effects do, in words |
 | `data/odds.js` | Pack types: size, price, odds and art |
 | `data/balance.js` | Balance numbers |

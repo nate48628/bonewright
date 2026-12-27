@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { CARDS } from '../data/cards.js';
+import { FIGURE, FIT } from '../data/body.js';
 import { EFFECTS } from '../data/effects.js';
 import { RARITIES, SLOT_NAMES } from '../data/theme.js';
 import { PART_MULTIPLIER } from '../data/balance.js';
@@ -36,6 +37,7 @@ test('there are 100 cards: half parts, half abilities, spread evenly over slots'
 test('every card is well formed and has its pictures', () => {
   for (const c of CARDS) {
     for (const dir of ['', 'small/']) for (const f of [c.art.subject, c.art.background]) assert.ok(existsSync(new URL(`art/${dir}${f}.webp`, root)), `${c.id}: ${dir}${f}`);
+    if (c.kind === 'part') assert.ok(existsSync(new URL(`art/body/${c.id}.webp`, root)), `${c.id}: body picture`);
     if (c.kind === 'part') assert.ok(c.slot in SLOT_NAMES && Object.values(c.stats).every((v) => v >= 0), c.id);
     else {
       assert.ok(c.slots.length && c.slots.every((s) => s in SLOT_NAMES) && c.power > 0 && c.cooldown >= 0, c.id);
@@ -47,4 +49,9 @@ test('every card is well formed and has its pictures', () => {
 test('rarities have different icons and the agreed multipliers', () => {
   assert.equal(new Set(RARITIES.map((r) => r.icon)).size, 5);
   assert.deepEqual(RARITIES.map((r) => PART_MULTIPLIER[r.id]), [1, 1.15, 1.35, 1.6, 2]);
+});
+
+test('the figure has a place for every slot, and its special cases are real parts', () => {
+  assert.deepEqual(Object.keys(FIGURE).sort(), Object.keys(SLOT_NAMES).sort());
+  for (const id of Object.keys(FIT)) assert.equal(CARDS.find((c) => c.id === id)?.kind, 'part', id);
 });

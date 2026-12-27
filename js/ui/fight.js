@@ -8,6 +8,7 @@ import { LOSS_SHARDS } from '../../data/balance.js';
 import { buzz, play } from '../audio.js';
 import { settings } from '../settings.js';
 import { game } from '../store.js';
+import { bodyOf, flinch, strike } from './body.js';
 import { artUrl, el, emblem, rarityOf } from './card.js';
 import { button } from './dom.js';
 import { confirmFirst } from './panels.js';
@@ -41,7 +42,7 @@ export class Fight {
     this.log = el('div', 'fight__log', matchupLine(this.all.you.race, battle.race));
     this.log.setAttribute('aria-live', 'polite');
     this.stage = el('div', 'fight__stage', showPortrait(this.foe.appearance), el('div', 'fight__shade'), el('header', 'topbar', this.round, this.quit),
-      el('div', 'fight__side fight__side--foe', el('h1', '', this.foe.name), el('p', 'fight__race', emblem(battle.race), `Level ${this.foe.level} ${RACES[battle.race].name}`), this.bars.foe.node));
+      el('div', 'fight__side fight__side--foe', el('h1', '', this.foe.name), el('p', 'fight__race', emblem(battle.race), `Level ${this.foe.level} ${RACES[battle.race].name}`), this.bars.foe.node), this.body = bodyOf(game.state.loadout));
     this.you = el('div', 'fight__side fight__side--you', el('p', 'fight__race', emblem(this.all.you.race), `You, ${RACES[this.all.you.race].name}`), this.bars.you.node);
     this.bottom = el('div', 'fight__bottom');
     this.hurt = el('div', 'fight__hurt');
@@ -154,6 +155,7 @@ export class Fight {
       if (e.type === 'effect') continue;
       const target = e.to === 'foe' ? this.stage : this.you;
       if (e.type === 'hit') {
+        if (side === 'you' && !quality.still) strike(this.body, move.slot);
         if (move.key && !quick) {
           this.cast(move, side);
           await wait(330);
@@ -162,6 +164,7 @@ export class Fight {
         if (side === 'foe') buzz(35);
         if (!quality.still) this.shake(side === 'you' ? this.stage.querySelector('.portrait') : this.node);
         if (side === 'foe') this.flash();
+        if (side === 'foe' && !quality.still) flinch(this.body);
       } else {
         await wait(380);
         if (OVER_TIME[e.type]) this.say(`${OVER_TIME[e.type]}: ${e.to === 'you' ? 'you lose' : `${this.foe.name} loses`} ${e.amount} health`);
@@ -204,6 +207,7 @@ export class Fight {
     const { battle } = game.state, won = battle.result === 'won';
     this.quit.hidden = true;
     this.stage.classList.toggle('is-down', won);
+    this.body.classList.add(won ? 'is-winner' : 'is-beaten');
     play(won ? 'win' : 'lose');
     this.say(won ? `${this.foe.name} is beaten` : 'You were beaten');
     this.bottom.replaceChildren(

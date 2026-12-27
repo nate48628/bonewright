@@ -1,0 +1,64 @@
+// The player's character, built from the body parts that are equipped. Each limb
+// is its card's own drawing, and moves and glows according to its rarity.
+import { FIGURE, FIT } from '../../data/body.js';
+import { SLOTS } from '../../data/balance.js';
+import { cardOf } from '../core/copies.js';
+import { el, rarityOf } from './card.js';
+
+function limb(slot, card, mirrored) {
+  const box = FIGURE[slot], fit = FIT[card.id] ?? {};
+  const img = el('img');
+  img.src = `art/body/${card.id}.webp`;
+  img.alt = '';
+  img.draggable = false;
+  img.style.objectPosition = `50% ${{ top: '0%', center: '50%', bottom: '100%' }[box.hold]}`;
+  const rarity = rarityOf(card);
+  // Outside to inside: place, idle movement, attack movement, picture.
+  const strike = el('div', 'limb__strike', card.rarity === 'common' ? null : el('div', 'limb__aura'), img, ...(card.rarity === 'legendary' ? [0, 1, 2].map((i) => el('i', `spark spark--${i}`)) : []));
+  const node = el('div', `limb limb--${slot} limb--${card.rarity}${fit.behind ? ' limb--behind' : ''}${fit.wing ? ' limb--wing' : ''}`, el('div', 'limb__idle', strike));
+  for (const side of ['left', 'top', 'width', 'height']) node.style[side] = `${box[side]}%`;
+  if (mirrored) node.style.left = `${100 - box.left - box.width}%`;
+  const turn = slot === 'arms' ? fit.turn ?? -157 : fit.turn ?? 0;
+  node.style.transform = `${mirrored ? 'scaleX(-1) ' : ''}translate(${fit.x ?? 0}%, ${fit.y ?? 0}%) rotate(${turn}deg) scale(${fit.scale ?? 1})`;
+  node.style.setProperty('--rarity', rarity.color);
+  return node;
+}
+
+/** parts is { head, torso, arms, legs }, each a copy (see core/copies.js). */
+export function createBody(parts) {
+  const node = el('div', 'body', el('div', 'body__shadow'));
+  const names = SLOTS.map((slot) => {
+    const card = cardOf(parts[slot]);
+    return `${rarityOf(card).name} ${card.name}`;
+  });
+  node.setAttribute('role', 'img');
+  node.setAttribute('aria-label', `Your character: ${names.join(', ')}`);
+  const figure = el('div', 'body__figure');
+  for (const slot of Object.keys(FIGURE)) {
+    const card = cardOf(parts[slot]);
+    figure.append(limb(slot, card, false));
+    if (slot === 'arms') figure.append(limb(slot, card, true));
+  }
+  node.append(figure);
+  return node;
+}
+
+// How each limb strikes. The opponent stands further back, so blows go up and in.
+const STRIKES = {
+  head: ['translateY(8%) rotate(-10deg)', 'translateY(-26%) scale(1.22) rotate(8deg)'],
+  torso: ['translateY(5%) scale(.95)', 'translateY(-16%) scale(1.2)'],
+  arms: ['rotate(-24deg)', 'rotate(118deg) scale(1.15)'],
+  wing: ['rotate(28deg)', 'rotate(-34deg) scale(1.1)'],
+  legs: ['translateY(3%)', 'translateY(-20%) scale(1.1) rotate(-9deg)'],
+};
+export function strike(body, slot) {
+  for (const node of body.querySelectorAll(`.limb--${slot} .limb__strike`)) {
+    const [back, hit] = STRIKES[node.closest('.limb--wing') ? 'wing' : slot];
+    node.animate([{ transform: 'none' }, { transform: back, offset: 0.3 }, { transform: hit, offset: 0.55 }, { transform: hit, offset: 0.68 }, { transform: 'none' }], { duration: 640, easing: 'ease-in-out' });
+  }
+}
+export function flinch(body) {
+  body.firstElementChild.nextElementSibling.animate([0, 7, -5, 3, 0].map((x) => ({ transform: `translate(${x}%, ${Math.abs(x) / 2}%) rotate(${x / 1.6}deg)` })), 380);
+}
+
+export const bodyOf = (loadout) => createBody(Object.fromEntries(SLOTS.map((slot) => [slot, loadout[slot].part])));

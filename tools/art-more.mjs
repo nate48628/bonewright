@@ -82,6 +82,17 @@ function torso(c, { shape = 'plate', core = '', spikes = false, extra = '' } = {
 }
 
 // ---------- arms (a mirrored pair, or a crossed pair) ----------
+let single = false;
+/** Just the left arm of a pair, for the player's character. */
+export function oneArm(draw) {
+  single = true;
+  try {
+    return draw();
+  } finally {
+    single = false;
+  }
+}
+export const makerArm = () => arms('gold', { tip: 'maker' });
 function arms(c, { tip = 'fist', wrap = false, extra = '' } = {}) {
   const [m, s, a, p] = P[c];
   const sleeve = form('96,470! 90,360 120,270 150,226! 214,240! 216,320 196,410 190,476!', m, { shade: s, w: 9 }) + form('134,232! 148,204! 226,220! 220,252!', a, { w: 7 });
@@ -102,6 +113,7 @@ function arms(c, { tip = 'fist', wrap = false, extra = '' } = {}) {
   };
   const one = (tip === 'wing' ? '' : sleeve + bands + (tip === 'splint' ? form('88,300! 108,296! 118,470! 98,474!', a, { w: 6 }) + form('196,300! 216,302! 204,472! 184,470!', a, { w: 6 }) + [330, 400].map((y) => line2(`84,${y} 150,${y + 10} 218,${y}`, 9, p)).join('') : '')) + T[tip]();
   const mid = tip === 'wing' ? form(blob(250, 250, 46, 66), s, { w: 8 }) + form('220,196! 214,140! 244,176! 258,176! 288,140! 280,198!', s, { w: 7 }) + eye(236, 220, 17, { bags: false }) + eye(268, 218, 14, { bags: false }) + teeth(234, 268, 248, 16, 3) : '';
+  if (single) return one;
   return at(one, 0, 0) + at(one, 500, 0, 0, -1, 1) + mid + extra;
 }
 

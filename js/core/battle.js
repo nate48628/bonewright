@@ -37,10 +37,10 @@ function fighter(loadout, race, levelOf) {
     const part = cardOf(loadout[slot].part);
     return loadout[slot].abilities.filter(Boolean).map((key) => {
       const card = cardOf(key);
-      return { key, name: card.name, power: powerAt(card, levelOf(key), matched(key)) * PART_MULTIPLIER[part.rarity], cooldown: card.cooldown, effect: card.effect };
+      return { key, slot, name: card.name, power: powerAt(card, levelOf(key), matched(key)) * PART_MULTIPLIER[part.rarity], cooldown: card.cooldown, effect: card.effect };
     });
   });
-  moves.push({ key: null, ...BASIC_ATTACK, cooldown: 0, effect: null });
+  moves.push({ key: null, slot: 'arms', ...BASIC_ATTACK, cooldown: 0, effect: null });
   const stats = totalStats(SLOTS.map((slot) => statsAt(cardOf(loadout[slot].part), levelOf(loadout[slot].part), matched(loadout[slot].part))));
   return { race, stats, moves, maxHp: Math.round(stats.health) };
 }

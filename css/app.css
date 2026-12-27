@@ -294,3 +294,50 @@ dialog::backdrop { background: rgb(4 6 8 / .82); }
 
 .toast { position: fixed; inset: auto 0 calc(84px + env(safe-area-inset-bottom)); width: min(92vw, 400px); margin: 0 auto; padding: 12px 14px; border: 0; border-radius: 6px; background: var(--bone); color: #14100a; text-align: center; }
 .toast:not(.is-shown) { display: none; }
+
+/* The player's character. Only transforms and opacity move. */
+.body { position: relative; aspect-ratio: 5 / 8; }
+.body__figure { position: absolute; inset: 0; isolation: isolate; transform-origin: 50% 98%; }
+.body__shadow { position: absolute; left: 14%; right: 14%; bottom: -2%; height: 7%; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / .75), transparent); }
+.limb { position: absolute; }
+.limb--arms { transform-origin: 50% 96%; }
+.limb--head { transform-origin: 50% 100%; }
+.limb--behind { z-index: -1; }
+.limb__idle, .limb__strike { position: absolute; inset: 0; transform-origin: 50% 96%; }
+.limb--legs .limb__strike { transform-origin: 50% 0; }
+.limb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.limb__aura { position: absolute; inset: -16%; background: radial-gradient(closest-side, var(--rarity), transparent); opacity: .16; }
+.limb--rare .limb__aura { opacity: .3; }
+.limb--epic .limb__aura { opacity: .55; }
+.limb--legendary .limb__aura { inset: -26%; opacity: .7; }
+.limb--legs .limb__aura { left: 10%; right: 10%; }
+.spark { position: absolute; left: 50%; bottom: 20%; width: 5px; height: 5px; border-radius: 50%; background: #ffe59c; opacity: 0; }
+.limb__idle { animation: limb-arms 3.6s ease-in-out infinite alternate; }
+.limb--head .limb__idle { animation-name: limb-head; animation-duration: 2.7s; }
+.limb--torso .limb__idle { animation-name: limb-torso; animation-duration: 1.8s; }
+.limb--legs .limb__idle { animation: none; }
+.limb--epic .limb__aura, .limb--legendary .limb__aura { animation: aura 1.9s ease-in-out infinite alternate; }
+.spark { animation: spark 2.4s linear infinite; }
+.spark--1 { animation-delay: -.8s; margin-left: -28%; }
+.spark--2 { animation-delay: -1.6s; margin-left: 24%; }
+@keyframes limb-arms { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } }
+@keyframes limb-head { from { transform: translateY(1%) rotate(-2deg); } to { transform: translateY(-2%) rotate(2.5deg); } }
+@keyframes limb-torso { from { transform: none; } to { transform: scale(1.02, 1.03); } }
+@keyframes aura { from { opacity: .35; } to { opacity: .8; } }
+@keyframes spark { 0% { transform: none; opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(6px, -80px) scale(.3); opacity: 0; } }
+.low-effects .limb__idle, .low-effects .limb__aura, .low-effects .spark, .lite .limb__aura, .lite .spark { animation: none; }
+.hero { flex: none; display: grid; grid-template-columns: 148px 1fr; gap: 10px; align-items: center; padding: 10px 12px 10px 8px; border-bottom: 1px solid var(--edge); }
+.hero .you { padding: 0 0 4px; gap: 9px; }
+.hero .you .emblem { width: 30px; height: 30px; }
+.hero__text { font-size: 15px; line-height: 1.25; color: var(--bone-dim); }
+.hero .totals { grid-template-columns: 1fr 1fr; margin: 8px 0 0; padding: 6px 0 0; border-bottom: 0; }
+.fight .body { position: absolute; right: 24px; bottom: 2px; height: min(47%, 216px); transition: transform .5s ease-in, opacity .5s; transform-origin: 60% 100%; }
+.fight__stage .fight__side--foe { right: min(33cqh, 160px); }
+.fight__stage { container-type: size; }
+.body.is-beaten { transform: rotate(-9deg) scale(1, .84); opacity: .7; }
+.body.is-beaten .limb__idle, .body.is-beaten .limb__aura, .body.is-beaten .spark { animation: none; }
+.body.is-beaten .limb__strike { transition: transform .5s ease-in; }
+.body.is-beaten .limb--head .limb__strike { transform: translateY(12%) rotate(-24deg); }
+.body.is-beaten .limb--arms .limb__strike { transform: rotate(-16deg); }
+.body.is-winner .limb--arms .limb__strike { transform: rotate(112deg); transition: transform .35s ease-out; }
+.body.is-winner .limb--wing .limb__strike { transform: rotate(-20deg); }

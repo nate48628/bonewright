@@ -32,12 +32,15 @@ export function randomRace(random = secureRandom) {
 export const oddsFor = (type) => PACK_TYPES[type].odds;
 
 export function rollRarity(odds, random) {
-  let at = random();
-  for (let i = RARITY_ORDER.length - 1; i > 0; i--) {
-    at -= odds[RARITY_ORDER[i]];
-    if (at < 0) return RARITY_ORDER[i];
+  let at = random(), likely = null;
+  for (const rarity of [...RARITY_ORDER].reverse()) {
+    if (!odds[rarity]) continue; // never in this pack
+    at -= odds[rarity];
+    if (at < 0) return rarity;
+    likely = rarity;
   }
-  return 'common';
+  // Only rounding errors in the sum can reach this.
+  return likely;
 }
 
 export function rollCard(odds, random) {

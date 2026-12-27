@@ -8,6 +8,7 @@ import { abilityPowerIn, equip, findEquipped, isMatched, partStats, totalStats, 
 import { RARITY_ORDER } from '../core/packs.js';
 import { play } from '../audio.js';
 import { game } from '../store.js';
+import { bodyOf } from './body.js';
 import { createCard, describe, el, emblem, lookOf, rarityOf } from './card.js';
 import { comparison } from './compare.js';
 import { openDetails } from './details.js';
@@ -38,8 +39,11 @@ export function builder() {
   const equipped = SLOTS.flatMap((s) => [loadout[s].part, ...loadout[s].abilities]).filter(Boolean);
   const matched = equipped.filter((key) => isMatched(game.state, key)).length;
   return [
-    ...(race ? [el('div', 'you', emblem(race), el('p', '', el('strong', '', RACES[race].name), el('span', '', `Beats ${RACES[RACES[race].beats].name}. Loses to ${RACES[losesTo(race)].name}.`), el('span', '', `${matched} of ${equipped.length} equipped cards match.`)), button('Change', chooseRace, 'chip'))] : []),
-    statList(totalStats(SLOTS.map((s) => partStats(game.state, loadout[s].part)))),
+    el('div', 'hero', bodyOf(loadout), el('div', 'hero__side',
+      ...(race ? [el('div', 'you', emblem(race), el('p', '', el('strong', '', RACES[race].name)), button('Change', chooseRace, 'chip')),
+        el('p', 'hero__text', `Beats ${RACES[RACES[race].beats].name}. Loses to ${RACES[losesTo(race)].name}.`),
+        el('p', 'hero__text', `${matched} of ${equipped.length} equipped cards match.`)] : []),
+      statList(totalStats(SLOTS.map((s) => partStats(game.state, loadout[s].part)))))),
     el('div', 'loadout', ...rows),
   ];
 }

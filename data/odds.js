@@ -6,5 +6,5 @@ const STANDARD = { common: 0.65, uncommon: 0.25, rare: 0.085, epic: 0.014, legen
 // art is the pack's picture: art/pack-<art>.webp and art/pack-<art>-glint.webp.
 export const PACK_TYPES = {
   standard: { name: 'Standard pack', size: 10, price: 0, art: 'standard', odds: STANDARD },
-  gilded: { name: 'Gilded pack', size: 5, price: 200, art: 'gilded', odds: { common: 0.3, uncommon: 0.4, rare: 0.22, epic: 0.07, legendary: 0.01 } },
+  gilded: { name: 'Gilded pack', size: 5, price: 200, art: 'gilded', odds: { common: 0, uncommon: 0.7, rare: 0.22, epic: 0.07, legendary: 0.01 } },
 };

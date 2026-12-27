@@ -24,11 +24,11 @@ function simulate(type, cards, random) {
   return { counts, each, races };
 }
 // Five standard deviations: a fair roll fails about once in two million checks.
-const near = (count, total, p, what) => assert.ok(Math.abs(count - total * p) < 5 * Math.sqrt(total * p * (1 - p)), `${what}: ${count} of ${total}, expected ${total * p}`);
+const near = (count, total, p, what) => assert.ok(Math.abs(count - total * p) <= 5 * Math.sqrt(total * p * (1 - p)), `${what}: ${count} of ${total}, expected ${total * p}`);
 
 test('published odds are exact', () => {
   assert.deepEqual(oddsFor('standard'), { common: 0.65, uncommon: 0.25, rare: 0.085, epic: 0.014, legendary: 0.001 });
-  assert.deepEqual(oddsFor('gilded'), { common: 0.3, uncommon: 0.4, rare: 0.22, epic: 0.07, legendary: 0.01 });
+  assert.deepEqual(oddsFor('gilded'), { common: 0, uncommon: 0.7, rare: 0.22, epic: 0.07, legendary: 0.01 });
   for (const t of Object.keys(PACK_TYPES)) assert.ok(Math.abs(Object.values(oddsFor(t)).reduce((a, b) => a + b) - 1) < 1e-12, t);
 });
 
@@ -77,4 +77,9 @@ test('only test mode can choose rarities', () => {
     if (f !== 'main.js') assert.ok(!code.includes('dev/'), `js/${f} loads developer code`);
     if (f !== 'core/packs.js') assert.ok(!code.includes('Math.random() <') && !/rollRarity|rollCard/.test(code), `js/${f} rolls cards itself`);
   }
+});
+
+test('a Gilded pack never holds a Common, whatever is rolled', () => {
+  for (const at of [0, 0.01, 0.3, 0.5, 0.999999, 1 - Number.EPSILON / 2]) assert.ok(rollPack('gilded', () => at).every((id) => cardOf(id).rarity !== 'common'), `${at}`);
+  for (let i = 0; i < 20_000; i++) assert.ok(rollPack('gilded').every((id) => cardOf(id).rarity !== 'common'));
 });
