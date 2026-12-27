@@ -1,7 +1,7 @@
 // Game rules. Functions change the state they are given and return what
 // happened. They never touch the screen or storage.
 import { CARD_BY_ID } from '../../data/cards.js';
-import { EXTRA_SHARDS, LEVEL_BONUS, MAX_LEVEL, PACK_PRICE, PART_MULTIPLIER, SLOTS, STARTER } from '../../data/balance.js';
+import { EXTRA_SHARDS, LEVEL_BONUS, MAX_LEVEL, PART_MULTIPLIER, SLOTS, STARTER } from '../../data/balance.js';
 import { PACK_TYPES } from '../../data/odds.js';
 import { RARITY_ORDER, rollPack } from './packs.js';
 
@@ -16,7 +16,7 @@ export function newGame() {
   return {
     version: SAVE_VERSION,
     shards: 0,
-    packs: { ...Object.fromEntries(Object.keys(PACK_TYPES).map((t) => [t, 0])), standard: STARTER.packs },
+    packs: Object.fromEntries(Object.keys(PACK_TYPES).map((t) => [t, 0])), // won, not yet opened
     opened: 0,
     cards, // id: level, 1 to 5
     loadout,
@@ -44,20 +44,24 @@ export function addCard(state, id) {
 }
 
 // ---------- packs ----------
-export function buyPack(state) {
-  if (state.shards < PACK_PRICE) return false;
-  state.shards -= PACK_PRICE;
-  state.packs.standard += 1;
-  return true;
+/** How a pack would be paid for: 'free', 'owned', 'shards', or null if it cannot. */
+export function payment(state, type) {
+  const { price } = PACK_TYPES[type];
+  if (price === 0) return 'free';
+  if (state.packs[type] > 0) return 'owned';
+  return price !== null && state.shards >= price ? 'shards' : null;
 }
 
-export const packCount = (state) => Object.values(state.packs).reduce((a, b) => a + b, 0);
+/** Packs waiting to be opened. Free packs are endless, so they do not count. */
+export const packCount = (state) => Object.keys(PACK_TYPES).reduce((sum, t) => sum + (PACK_TYPES[t].price === 0 ? 0 : state.packs[t]), 0);
 
-/** Opens one pack. The cards are owned as soon as this returns. */
+/** Pays for and opens one pack. The cards are owned as soon as this returns. */
 export function openPack(state, type = 'standard', { roll = rollPack, now = new Date() } = {}) {
-  if (state.reveal || !(state.packs[type] > 0)) return null;
+  const paid = payment(state, type);
+  if (state.reveal || !paid) return null;
   const ids = roll(type);
-  state.packs[type] -= 1;
+  if (paid === 'owned') state.packs[type] -= 1;
+  if (paid === 'shards') state.shards -= PACK_TYPES[type].price;
   state.opened += 1;
   const results = ids.map((id) => addCard(state, id));
   for (const id of ids) {

@@ -1,9 +1,9 @@
 // Rolling cards. Each card is one independent roll: nothing here looks at past
 // packs, the collection, or the other cards in the pack.
-import { BASE_ODDS, PACK_SIZE, PACK_TYPES } from '../../data/odds.js';
+import { PACK_TYPES } from '../../data/odds.js';
 import { CARDS } from '../../data/cards.js';
 
-export const RARITY_ORDER = Object.keys(BASE_ODDS);
+export const RARITY_ORDER = Object.keys(PACK_TYPES.standard.odds);
 const POOLS = Object.fromEntries(RARITY_ORDER.map((r) => [r, CARDS.filter((c) => c.rarity === r)]));
 
 // Secure random numbers are fetched in batches, because asking one at a time
@@ -21,13 +21,7 @@ export function secureRandom() {
   return (high * 2 ** 21 + (low >>> 11)) / 2 ** 53;
 }
 
-export function oddsFor(type) {
-  const { boost } = PACK_TYPES[type];
-  const rare = BASE_ODDS.rare * boost;
-  const epic = BASE_ODDS.epic * boost;
-  const { uncommon, legendary } = BASE_ODDS;
-  return { common: 1 - uncommon - rare - epic - legendary, uncommon, rare, epic, legendary };
-}
+export const oddsFor = (type) => PACK_TYPES[type].odds;
 
 export function rollRarity(odds, random) {
   let at = random();
@@ -45,5 +39,5 @@ export function rollCard(odds, random) {
 
 export function rollPack(type, random = secureRandom) {
   const odds = oddsFor(type);
-  return Array.from({ length: PACK_SIZE }, () => rollCard(odds, random));
+  return Array.from({ length: PACK_TYPES[type].size }, () => rollCard(odds, random));
 }

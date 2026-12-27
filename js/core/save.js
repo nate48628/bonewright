@@ -1,7 +1,7 @@
 // Saving, loading, exporting and importing.
 import { CARD_BY_ID } from '../../data/cards.js';
 import { ABILITIES_PER_PART, MAX_LEVEL, SLOTS } from '../../data/balance.js';
-import { PACK_SIZE, PACK_TYPES } from '../../data/odds.js';
+import { PACK_TYPES } from '../../data/odds.js';
 import { newGame, SAVE_VERSION } from './game.js';
 
 export const SAVE_KEY = 'bonewright.save';
@@ -49,7 +49,7 @@ export function checkSave(data) {
   let reveal = null;
   if (data.reveal) {
     const r = data.reveal;
-    need(whole(r.pack) && Object.hasOwn(PACK_TYPES, r.type) && Array.isArray(r.cards) && r.cards.length === PACK_SIZE && whole(r.next) && r.next <= PACK_SIZE, 'The pack being opened is damaged.');
+    need(whole(r.pack) && Object.hasOwn(PACK_TYPES, r.type) && Array.isArray(r.cards) && r.cards.length === PACK_TYPES[r.type].size && whole(r.next) && r.next <= r.cards.length, 'The pack being opened is damaged.');
     reveal = { pack: r.pack, type: r.type, next: r.next, cards: r.cards.map((c) => {
       need(isCard(c?.id) && whole(c.level) && whole(c.shards), 'The pack being opened is damaged.');
       return { id: c.id, isNew: Boolean(c.isNew), level: c.level, shards: c.shards };

@@ -76,6 +76,11 @@ same numbers. Every card is an independent roll in `js/core/packs.js`. The tests
 simulate a million cards for each pack type and check that no normal code path
 can choose a rarity.
 
+## Packs
+
+Standard packs are free and hold 10 cards. Gilded packs cost 200 shards and hold 5,
+with better odds. Shards come from extra copies of cards already at level 5.
+
 ## Test mode
 
 Open Settings and tap the version number seven times. Test mode can force a
@@ -89,9 +94,9 @@ never touches the real game. Its code is in `js/dev/`.
 | `data/theme.js` | Title, rarity names, colours, icons |
 | `data/cards.js` | All 100 cards and the art they use |
 | `data/effects.js` | What ability effects do, in words |
-| `data/odds.js` | Pack size and odds |
+| `data/odds.js` | Pack types: size, price, odds and art |
 | `data/balance.js` | Balance numbers |
-| `art/` | Card backgrounds and transparent subjects, `shop.webp`, `pack.webp`, `card-back.webp` |
+| `art/` | Card backgrounds and transparent subjects, `card-back.webp`, `shop.webp` (behind the shopkeeper), `shop-counter.webp` (in front), `keeper-*.webp` (her layers), `pack-*.webp` (foil packs and their highlights) |
 | `art/small/` | The same card art at 40% size, for grids |
 
 Replace a WebP file in `art/` with one of the same name and shape, and its copy in
@@ -99,7 +104,7 @@ Replace a WebP file in `art/` with one of the same name and shape, and its copy 
 or they will be missing offline: the tests check this.
 
 `node tools/make-art.mjs [name ...]` drew the card placeholders and
-`node tools/make-shop.mjs` the shop and pack. Both overwrite what is there, and
+`node tools/make-shop.mjs` the shop and packs. Both overwrite what is there, and
 need Playwright. The game itself does not.
 
 ## Art direction
@@ -107,7 +112,9 @@ need Playwright. The game itself does not.
 - **Cards:** hand-drawn gothic cartoon. Wobbly ink, cross-hatching, loose colour
   washes, crooked shapes and big hollow eyes.
 - **Outside the cards:** semi-realistic people in a painted, cinematic style with
-  clean linework. `docs/art-prompts.md` has prompts for making the final art.
+  clean linework. The shopkeeper was cut into moving layers by
+  `tools/make-keeper.py`, from a picture supplied by the game's owner.
+  `docs/art-prompts.md` has the shared style for new characters.
 - **The player** is seen in first person and has no portrait.
 
 ## Tests

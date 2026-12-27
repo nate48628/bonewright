@@ -1,6 +1,6 @@
 // Settings and the odds page.
 import { GAME, RARITIES } from '../../data/theme.js';
-import { PACK_SIZE, PACK_TYPES } from '../../data/odds.js';
+import { PACK_TYPES } from '../../data/odds.js';
 import { oddsFor } from '../core/packs.js';
 import { newGame } from '../core/game.js';
 import { exportSave, importSave } from '../core/save.js';
@@ -14,22 +14,22 @@ import { quality } from './quality.js';
 
 const percent = (n) => `${Number((n * 100).toFixed(4))}%`;
 
-function atLeastOne(odds) {
-  const chance = 1 - (1 - odds) ** PACK_SIZE;
+function atLeastOne(odds, size) {
+  const chance = 1 - (1 - odds) ** size;
   return chance > 0.9999 ? 'over 99.99%' : percent(Number(chance.toFixed(4)));
 }
 
 export function openOdds() {
-  const tables = Object.entries(PACK_TYPES).map(([type, { name, source }]) => {
+  const tables = Object.entries(PACK_TYPES).map(([type, { name, size, price, source }]) => {
     const odds = oddsFor(type);
     const rows = RARITIES.map((r) => {
-      const row = el('tr', '', el('th', '', rarityIcon(r), r.name), el('td', '', percent(odds[r.id])), el('td', '', atLeastOne(odds[r.id])));
+      const row = el('tr', '', el('th', '', rarityIcon(r), r.name), el('td', '', percent(odds[r.id])), el('td', '', atLeastOne(odds[r.id], size)));
       row.style.setProperty('--rarity', r.color);
       return row;
     });
-    return el('section', 'odds', el('h2', '', name), el('p', '', source), el('table', '', el('thead', '', el('tr', '', el('th', '', 'Rarity'), el('td', '', 'Each card'), el('td', '', 'At least 1 in a pack'))), el('tbody', '', ...rows)));
+    return el('section', 'odds', el('h2', '', name), el('p', '', `${size} cards. ${source ?? (price ? `${price} shards` : 'Free')}.`), el('table', '', el('thead', '', el('tr', '', el('th', '', 'Rarity'), el('td', '', 'Each card'), el('td', '', 'At least 1 in a pack'))), el('tbody', '', ...rows)));
   });
-  openPanel('Pack odds', el('div', 'panel__scroll', el('p', '', `A pack holds ${PACK_SIZE} cards. Every card is its own random roll. Past packs, your collection and time played change nothing, and no rarity is ever guaranteed. Within a rarity, every card is equally likely.`), ...tables));
+  openPanel('Pack odds', el('div', 'panel__scroll', el('p', '', `Every card is its own random roll. Past packs, your collection and time played change nothing, and no rarity is ever guaranteed. Within a rarity, every card is equally likely.`), ...tables));
 }
 
 const TILT_HELP = {

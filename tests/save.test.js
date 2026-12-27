@@ -6,7 +6,7 @@ import { memoryStorage } from './helpers.js';
 
 const played = () => {
   const s = newGame();
-  s.packs.standard = 3;
+  s.packs.level3 = 3;
   openPack(s);
   s.reveal.next = 4;
   s.shards = 77;
@@ -64,3 +64,14 @@ test('a full storage error reaches the caller, and test mode is separate', () =>
 });
 
 test('unknown extra fields are dropped', () => assert.equal('hack' in checkSave({ ...newGame(), hack: 1 }), false));
+
+test('a half-shown Gilded pack and an older save without that pack both load', () => {
+  const s = newGame();
+  s.shards = 200;
+  openPack(s, 'gilded');
+  assert.deepEqual(checkSave(structuredClone(s)), s);
+  const old = structuredClone(newGame());
+  delete old.packs.gilded;
+  old.packs.standard = 1;
+  assert.equal(checkSave(old).packs.gilded, 0);
+});

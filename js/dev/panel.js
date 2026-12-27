@@ -19,7 +19,7 @@ export function startTestMode() {
 }
 
 function open() {
-  const choices = [[null, 'Real odds'], ...RARITIES.map((r) => [r.id, r.name]), ['mixed', '2 of each']];
+  const choices = [[null, 'Real odds'], ...RARITIES.map((r) => [r.id, r.name]), ['mixed', 'Every rarity']];
   const buttons = choices.map(([value, label]) => {
     const b = button(label, () => {
       forced = value;
@@ -36,7 +36,7 @@ function open() {
     el('h2', '', 'Next packs contain'), el('div', 'chips', ...buttons),
     el('h2', '', 'Add'),
     el('div', 'actions actions--flat',
-      button('10 of each pack', () => game.commit((s) => { for (const t of Object.keys(PACK_TYPES)) s.packs[t] += 10; })),
+      button('10 of each pack', () => game.commit((s) => { for (const t of Object.keys(PACK_TYPES)) if (PACK_TYPES[t].price !== 0) s.packs[t] += 10; })),
       button('1,000 shards', () => game.commit((s) => void (s.shards += 1000)))),
     el('div', 'actions actions--flat',
       button('Unlock all cards', () => game.commit((s) => { for (const c of CARDS) s.cards[c.id] ??= 1; })),

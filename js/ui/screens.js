@@ -1,14 +1,14 @@
 // The four tabs.
 import { CARDS, CARD_BY_ID } from '../../data/cards.js';
-import { PACK_PRICE, SLOTS } from '../../data/balance.js';
+import { SLOTS } from '../../data/balance.js';
 import { PACK_TYPES } from '../../data/odds.js';
-import { RARITIES, SHOP_EMPTY_LINE, SHOP_LINES, SLOT_NAMES } from '../../data/theme.js';
-import { buyPack, packCount, statsAt } from '../core/game.js';
-import { play } from '../audio.js';
+import { RARITIES, SHOP_LINES, SLOT_NAMES } from '../../data/theme.js';
+import { payment, statsAt } from '../core/game.js';
 import { game } from '../store.js';
 import { createCard, describe, el, rarityIcon, rarityOf } from './card.js';
 import { openDetails } from './details.js';
 import { button } from './dom.js';
+import { createPack } from './pack.js';
 import { openOdds, openSettings } from './panels.js';
 
 const line = SHOP_LINES[Math.floor(Math.random() * SHOP_LINES.length)];
@@ -20,27 +20,55 @@ const topbar = (...middle) => el('header', 'topbar', ...middle, button('Settings
 
 // ---------- packs ----------
 let chosen = 'standard';
+
+/** The shopkeeper, in layers so she can breathe, blink and look around. */
+let scene;
+function shopScene() {
+  if (scene) return scene; // reused, so her pictures never reload
+  const layer = (name) => {
+    const img = el('img', `keeper__${name}`);
+    img.src = `art/keeper-${name}.webp`;
+    img.alt = '';
+    img.draggable = false;
+    return img;
+  };
+  scene = el('div', 'scene', el('div', 'scene__keeper', layer('body'), el('div', 'keeper__turn', layer('lock'), layer('head'), layer('lids'))), el('div', 'scene__counter'), el('div', 'scene__glow scene__glow--left'), el('div', 'scene__glow scene__glow--right'));
+  scene.setAttribute('aria-hidden', 'true');
+  // All her layers appear together.
+  const parts = [...scene.querySelectorAll('img')];
+  Promise.allSettled(parts.map((img) => img.decode())).then(() => scene.classList.add('is-ready'));
+  return scene;
+}
+
 export function packsScreen({ onOpen }) {
   const { state } = game;
-  const owned = Object.keys(PACK_TYPES).filter((t) => state.packs[t]);
-  if (!state.packs[chosen]) chosen = owned[0] ?? 'standard';
-  const total = packCount(state);
-  const pack = el('div', `shop__pack ${total ? '' : 'is-empty'}`, ...(total ? [el('div', 'pack', el('div', 'pack__rest'), el('div', 'pack__top'))] : []));
-  if (total) pack.addEventListener('click', () => onOpen(chosen));
-  const types = owned.length > 1 ? [el('div', 'shop__types', ...owned.map((t) => {
-    const b = button(`${PACK_TYPES[t].name.replace(' pack', '')} (${state.packs[t]})`, () => {
-      chosen = t;
-      window.dispatchEvent(new Event('render'));
-    }, 'chip');
-    b.setAttribute('aria-pressed', t === chosen);
-    return b;
-  }))] : [];
-  const open = button(total ? `Open ${PACK_TYPES[chosen].name.toLowerCase()} (${state.packs[chosen]})` : 'No packs to open', () => onOpen(chosen), 'button button--main');
-  open.disabled = !total;
-  const buy = button(`Buy for ${PACK_PRICE} shards`, () => game.commit(buyPack) && play('shards'));
-  buy.disabled = state.shards < PACK_PRICE;
-  return el('section', 'screen shop', topbar(shardCount()), el('p', 'shop__line', total ? line : SHOP_EMPTY_LINE), pack, ...types,
-    el('div', 'shop__actions', open, el('div', 'actions actions--flat', buy, button('See the odds', openOdds))));
+  const types = Object.keys(PACK_TYPES).filter((t) => PACK_TYPES[t].price !== null || state.packs[t]);
+  if (!types.includes(chosen)) chosen = 'standard';
+  const main = button('', () => onOpen(chosen), 'button button--main');
+  const packs = types.map((type) => {
+    const { name, size, price } = PACK_TYPES[type];
+    const cost = state.packs[type] && price !== 0 ? `${state.packs[type]} owned` : price ? `${price} shards` : 'free';
+    const node = button([createPack(type), el('span', 'ware__name', name), el('span', 'ware__cost', `${size} cards, ${cost}`)], () => {
+      if (chosen === type) return payment(state, type) && onOpen(type);
+      chosen = type;
+      show();
+    }, 'ware');
+    node.dataset.type = type;
+    return node;
+  });
+  // Changes the choice in place, so the shopkeeper does not start over.
+  const show = () => {
+    for (const p of packs) p.setAttribute('aria-pressed', p.dataset.type === chosen);
+    const { name, price } = PACK_TYPES[chosen];
+    const paid = payment(state, chosen);
+    main.disabled = !paid;
+    main.textContent = paid === 'shards' ? `Open ${name.toLowerCase()} for ${price} shards` : paid ? `Open ${name.toLowerCase()}` : `You need ${price - state.shards} more shards`;
+    packs.find((p) => p.dataset.type === chosen).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+  const screen = el('section', 'screen shop', shopScene(), topbar(shardCount()), el('p', 'shop__line', line), el('div', 'shop__space'), el('div', `wares ${types.length > 2 ? 'wares--many' : ''}`, ...packs),
+    el('div', 'shop__actions', main, button('See the odds', openOdds)));
+  show();
+  return screen;
 }
 
 // ---------- collection ----------

@@ -4,7 +4,7 @@
 import { CARD_BY_ID } from '../../data/cards.js';
 import { MAX_LEVEL } from '../../data/balance.js';
 import { PACK_TYPES } from '../../data/odds.js';
-import { equip, openPack, packCount } from '../core/game.js';
+import { equip, openPack, payment } from '../core/game.js';
 import { buzz, play } from '../audio.js';
 import { settings, setSetting } from '../settings.js';
 import { shareLegend } from '../share.js';
@@ -14,6 +14,7 @@ import { createCard, el, rarityIcon, rarityOf } from './card.js';
 import { button, toast } from './dom.js';
 import { FocusCard } from './focus-card.js';
 import { paintRays } from './foil.js';
+import { createPack, lightPack } from './pack.js';
 import { quality } from './quality.js';
 
 // Milliseconds. build: suspense before the flip. rest: how long the finished
@@ -117,10 +118,11 @@ export class Reveal {
     this.phase = 'tear';
     this.type = type;
     this.count.textContent = PACK_TYPES[type].name;
-    const top = el('div', 'pack__top'), rest = el('div', 'pack__rest');
-    const pack = el('div', 'pack', rest, top);
+    const pack = createPack(type);
+    const top = pack.querySelector('.pack__top'), rest = pack.querySelector('.pack__rest');
     const area = el('div', 'tear', el('div', 'tear__glow'), pack);
     this.body.replaceChildren(area);
+    const light = lightPack(pack);
     this.info.replaceChildren(el('p', 'info__status', 'Swipe across the top to tear it open.'));
     this.actions.replaceChildren(button('Back', () => this.close()), button('Tear open', () => this.finishTear(top, rest, 1), 'button button--main'));
     let from = null, progress = 0, side = 1;
@@ -134,6 +136,7 @@ export class Reveal {
       area.setPointerCapture(e.pointerId);
     });
     area.addEventListener('pointermove', (e) => {
+      light((e.clientX - area.getBoundingClientRect().left) / area.clientWidth);
       if (from === null || this.phase !== 'tear') return;
       const moved = e.clientX - from;
       side = moved < 0 ? -1 : 1;
@@ -142,6 +145,7 @@ export class Reveal {
       if (progress === 1) this.finishTear(top, rest, side);
     });
     const release = () => {
+      light(null);
       from = null;
       if (this.phase !== 'tear') return;
       if (progress > 0.55) this.finishTear(top, rest, side);
@@ -320,7 +324,7 @@ export class Reveal {
         this.showResult();
       }),
       ...(pull ? [button('Share', () => shareLegend(pull).catch(() => toast('The picture could not be made.')))] : []),
-      button(last ? 'See all 10' : 'Next card', () => this.tap(), 'button button--main'),
+      button(last ? `See all ${game.state.reveal.cards.length}` : 'Next card', () => this.tap(), 'button button--main'),
     );
   }
 
@@ -348,13 +352,12 @@ export class Reveal {
     const ups = reveal.cards.filter((c) => !c.isNew && !c.shards).length;
     this.info.replaceChildren(el('p', 'info__status', [fresh && `${fresh} new`, ups && `${ups} upgraded`, shards && `+${shards.toLocaleString()} shards`].filter(Boolean).join(', ')));
     const finish = () => game.commit((s) => void (s.reveal = null));
-    const left = packCount(game.state);
+    // Another of the same if possible, or else a free one.
+    const next = payment(game.state, reveal.type) ? reveal.type : 'standard';
+    const paid = payment(game.state, next);
     this.actions.replaceChildren(
-      button('Done', () => finish() && this.close(), left ? 'button' : 'button button--main'),
-      ...(left ? [button(`Open another (${left})`, () => {
-        if (!finish()) return;
-        this.startTear(game.state.packs[this.type] ? this.type : Object.keys(PACK_TYPES).find((t) => game.state.packs[t]));
-      }, 'button button--main')] : []),
+      button('Done', () => finish() && this.close()),
+      button(next !== reveal.type ? 'Open a free pack' : paid === 'shards' ? `Another for ${PACK_TYPES[next].price} shards` : `Open another (${paid === 'free' ? 'free' : game.state.packs[next]})`, () => finish() && this.startTear(next), 'button button--main'),
     );
   }
 

@@ -1,7 +1,7 @@
 // Names, colours and icons. Change the look of the game here.
 export const GAME = {
   title: 'Bonewright', // placeholder title
-  version: '0.2.0',
+  version: '0.2.1',
 };
 
 // Ordered lowest to highest. `icon` is SVG path data in a 24 x 24 box: every
@@ -24,10 +24,9 @@ export const SLOT_NAMES = { head: 'Head', torso: 'Torso', arms: 'Arms', legs: 'L
 
 // What the shopkeeper says. One line is picked each visit.
 export const SHOP_LINES = [
-  'Ten cards to a pack. No refunds. No ghosts, mostly.',
-  'The skull on the seal is decorative. I am fairly sure.',
+  'Red ones are free. Gold ones are better. Choose.',
+  'No refunds. No arguments. No ghosts, mostly.',
   'Some come back for the odds. Most just come back.',
-  'Careful with the edges. The last customer left a finger.',
+  'Mind the edges. The last customer left a finger.',
   'I print the odds on the wall. I have nothing to hide but the body parts.',
 ];
-export const SHOP_EMPTY_LINE = 'No packs, no trouble. Bring me shards and we will fix that.';

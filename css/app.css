@@ -26,21 +26,73 @@
 .tab[aria-current="page"] { color: var(--bone); box-shadow: inset 0 3px #d9705a; }
 .tab__badge { position: absolute; top: 6px; left: calc(50% + 10px); min-width: 20px; padding: 3px 5px; border-radius: 10px; background: #a5322b; color: #fff5e4; font-size: 13px; font-weight: 600; }
 
-/* Shop */
-.shop { background: #120b08 url("../art/shop.webp") 50% 0 / cover no-repeat; }
-.shop::after { content: ""; position: absolute; inset: auto 0 0; height: 46%; background: linear-gradient(transparent, rgb(11 8 7 / .92) 62%); pointer-events: none; }
-.shop > * { position: relative; z-index: 1; }
-.shop__line { margin: 0 12px; padding: 10px 14px; align-self: center; max-width: 340px; text-align: center; background: rgb(12 8 6 / .74); border-radius: 6px; text-wrap: balance; }
-.shop__pack { flex: 1; min-height: 0; display: grid; place-items: end center; container-type: size; padding-bottom: 14px; cursor: pointer; }
-.shop__pack.is-empty { cursor: default; }
-.shop__pack .pack { height: min(48cqh, 250px); filter: drop-shadow(0 12px 14px rgb(0 0 0 / .8)); }
-.shop__types { display: flex; gap: 6px; padding: 0 12px 8px; overflow-x: auto; touch-action: pan-x; }
+/* Shop. The scene is 860 x 1520 and covers the screen from the top. Layer
+   positions are printed by tools/make-keeper.py. */
+.shop { background: #0b0807; container-type: size; overflow: hidden; }
+.shop > :not(.scene) { position: relative; z-index: 1; }
+.scene { position: absolute; top: 0; left: 50%; width: max(100cqw, 100cqh * 860 / 1520); aspect-ratio: 860 / 1520; translate: -50% 0; background: url("../art/shop.webp") 0 0 / 100% 100%; pointer-events: none; }
+.scene__keeper, .scene__counter, .keeper__turn { position: absolute; inset: 0; }
+.scene:not(.is-ready) .scene__keeper { opacity: 0; }
+.scene__counter { background: url("../art/shop-counter.webp") 0 0 / 100% 100%; }
+.scene img { position: absolute; height: auto; }
+.keeper__body { left: -4.884%; top: 49.018%; width: 105.209%; }
+.keeper__head { left: 20.07%; top: 13.074%; width: 69.87%; }
+.keeper__lock { left: 27.084%; top: 45.05%; width: 12.949%; }
+.keeper__lids { left: 34.772%; top: 32.076%; width: 31.698%; }
+.scene__keeper { transform-origin: 50% 66%; animation: breathe 4.6s ease-in-out infinite alternate; will-change: transform; }
+.keeper__turn { transform-origin: 52.5% 54%; animation: turn 17s ease-in-out infinite; will-change: transform; }
+.keeper__lock { transform-origin: 62% 0; animation: sway 5.3s ease-in-out infinite alternate; will-change: transform; }
+.keeper__lids { opacity: 0; animation: blink 9.7s linear infinite; will-change: opacity; }
+.scene__glow { position: absolute; top: 34%; width: 62%; aspect-ratio: 1; background: radial-gradient(closest-side, rgb(255 160 74 / .3), rgb(255 150 60 / .1) 45%, transparent); animation: flicker 3.1s linear infinite; will-change: opacity; }
+.scene__glow--left { left: -24%; }
+.scene__glow--right { left: 60%; animation-duration: 3.9s; animation-delay: -1.3s; }
+@keyframes breathe { from { transform: translateY(.22%) scale(1); } to { transform: translateY(-.12%) scale(1.009, 1.012); } }
+@keyframes turn {
+  0%, 12% { transform: none; }
+  20%, 34% { transform: translateX(-.5%) rotate(-1.7deg); }
+  44%, 55% { transform: translate(.1%, .15%) rotate(.3deg); }
+  64%, 80% { transform: translateX(.45%) rotate(1.5deg); }
+  92%, 100% { transform: none; }
+}
+@keyframes sway { from { transform: rotate(-1.1deg); } to { transform: rotate(1.7deg); } }
+@keyframes blink {
+  0%, 21%, 23.2%, 58%, 60.2%, 62%, 64.2%, 100% { opacity: 0; }
+  21.7%, 22.4%, 58.7%, 59.4%, 62.7%, 63.4% { opacity: 1; }
+}
+@keyframes flicker { 0%, 100% { opacity: .8; } 13% { opacity: 1; } 27% { opacity: .72; } 41% { opacity: .95; } 58% { opacity: .66; } 76% { opacity: 1; } 88% { opacity: .78; } }
+.low-effects .scene *, .low-effects .ware .pack * { animation: none; }
+
+.shop__line { margin: 0 12px; padding: 8px 14px; align-self: center; max-width: 340px; text-align: center; background: rgb(12 8 6 / .78); border-radius: 6px; text-wrap: balance; }
+.shop__space { flex: 1; min-height: 0; }
+.wares { flex: none; display: flex; justify-content: center; align-items: end; gap: 10px; padding: 0 12px 10px; }
+.wares--many { justify-content: start; overflow-x: auto; touch-action: pan-x; overscroll-behavior: contain; }
+.ware { flex: none; width: 148px; padding: 0; display: grid; justify-items: center; line-height: 1.15; }
+.ware .pack { height: clamp(112px, 24cqh, 200px); margin-bottom: 8px; transform-origin: 50% 100%; transform: scale(.86); transition: transform .2s ease-out; }
+.ware .pack::before { content: ""; position: absolute; inset: auto -8% -5%; height: 12%; background: radial-gradient(closest-side, rgb(0 0 0 / .85), transparent); }
+.ware .pack::after { content: ""; position: absolute; inset: 0; background: #0b0807; opacity: .42; transition: opacity .2s; }
+.ware[aria-pressed="true"] .pack { transform: none; }
+.ware[aria-pressed="true"] .pack::after { opacity: 0; }
+.ware__name { font-weight: 600; font-size: 17px; }
+.ware__cost { font-size: 15px; color: var(--bone-dim); }
+.ware[aria-pressed="true"] .ware__name { color: #ffd98a; }
 .shop__actions { display: grid; gap: 8px; padding: 0 12px 12px; }
 
+/* Foil packs */
 .pack { aspect-ratio: 5 / 7; position: relative; }
-.pack__top, .pack__rest { position: absolute; left: 0; right: 0; background-image: url("../art/pack.webp"); background-size: 100% auto; }
-.pack__top { top: 0; height: 12.4%; background-position: 0 0; }
-.pack__rest { bottom: 0; height: 87.6%; background-position: 0 100%; }
+.pack__top, .pack__rest { position: absolute; left: 0; right: 0; overflow: hidden; }
+.pack__top { top: 0; height: 12.4%; }
+.pack__rest { bottom: 0; height: 87.6%; }
+/* Each half shows its own part of one full-size sheet. */
+.pack__sheet { position: absolute; left: 0; right: 0; }
+.pack__top .pack__sheet { top: 0; height: 806.45%; }
+.pack__rest .pack__sheet { bottom: 0; height: 114.155%; }
+.pack__art, .pack__glint { position: absolute; inset: 0; background-size: 100% 100%; }
+.pack__glint { opacity: .1; will-change: opacity; }
+.pack__sheen { position: absolute; inset: 1.4% 0; background: linear-gradient(105deg, transparent 32%, rgb(120 220 255 / .16) 40%, rgb(255 255 255 / .5) 48%, rgb(255 210 120 / .22) 54%, rgb(255 120 200 / .14) 60%, transparent 68%); transform: translateX(-100%); will-change: transform; }
+.ware[aria-pressed="true"] .pack__glint { animation: glint 2.6s ease-in-out infinite alternate; }
+.ware[aria-pressed="true"] .pack__sheen { animation: sheen 5.2s ease-in-out infinite; }
+@keyframes glint { from { opacity: .05; } to { opacity: .95; } }
+@keyframes sheen { 0%, 30% { transform: translateX(-100%); } 75%, 100% { transform: translateX(100%); } }
 
 /* Focused card */
 .stage { position: absolute; inset: 0; display: grid; place-items: center; container-type: size; touch-action: none; overflow: hidden; }

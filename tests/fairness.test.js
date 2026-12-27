@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { CARDS, CARD_BY_ID } from '../data/cards.js';
-import { BASE_ODDS, PACK_TYPES } from '../data/odds.js';
+import { PACK_TYPES } from '../data/odds.js';
 import { newGame, openPack } from '../js/core/game.js';
 import { oddsFor, RARITY_ORDER, rollPack, secureRandom } from '../js/core/packs.js';
 
@@ -11,7 +11,7 @@ const SIMULATED = 1_000_000;
 function simulate(type, cards, random) {
   const counts = Object.fromEntries(RARITY_ORDER.map((r) => [r, 0]));
   const each = new Map(CARDS.map((c) => [c.id, 0]));
-  for (let i = 0; i < cards / 10; i++) {
+  for (let i = 0; i < cards / PACK_TYPES[type].size; i++) {
     for (const id of rollPack(type, random)) {
       counts[CARD_BY_ID.get(id).rarity]++;
       each.set(id, each.get(id) + 1);
@@ -23,7 +23,9 @@ function simulate(type, cards, random) {
 const near = (count, total, p, what) => assert.ok(Math.abs(count - total * p) < 5 * Math.sqrt(total * p * (1 - p)), `${what}: ${count} of ${total}, expected ${total * p}`);
 
 test('published odds are exact', () => {
-  assert.deepEqual(BASE_ODDS, { common: 0.65, uncommon: 0.25, rare: 0.085, epic: 0.014, legendary: 0.001 });
+  assert.deepEqual(oddsFor('standard'), { common: 0.65, uncommon: 0.25, rare: 0.085, epic: 0.014, legendary: 0.001 });
+  assert.deepEqual(oddsFor('gilded'), { common: 0.3, uncommon: 0.4, rare: 0.22, epic: 0.07, legendary: 0.01 });
+  for (const t of Object.keys(PACK_TYPES)) assert.ok(Math.abs(Object.values(oddsFor(t)).reduce((a, b) => a + b) - 1) < 1e-12, t);
   const table = { standard: [65, 8.5, 1.4], level3: [62.525, 10.625, 1.75], level4: [60.05, 12.75, 2.1], level5: [55.1, 17, 2.8] };
   for (const [type, [common, rare, epic]] of Object.entries(table)) {
     const o = oddsFor(type);
@@ -47,7 +49,6 @@ test('no hidden luck: long dry spells and collection size change nothing', () =>
   const s = newGame();
   for (const c of CARDS) s.cards[c.id] = 5;
   for (let i = 0; i < 100_000; i++) {
-    s.packs.standard = 1;
     s.reveal = null;
     const epics = openPack(s).cards.filter((c) => CARD_BY_ID.get(c.id).rarity === 'epic').length;
     s.legends = [];
@@ -58,7 +59,7 @@ test('no hidden luck: long dry spells and collection size change nothing', () =>
     dry = epics ? 0 : dry + 1;
   }
   assert.ok(after.opened > 50_000);
-  near(after.epics, after.opened, BASE_ODDS.epic, 'Epics after 15 packs without one');
+  near(after.epics, after.opened, oddsFor('standard').epic, 'Epics after 15 packs without one');
 });
 
 test('a pack can be all Commons, or hold several Legendaries', () => {
