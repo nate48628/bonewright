@@ -1,6 +1,6 @@
 // Game rules. Functions change the state they are given and return what
 // happened. They never touch the screen or storage.
-import { ABILITIES_PER_PART, ATTUNED, EXTRA_SHARDS, LEVEL_BONUS, MAX_LEVEL, PART_MULTIPLIER, SLOTS, STARTER } from '../../data/balance.js';
+import { ABILITIES_PER_PART, ATTUNED, BASE_HEALTH, EXTRA_SHARDS, LEVEL_BONUS, MAX_LEVEL, PART_MULTIPLIER, SELL_SHARDS, SLOTS, STARTER } from '../../data/balance.js';
 import { PACK_TYPES } from '../../data/odds.js';
 import { OPPONENTS } from '../../data/opponents.js';
 import { RACES, STRONG, WEAK } from '../../data/races.js';
@@ -29,6 +29,8 @@ export function newGame(race = 'knight') {
     loadout,
     legends: [], // every Legendary ever pulled: { id (a copy), pack, date }
     reveal: null, // a pack whose cards are saved but not all shown yet
+    battle: null, // a fight in progress, see battle.js
+    wins: {}, // opponent id: times beaten
   };
 }
 
@@ -73,9 +75,9 @@ export const isMatched = (state, key) => raceOf(key) === state.race;
 /** The stats a body part gives this player. */
 export const partStats = (state, key) => statsAt(cardOf(key), state.cards[key] ?? 1, isMatched(state, key));
 
-/** Adds up the stats of several body parts. */
+/** Adds up the stats of several body parts, on top of the health everyone has. */
 export function totalStats(all) {
-  const total = { health: 0, attack: 0, defense: 0, speed: 0 };
+  const total = { health: BASE_HEALTH, attack: 0, defense: 0, speed: 0 };
   for (const stats of all) for (const [k, v] of Object.entries(stats)) total[k] = tidy(total[k] + v);
   return total;
 }
@@ -92,7 +94,7 @@ export function addCard(state, id) {
 }
 
 // ---------- selling ----------
-export const sellPrice = (key) => EXTRA_SHARDS[cardOf(key).rarity];
+export const sellPrice = (key) => SELL_SHARDS[cardOf(key).rarity];
 export const canSell = (state, key) => Boolean(state.cards[key]) && findEquipped(state, key)?.key !== key;
 
 /** Sells whole cards. Returns the shards paid, or false if any cannot be sold. */

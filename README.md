@@ -5,8 +5,8 @@ CSS and JavaScript modules, with no framework, build step, accounts or purchases
 "Bonewright" is a placeholder title: change it in `data/theme.js`, `index.html`
 and `manifest.webmanifest`.
 
-**Status: Milestone 3 of 5. Packs, 100 cards, collection, shop, saving, races and the
-character builder. The opponents can be viewed. Battles come next.**
+**Status: Milestone 4 of 5. Packs, 100 cards, collection, shop, saving, races, the
+character builder and battles. Balance, sound and polish come next.**
 
 ## Run it on a computer
 
@@ -85,8 +85,8 @@ Each card pulled is attuned to one of the five races at random. It is 20% strong
 (part stats or ability power) while the player is that race. The same card for
 another race is a separate card, but only one of them can be equipped at a time.
 A duplicate, the same card for the same race, is sold for shards at once and raises
-the card's level, up to 5. Any card not equipped can be sold for the same price from
-its details, or several at a time from the Collection. Winning a battle will pay
+the card's level, up to 5. Any card not equipped can be sold for a fifth of that from
+its details, or several at a time from the Collection. Winning a battle pays
 Gilded packs and shards, more for stronger opponents.
 
 ## Races
@@ -95,6 +95,19 @@ Knight beats Archer, Archer beats Wizard, Wizard beats Orc, Orc beats Succubus a
 Succubus beats Knight: ×1.25 damage one way and ×0.8 the other. Other pairings are
 even. Players can change race at any time. Opponents draw a race at random, which is saved
 and shown on the selection screen.
+
+## Battles
+
+`js/core/battle.js` holds the rules, and nothing in them is random. The faster side
+goes first each round, and the player wins ties. A turn uses one ability that is
+ready, or the basic attack.
+
+    damage = power × part multiplier × race × (1 + attack / 100) × 100 / (100 + defense)
+
+The buttons show exactly the damage that will be dealt. The same effect does not
+stack: the stronger one stays. Every turn is saved before it is shown. A win pays
+the listed prizes and a loss pays 10 shards. After either, the opponent draws a new
+race. Giving up pays nothing and the race stays.
 
 ## Test mode
 

@@ -1,0 +1,210 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EFFECTS } from '../data/effects.js';
+import { OPPONENTS } from '../data/opponents.js';
+import { RACES } from '../data/races.js';
+import { act, chooseMove, damageOf, fighters, foeLoadout, leaveBattle, startBattle, statsNow } from '../js/core/battle.js';
+import { cardOf, keyFor, raceOf } from '../js/core/copies.js';
+import { equip, fillRaces, newGame, setRace } from '../js/core/game.js';
+import { checkSave, load, SAVE_KEY, store } from '../js/core/save.js';
+import { memoryStorage } from './helpers.js';
+
+const begin = (foe = 'baker', race = 'knight', theirs = 'knight') => {
+  const s = newGame();
+  setRace(s, race);
+  fillRaces(s);
+  s.foeRaces[foe] = theirs;
+  assert.equal(startBattle(s, foe), true);
+  return s;
+};
+/** Plays a whole fight, both sides choosing as an opponent would. */
+const finish = (s, each = () => {}) => {
+  for (let i = 0; i < 500 && !s.battle.result; i++) {
+    assert.ok(act(s, chooseMove(s.battle, fighters(s), s.battle.turn)));
+    each(s);
+  }
+  assert.ok(s.battle.result);
+  return s;
+};
+
+test('damage follows the published formula', () => {
+  const s = begin('baker', 'orc', 'succubus');
+  const all = fighters(s);
+  all.you.stats.attack = 50;
+  all.foe.stats.defense = 25;
+  const hit = (power) => damageOf(s.battle, all, 'you', { power });
+  assert.equal(hit(40), 60); // 40 x 1.25 x 1.5 x 100/125
+  all.foe.race = 'wizard';
+  assert.equal(hit(40), 38); // 40 x 0.8 x 1.5 x 0.8 = 38.4
+  all.foe.race = 'orc';
+  assert.equal(hit(40), 48);
+  // A Legendary part doubles its abilities, and a matching race adds 20%.
+  const t = newGame();
+  setRace(t, 'orc');
+  t.cards[keyFor('hollow-king', 'knight')] = 1;
+  equip(t, keyFor('hollow-king', 'knight'));
+  fillRaces(t);
+  startBattle(t, 'baker');
+  assert.equal(fighters(t).you.moves[0].power, 33.6); // 14 x 1.2 x 2
+});
+
+test('the damage shown is the damage dealt, and cooldowns hold', () => {
+  const s = begin();
+  let turns = 0;
+  while (!s.battle.result && turns++ < 200) {
+    const { battle } = s, all = fighters(s), side = battle.turn, to = side === 'you' ? 'foe' : 'you';
+    const open = all[side].moves.map((_, i) => i).filter((i) => !battle.wait[side][i]);
+    assert.ok(open.includes(all[side].moves.length - 1), 'the basic attack is always ready');
+    for (const i of all[side].moves.keys()) if (!open.includes(i)) assert.equal(act(structuredClone(s), i), false);
+    const pick = open[turns % open.length];
+    const expected = Math.min(battle.hp[to], damageOf(battle, all, side, all[side].moves[pick]));
+    const events = act(s, pick);
+    assert.equal(events[0].amount, expected);
+    assert.equal(s.battle.wait[side][pick], all[side].moves[pick].cooldown);
+  }
+  assert.ok(s.battle.result);
+  assert.equal(act(s, 0), false, 'nothing happens after the end');
+});
+
+test('the faster side goes first each round, and the player wins ties', () => {
+  const s = begin();
+  const speed = (you, foe) => {
+    const t = structuredClone(s);
+    t.battle = null;
+    startBattle(t, 'baker');
+    const all = fighters(t);
+    t.battle.effects.you = [{ type: 'slow', amount: all.you.stats.speed - you, turns: 9 }];
+    t.battle.effects.foe = [{ type: 'slow', amount: all.foe.stats.speed - foe, turns: 9 }];
+    t.battle.turn = 'you';
+    t.battle.second = true;
+    const last = fighters(t).you.moves.length - 1;
+    act(t, last);
+    return t.battle.turn;
+  };
+  assert.equal(speed(5, 4), 'you');
+  assert.equal(speed(4, 5), 'foe');
+  assert.equal(speed(5, 5), 'you');
+});
+
+test('every effect does what its card says, for as long as it says', () => {
+  for (const type of Object.keys(EFFECTS)) {
+    const s = begin();
+    s.battle.turn = 'you';
+    s.battle.hp.you = 50;
+    // Give the first ability this effect by using a card that has it.
+    const card = [...Object.values(OPPONENTS).flatMap((o) => Object.values(o.loadout).flat()), 'old-curse', 'tin-bell', 'cold-stare', 'grave-dirt', 'worm-bite'].map(cardOf).find((c) => c.effect?.[0] === type);
+    const slot = card.slots[0];
+    s.cards[keyFor(card.id, 'knight')] = 1;
+    s.loadout[slot].abilities = [keyFor(card.id, 'knight'), null];
+    const index = fighters(s).you.moves.findIndex((m) => m.name === card.name);
+    s.battle.wait.you = fighters(s).you.moves.map(() => 0);
+    const [, amount, turns] = card.effect;
+    const plain = statsNow(s.battle, fighters(s), 'foe'), mine = statsNow(s.battle, fighters(s), 'you');
+    const events = act(s, index);
+    if (type === 'heal') {
+      const healed = Math.round((events[0].amount * amount) / 100);
+      assert.deepEqual(events[1], { type: 'heal', to: 'you', amount: healed });
+      assert.equal(s.battle.hp.you, 50 + healed);
+      continue;
+    }
+    let ticks = 0, helped = 0;
+    for (let i = 0; i < 12; i++) {
+      const all = fighters(s), side = s.battle.turn;
+      const foe = statsNow(s.battle, all, 'foe'), you = statsNow(s.battle, all, 'you');
+      if (type === 'weaken' && side === 'foe' && foe.attack < plain.attack) helped++;
+      if (type === 'guard' && side === 'foe' && you.defense === mine.defense + amount) helped++;
+      if (type === 'sunder' && side === 'you' && foe.defense < plain.defense) helped++;
+      if (type === 'slow' && side === 'you' && foe.speed < plain.speed) helped++;
+      s.battle.hp = { you: 200, foe: 200 };
+      for (const e of act(s, all[side].moves.length - 1)) if (e.type === type) [ticks, helped] = [ticks + e.amount, helped + 1];
+    }
+    assert.equal(helped, turns, `${type} helps for ${turns} turns`);
+    if (['poison', 'burn', 'bleed'].includes(type)) assert.equal(ticks, amount, type);
+    assert.deepEqual(s.battle.effects, { you: [], foe: [] });
+  }
+});
+
+test('the same effect does not stack', () => {
+  const s = begin();
+  s.battle.turn = 'you';
+  s.battle.effects.foe = [{ type: 'bleed', amount: 30, turns: 3 }];
+  const rat = fighters(s).you.moves.findIndex((m) => m.name === 'Hungry Rat');
+  act(s, rat);
+  assert.deepEqual(s.battle.effects.foe, [{ type: 'bleed', amount: 30, turns: 3 }], 'the stronger one stays');
+});
+
+test('a win pays once, a loss pays 10 shards, giving up pays nothing', () => {
+  for (const [foe, you, result] of [['demon', 1, 'lost'], ['oracle', 0, 'won']]) {
+    const s = begin(foe);
+    const { reward } = OPPONENTS.find((o) => o.id === foe);
+    const before = s.shards;
+    if (result === 'won') s.battle.hp.foe = 1;
+    else s.battle.hp.you = you;
+    s.battle.turn = result === 'won' ? 'you' : 'foe';
+    act(s, 0);
+    assert.equal(s.battle.result, result);
+    assert.equal(s.shards - before, result === 'won' ? reward.shards : 10);
+    assert.equal(s.packs.gilded, result === 'won' ? reward.packs.gilded : 0);
+    assert.deepEqual(s.wins, result === 'won' ? { [foe]: 1 } : {});
+    const paid = structuredClone(s);
+    assert.equal(act(s, 0), false);
+    assert.equal(startBattle(s, foe), false, 'the result has to be closed first');
+    assert.deepEqual(s, paid);
+    assert.equal(leaveBattle(s), true);
+    assert.deepEqual(s, { ...paid, battle: null });
+  }
+  const s = begin('baker', 'orc', 'archer'), before = { shards: s.shards, races: { ...s.foeRaces } };
+  leaveBattle(s);
+  assert.deepEqual({ shards: s.shards, races: s.foeRaces }, before);
+});
+
+test('opponents have the promised number of cards for their race', () => {
+  for (const o of OPPONENTS) for (const race of Object.keys(RACES)) {
+    const keys = Object.values(foeLoadout(o, race)).flatMap((x) => [x.part, ...x.abilities]);
+    assert.equal(keys.filter((key) => raceOf(key) === race).length, o.attuned, `${o.id} ${race}`);
+    assert.ok(keys.every((key) => cardOf(key).rarity !== 'legendary'));
+  }
+});
+
+test('a fight survives closing the game after any turn', () => {
+  const s = begin();
+  const storage = memoryStorage();
+  finish(s, () => {
+    store(storage, SAVE_KEY, s);
+    const { state, problem } = load(storage, SAVE_KEY);
+    assert.equal(problem, null);
+    assert.deepEqual(state, s);
+  });
+});
+
+test('a damaged fight is dropped and the rest of the game kept', () => {
+  const ok = begin();
+  for (const spoil of [(b) => (b.hp.you = 9999), (b) => (b.hp.foe = 0), (b) => b.wait.you.pop(), (b) => (b.foe = 'x'), (b) => (b.race = 'constructor'), (b) => (b.effects.you = [{ type: 'toString', amount: 1, turns: 1 }]), (b) => (b.result = 'won'), (b) => delete b.hp]) {
+    const s = structuredClone(ok);
+    spoil(s.battle);
+    assert.deepEqual(checkSave(s), { ...ok, battle: null });
+  }
+});
+
+test('new players can beat the first opponent', () => {
+  // Even race, both sides played by the same simple rules.
+  assert.equal(finish(begin('baker', 'orc', 'orc')).battle.result, 'won');
+});
+
+test('a strong build with no Legendaries beats the last opponent', () => {
+  const s = newGame();
+  setRace(s, 'orc');
+  const build = {
+    head: ['jester-of-ruin', 'raven-eclipse', 'moonlit-maw'], torso: ['candle-choir', 'sapphire-wyrm', 'midnight-hourglass'],
+    arms: ['puppeteers-hands', 'soul-harvest', 'crimson-grimoire'], legs: ['widows-legs', 'widows-web', 'drowned-anchor'],
+  };
+  for (const [slot, ids] of Object.entries(build)) {
+    const [part, ...abilities] = ids.map((id) => keyFor(id, 'orc'));
+    for (const key of [part, ...abilities]) s.cards[key] = 2;
+    s.loadout[slot] = { part, abilities };
+  }
+  fillRaces(s);
+  s.foeRaces.demon = 'orc';
+  startBattle(s, 'demon');
+  assert.equal(finish(s).battle.result, 'won');
+});

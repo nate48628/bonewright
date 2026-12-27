@@ -1,0 +1,223 @@
+// The battle: opponent on top, you in the middle, your abilities at the bottom.
+// Each turn is saved before it is shown, so closing the game never replays one.
+import { effectShort } from '../../data/effects.js';
+import { RACES } from '../../data/races.js';
+import { act, chooseMove, damageOf, fighters, foeById, leaveBattle, startBattle } from '../core/battle.js';
+import { cardOf } from '../core/copies.js';
+import { LOSS_SHARDS } from '../../data/balance.js';
+import { buzz, play } from '../audio.js';
+import { settings } from '../settings.js';
+import { game } from '../store.js';
+import { artUrl, el, emblem, rarityOf } from './card.js';
+import { button } from './dom.js';
+import { confirmFirst } from './panels.js';
+import { showPortrait } from './portrait.js';
+import { quality } from './quality.js';
+import { matchupLine } from './race.js';
+import { prizeText } from './prize.js';
+
+const OVER_TIME = { poison: 'Poison', burn: 'Burn', bleed: 'Bleeding' };
+
+export class Fight {
+  /** onDone(tab) is told which tab to show next. */
+  constructor({ onDone }) {
+    this.onDone = onDone;
+    this.active = false;
+  }
+
+  start(foeId) {
+    if (game.commit((s) => startBattle(s, foeId))) this.open();
+  }
+
+  /** Shows the saved battle, new or half finished. */
+  open() {
+    const { battle } = game.state;
+    this.active = true;
+    this.foe = foeById(battle.foe);
+    this.all = fighters(game.state);
+    this.bars = { you: this.bar('Your health'), foe: this.bar(`${this.foe.name}, health`) };
+    this.round = el('p', 'topbar__title');
+    this.quit = button('Give up', () => confirmFirst('Give up?', `You get nothing, and ${this.foe.name} keeps the same race.`, 'Give up', () => this.leave('battle')), 'chip');
+    this.log = el('div', 'fight__log', matchupLine(this.all.you.race, battle.race));
+    this.log.setAttribute('aria-live', 'polite');
+    this.stage = el('div', 'fight__stage', showPortrait(this.foe.appearance), el('div', 'fight__shade'), el('header', 'topbar', this.round, this.quit),
+      el('div', 'fight__side fight__side--foe', el('h1', '', this.foe.name), el('p', 'fight__race', emblem(battle.race), `Level ${this.foe.level} ${RACES[battle.race].name}`), this.bars.foe.node));
+    this.you = el('div', 'fight__side fight__side--you', el('p', 'fight__race', emblem(this.all.you.race), `You, ${RACES[this.all.you.race].name}`), this.bars.you.node);
+    this.bottom = el('div', 'fight__bottom');
+    this.hurt = el('div', 'fight__hurt');
+    this.node = el('dialog', 'full fight', this.stage, this.log, this.you, this.bottom, this.hurt);
+    this.node.setAttribute('aria-label', `Battle with ${this.foe.name}`);
+    this.node.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      if (game.state.battle?.result) this.leave('battle');
+      else this.quit.click();
+    });
+    this.node.addEventListener('close', () => this.active && this.node.showModal());
+    this.node.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || !(Number(e.key) >= 1)) return;
+      this.bottom.querySelectorAll('.move')[e.key - 1]?.click();
+    });
+    document.querySelector('.app').append(this.node);
+    this.node.showModal();
+    this.render();
+    this.next();
+  }
+
+  bar(label) {
+    const fill = el('div', 'bar__fill'), text = el('span', 'bar__text'), effects = el('p', 'fight__effects');
+    const track = el('div', 'bar', fill, text);
+    track.setAttribute('role', 'meter');
+    track.setAttribute('aria-label', label);
+    return { fill, text, effects, track, node: el('div', '', track, effects) };
+  }
+
+  setHealth(side, hp) {
+    const { fill, text, track } = this.bars[side], max = this.all[side].maxHp;
+    this.hp[side] = hp;
+    fill.style.transform = `scaleX(${hp / max})`;
+    fill.classList.toggle('is-low', hp / max <= 0.25);
+    text.textContent = `${hp} / ${max}`;
+    track.setAttribute('aria-valuemax', max);
+    track.setAttribute('aria-valuenow', hp);
+  }
+
+  render() {
+    const { battle } = game.state;
+    this.hp = {};
+    this.round.textContent = `Round ${battle.round}`;
+    for (const side of ['you', 'foe']) {
+      this.setHealth(side, battle.hp[side]);
+      this.bars[side].effects.replaceChildren(...battle.effects[side].map((e) => el('span', ['guard'].includes(e.type) ? 'is-good' : 'is-bad', `${effectShort([e.type, e.amount])}, ${e.turns} ${e.turns === 1 ? 'turn' : 'turns'}`)));
+    }
+    const yours = battle.turn === 'you' && !battle.result && !this.busy;
+    if (!battle.result) this.bottom.replaceChildren(el('div', 'moves', ...this.all.you.moves.map((m, i) => this.move(m, i, yours))));
+  }
+
+  move(move, index, yours) {
+    const { battle } = game.state;
+    const wait = battle.wait.you[index], damage = damageOf(battle, this.all, 'you', move), ends = damage >= battle.hp.foe;
+    const effect = move.effect ? effectShort(move.effect) : '';
+    const b = button([el('span', 'move__name', move.name),
+      wait ? el('span', 'move__wait', `Ready in ${wait}`) : el('span', 'move__damage', el('strong', '', String(damage)), ends ? ' wins' : ' damage'),
+      el('span', 'move__effect', effect)], () => this.use(index), 'move');
+    if (move.key) {
+      const card = cardOf(move.key), img = el('img');
+      img.src = artUrl(card.art.subject, true);
+      img.alt = '';
+      img.draggable = false;
+      b.prepend(img);
+      b.style.setProperty('--rarity', rarityOf(card).color);
+    }
+    b.classList.toggle('is-ending', ends && !wait);
+    b.disabled = !yours || wait > 0;
+    return b;
+  }
+
+  use(index) {
+    if (this.busy || game.state.battle?.turn !== 'you') return;
+    this.turn(index);
+  }
+
+  /** Lets the opponent act if it is up, and shows the result once there is one. */
+  next() {
+    const { battle } = game.state;
+    if (battle.result) this.showResult();
+    else if (battle.turn === 'foe') this.turn(chooseMove(battle, this.all));
+    else this.render();
+  }
+
+  async turn(index) {
+    this.busy = true;
+    const { battle } = game.state, side = battle.turn, move = this.all[side].moves[index];
+    this.bottom.querySelectorAll('.move').forEach((b, i) => {
+      b.disabled = true;
+      if (side === 'you' && i === index) b.classList.add('is-used');
+    });
+    const events = game.commit((s) => act(s, index));
+    if (events) await this.show(side, move, events);
+    this.busy = false;
+    if (!this.active) return;
+    this.render();
+    if (events) this.next();
+    // Not saved, so not played: the phone's storage is full.
+    else if (side === 'foe') this.bottom.replaceChildren(el('div', 'actions', button('Try again', () => this.next(), 'button button--main')));
+  }
+
+  async show(side, move, events) {
+    const quick = settings.skipAnimations || quality.still;
+    const wait = (ms) => new Promise((done) => setTimeout(done, quick ? ms * 0.55 : ms));
+    const who = side === 'you' ? 'You use' : `${this.foe.name} uses`;
+    const effect = events.some((e) => e.type === 'effect') ? `. ${effectShort(move.effect)}` : '';
+    this.say(`${who} ${move.name}: ${events[0].amount} damage${effect}`);
+    for (const e of events) {
+      if (!this.active) return;
+      if (e.type === 'effect') continue;
+      const target = e.to === 'foe' ? this.stage : this.you;
+      if (e.type === 'hit') {
+        if (move.key && !quick) {
+          this.cast(move, side);
+          await wait(330);
+        } else await wait(120);
+        play(side === 'you' ? 'strike' : 'hurt');
+        if (side === 'foe') buzz(35);
+        if (!quality.still) this.shake(side === 'you' ? this.stage.querySelector('.portrait') : this.node);
+        if (side === 'foe') this.flash();
+      } else {
+        await wait(380);
+        if (OVER_TIME[e.type]) this.say(`${OVER_TIME[e.type]}: ${e.to === 'you' ? 'you lose' : `${this.foe.name} loses`} ${e.amount} health`);
+        play(e.type === 'heal' ? 'heal' : 'tap');
+      }
+      this.setHealth(e.to, this.hp[e.to] + (e.type === 'heal' ? e.amount : -e.amount));
+      this.number(target, e);
+    }
+    await wait(side === 'you' ? 620 : 520);
+  }
+
+  say(text) {
+    this.log.replaceChildren(el('p', '', text));
+  }
+
+  number(target, { type, amount }) {
+    const n = el('span', `pop ${type === 'heal' ? 'is-good' : ''}`, `${type === 'heal' ? '+' : '−'}${amount}`);
+    target.append(n);
+    setTimeout(() => n.remove(), 900);
+  }
+
+  /** The ability's picture lunges at its target. */
+  cast(move, side) {
+    const img = el('img', `cast cast--${side}`);
+    img.src = artUrl(cardOf(move.key).art.subject);
+    img.alt = '';
+    this.node.append(img);
+    setTimeout(() => img.remove(), 620);
+  }
+
+  shake(node) {
+    node.animate([0, -9, 7, -5, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })), 260);
+  }
+
+  flash() {
+    this.hurt.animate([{ opacity: 0.75 }, { opacity: 0 }], 380);
+  }
+
+  showResult() {
+    const { battle } = game.state, won = battle.result === 'won';
+    this.quit.hidden = true;
+    this.stage.classList.toggle('is-down', won);
+    play(won ? 'win' : 'lose');
+    this.say(won ? `${this.foe.name} is beaten` : 'You were beaten');
+    this.bottom.replaceChildren(
+      el('div', 'fight__result', el('h2', '', won ? 'You win' : 'You lose'), el('p', '', won ? prizeText(this.foe.reward) : `${LOSS_SHARDS} shards`),
+        el('p', 'fight__hint', `Next time, ${this.foe.name} is ${/^[AO]/.test(RACES[game.state.foeRaces[this.foe.id]].name) ? 'an' : 'a'} ${RACES[game.state.foeRaces[this.foe.id]].name}.`)),
+      el('div', 'actions', button('Opponents', () => this.leave('battle')), button(won ? 'Open packs' : 'Change cards', () => this.leave(won ? 'packs' : 'character'), 'button button--main')),
+    );
+  }
+
+  leave(tab) {
+    if (!game.commit((s) => leaveBattle(s))) return;
+    this.active = false;
+    this.node.close();
+    this.node.remove();
+    this.onDone(tab);
+  }
+}

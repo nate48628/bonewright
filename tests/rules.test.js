@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CARDS } from '../data/cards.js';
 import { baseOf, cardOf, keyFor, raceOf } from '../js/core/copies.js';
-import { ATTUNED, EXTRA_SHARDS } from '../data/balance.js';
+import { ATTUNED, EXTRA_SHARDS, SELL_SHARDS } from '../data/balance.js';
 import { abilityPowerIn, addCard, equip, equipTarget, findEquipped, newGame, openPack, packCount, powerAt, statsAt, totalStats, matchup, drawRace, fillRaces, unequip, setRace, sell, canSell, partStats } from '../js/core/game.js';
 import { PACK_TYPES } from '../data/odds.js';
 import { OPPONENTS } from '../data/opponents.js';
@@ -258,8 +258,9 @@ test('selling pays the listed price, once, and never touches equipped cards', ()
     assert.equal(sell(s, bad), false);
     assert.deepEqual(s, before);
   }
-  assert.equal(sell(s, [king, club, king]), 1005);
-  assert.deepEqual([s.shards, s.cards[king], s.cards[club]], [1005, undefined, undefined]);
+  assert.equal(sell(s, [king, club, king]), 201);
+  assert.deepEqual([s.shards, s.cards[king], s.cards[club]], [201, undefined, undefined]);
+  for (const r of RARITY_ORDER) assert.equal(SELL_SHARDS[r], EXTRA_SHARDS[r] / 5);
   assert.ok(s.found.includes('hollow-king'), 'still counts as found');
   assert.equal(sell(s, [king]), false);
   checkSave(s);

@@ -5,6 +5,8 @@ import { PACK_TYPES } from '../../data/odds.js';
 import { OPPONENTS } from '../../data/opponents.js';
 import { RACES } from '../../data/races.js';
 import { baseOf, cardOf, isCopy, keyFor } from './copies.js';
+import { EFFECTS } from '../../data/effects.js';
+import { fighters, SIDES } from './battle.js';
 import { newGame, SAVE_VERSION } from './game.js';
 import { randomRace } from './packs.js';
 
@@ -33,6 +35,28 @@ function fromVersion1(old) {
     if (Array.isArray(list)) for (const c of list) if (c) c.id = attune(c.id);
   }
   return data;
+}
+
+/**
+ * A fight in progress, or null if it no longer fits the cards, for example after
+ * an update changed them. Dropping it costs nothing, so it is not an error.
+ */
+function checkBattle(b, state) {
+  if (!b || !state.race || !Object.hasOwn(RACES, b.race) || !OPPONENTS.some((o) => o.id === b.foe)) return null;
+  const result = b.result ?? null;
+  if (![null, 'won', 'lost'].includes(result) || !SIDES.includes(b.turn) || !whole(b.round)) return null;
+  const battle = { foe: b.foe, race: b.race, round: b.round, turn: b.turn, second: Boolean(b.second), hp: {}, wait: {}, effects: {}, result };
+  const all = fighters({ ...state, battle });
+  for (const side of SIDES) {
+    const hp = b.hp?.[side], wait = b.wait?.[side], effects = b.effects?.[side];
+    if (!whole(hp) || hp > all[side].maxHp || (hp === 0) !== (result === (side === 'you' ? 'lost' : 'won'))) return null;
+    if (!Array.isArray(wait) || wait.length !== all[side].moves.length || !wait.every((n) => whole(n) && n < 10)) return null;
+    if (!Array.isArray(effects) || !effects.every((e) => Object.hasOwn(EFFECTS, e?.type ?? '') && whole(e.amount) && whole(e.turns) && e.turns > 0)) return null;
+    battle.hp[side] = hp;
+    battle.wait[side] = [...wait];
+    battle.effects[side] = effects.map(({ type, amount, turns }) => ({ type, amount, turns }));
+  }
+  return battle;
 }
 
 /** Returns a clean copy of a save, or throws if anything in it is not valid. */
@@ -86,7 +110,10 @@ export function checkSave(data) {
       return { id: c.id, isNew: Boolean(c.isNew), raised: Boolean(c.raised ?? (!c.isNew && !c.shards)), level: c.level, shards: c.shards };
     }) };
   }
-  return { version: SAVE_VERSION, shards: data.shards, packs, opened: data.opened, race, foeRaces, cards, found: [...known].filter((id) => CARD_BY_ID.has(id)), loadout, legends, reveal };
+  const wins = Object.fromEntries(OPPONENTS.filter((o) => whole(data.wins?.[o.id]) && data.wins[o.id]).map((o) => [o.id, data.wins[o.id]]));
+  const state = { version: SAVE_VERSION, shards: data.shards, packs, opened: data.opened, race, foeRaces, cards, found: [...known].filter((id) => CARD_BY_ID.has(id)), loadout, legends, reveal, battle: null, wins };
+  state.battle = checkBattle(data.battle, state);
+  return state;
 }
 
 /** Throws if the browser refuses to store it, so callers can undo. */

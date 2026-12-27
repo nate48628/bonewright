@@ -223,6 +223,54 @@
 .loadout--foe { gap: 16px; padding: 2px; }
 .loadout--foe .thumb { text-align: center; }
 
+/* Battle */
+.fight { overflow: hidden; }
+.fight__stage { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #0b0d12; }
+.fight__shade { position: absolute; inset: 0; background: linear-gradient(rgb(11 16 19 / .7), transparent 22%, transparent 48%, rgb(11 16 19 / .9) 82%, var(--ground)); transition: background-color .6s; }
+.fight__stage.is-down .fight__shade { background-color: rgb(11 16 19 / .72); }
+.fight__stage .topbar { position: relative; }
+.fight__side { padding: 0 14px; }
+.fight__side--foe { position: absolute; inset: auto 0 4px; }
+.fight__side--foe h1 { font: 600 30px/1 var(--title); text-shadow: 0 2px 8px #000; }
+.fight__side--you { flex: none; position: relative; }
+.fight__race { display: flex; align-items: center; gap: 7px; line-height: 1.3; }
+.fight__race .emblem { width: 18px; height: 18px; }
+.bar { position: relative; height: 22px; margin-top: 3px; border-radius: 4px; overflow: hidden; background: #2a1a1a; border: 1px solid #55403c; }
+.bar__fill { position: absolute; inset: 0; background: #b23b31; transform-origin: 0 50%; transition: transform .35s ease-out; }
+.fight__side--you .bar__fill { background: #3d8457; }
+.fight__side .bar__fill.is-low { background: #c9781f; }
+.bar__text { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 600; font-size: 15px; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+.fight__effects { min-height: 19px; display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 14px; line-height: 19px; }
+.fight__effects .is-good, .pop.is-good { color: #8fe0a8; }
+.fight__effects .is-bad { color: #ff9c8a; }
+.fight__log { flex: none; min-height: 32px; padding: 4px 12px; display: grid; place-items: center; text-align: center; font-size: 16px; line-height: 1.2; }
+.fight__bottom { flex: none; padding-bottom: env(safe-area-inset-bottom); }
+.moves { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 70px; gap: 6px; padding: 4px 10px 10px; }
+.move { position: relative; overflow: hidden; padding: 5px 7px; display: flex; flex-direction: column; text-align: left; font-size: 14px; line-height: 1; border-radius: 7px; border: 1px solid var(--rarity, var(--edge)); background: #1a252b; }
+.move img { position: absolute; right: -10px; top: 6px; width: 62px; height: 62px; object-fit: contain; opacity: .38; }
+.move > span { position: relative; text-shadow: 0 1px 2px #0b1013, 0 0 4px #0b1013; }
+.move__name { flex: 1; font-weight: 600; }
+.move__damage strong { font-size: 19px; }
+.move__effect { min-height: 14px; margin-top: 2px; color: #ffd98a; }
+.move__wait { color: var(--bone-dim); }
+.move:disabled { cursor: default; }
+.move:has(.move__wait) { opacity: .5; }
+.move.is-used { outline: 2px solid var(--bone); outline-offset: -2px; }
+.move.is-ending { background: #5b2a1c; }
+.fight__result { padding: 6px 16px 14px; text-align: center; }
+.fight__result h2 { font: 600 42px/1 var(--title); }
+.fight__result p { color: #ffd98a; font-weight: 600; font-size: 18px; }
+.fight__result .fight__hint { color: var(--bone-dim); font-weight: 400; font-size: 16px; }
+.fight__hurt { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 24px #a5180f; }
+.pop { position: absolute; left: 50%; top: 34%; z-index: 2; margin-left: -60px; width: 120px; text-align: center; font: 600 54px/1 var(--title); color: #fff0e0; text-shadow: 0 3px 0 #3a0d08, 0 0 14px #000; pointer-events: none; animation: pop .9s ease-out both; }
+.fight__side--you .pop { left: auto; right: 14px; top: -12px; width: auto; margin: 0; font-size: 42px; }
+@keyframes pop { 0% { transform: scale(.4); opacity: 0; } 18% { transform: scale(1.2); opacity: 1; } 32% { transform: none; } 70% { opacity: 1; } 100% { transform: translateY(-34px); opacity: 0; } }
+.cast { position: absolute; left: 50%; top: 50%; width: 190px; margin: -130px 0 0 -95px; pointer-events: none; }
+.cast--you { animation: cast-you .6s ease-in both; }
+.cast--foe { animation: cast-foe .6s ease-in both; }
+@keyframes cast-you { 0% { transform: translateY(170px) scale(.5); opacity: 0; } 25% { opacity: 1; } 58% { transform: translateY(-90px) scale(1); opacity: 1; } 100% { transform: translateY(-110px) scale(1.35); opacity: 0; } }
+@keyframes cast-foe { 0% { transform: translateY(-110px) scale(.4); opacity: 0; } 25% { opacity: 1; } 58% { transform: translateY(60px) scale(1.3); opacity: 1; } 100% { transform: translateY(90px) scale(1.8); opacity: 0; } }
+
 /* Panels */
 dialog::backdrop { background: rgb(4 6 8 / .82); }
 .panel { width: min(100vw, 430px); max-width: none; max-height: min(86dvh, 800px); margin: auto auto 0; padding: 20px 16px calc(14px + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--edge); border-radius: 12px 12px 0 0; background: #131c21; color: inherit; }

@@ -1,12 +1,13 @@
 // The four tabs.
-import { CARDS, CARD_BY_ID } from '../../data/cards.js';
+import { CARDS } from '../../data/cards.js';
 import { SLOTS } from '../../data/balance.js';
 import { PACK_TYPES } from '../../data/odds.js';
 import { OPPONENTS } from '../../data/opponents.js';
 import { RACES } from '../../data/races.js';
 import { RARITIES, SHOP_LINES, SLOT_NAMES } from '../../data/theme.js';
-import { keyFor, raceOf } from '../core/copies.js';
-import { canSell, payment, powerAt, sellPrice, statsAt, totalStats } from '../core/game.js';
+import { foeFighter, foeLoadout } from '../core/battle.js';
+import { cardOf, keyFor, raceOf } from '../core/copies.js';
+import { canSell, payment, powerAt, sellPrice } from '../core/game.js';
 import { game } from '../store.js';
 import { builder, statList } from './builder.js';
 import { askToSell, priceOf } from './sale.js';
@@ -14,6 +15,7 @@ import { matchupLine } from './race.js';
 import { createCard, describe, el, emblem, lookOf, rarityIcon, rarityOf } from './card.js';
 import { openDetails } from './details.js';
 import { button, openPanel } from './dom.js';
+import { prizeText, shardText } from './prize.js';
 import { showPortrait } from './portrait.js';
 import { createPack } from './pack.js';
 import { openOdds, openSettings } from './panels.js';
@@ -100,7 +102,7 @@ export function collectionScreen() {
       if (!isIntersecting) continue;
       seen.unobserve(target);
       const { card, key } = target.cell;
-      if (key) target.append(createCard(card, 'thumb', lookOf(game.state, key)), el('span', 'thumb__level', selling ? `${sellPrice(key).toLocaleString()} shards` : `Level ${cards[key]}`));
+      if (key) target.append(createCard(card, 'thumb', lookOf(game.state, key)), el('span', 'thumb__level', selling ? shardText(sellPrice(key)) : `Level ${cards[key]}`));
       else {
         const known = found.includes(card.id);
         target.append(createCard(card, 'thumb', { known }));
@@ -175,16 +177,15 @@ export const characterScreen = () => el('section', 'screen', topbar(el('p', 'top
 let foe = OPPONENTS[0];
 
 function openLoadout() {
-  const row = (slot) => el('div', 'loadout__row', el('h2', '', SLOT_NAMES[slot]), ...foe.loadout[slot].map((id) => {
-    const card = CARD_BY_ID.get(id);
-    const node = el('div', 'thumb', createCard(card, 'thumb', { level: foe.cardLevel }));
-    node.append(el('span', 'thumb__level', card.kind === 'part' ? rarityOf(card).name : `Power ${powerAt(card, foe.cardLevel)}`));
-    return node;
+  const race = game.state.foeRaces[foe.id], loadout = foeLoadout(foe, race);
+  const row = (slot) => el('div', 'loadout__row', el('h2', '', SLOT_NAMES[slot]), ...[loadout[slot].part, ...loadout[slot].abilities].map((key) => {
+    const card = cardOf(key), matched = raceOf(key) === race;
+    return el('div', 'thumb', createCard(card, 'thumb', { level: foe.cardLevel, race: raceOf(key), matched }), el('span', 'thumb__level', card.kind === 'part' ? rarityOf(card).name : `Power ${powerAt(card, foe.cardLevel, matched)}`));
   }));
-  openPanel(`${foe.name}'s cards`, el('div', 'panel__scroll loadout--foe', ...SLOTS.map(row)));
+  openPanel(`${foe.name}'s cards`, el('div', 'panel__scroll loadout--foe', el('p', '', `All level ${foe.cardLevel}. ${foe.attuned} are ${RACES[race].name} cards, which are stronger for ${foe.name}.`), ...SLOTS.map(row)));
 }
 
-export function battleScreen() {
+export function battleScreen({ onFight }) {
   const title = el('div', 'foe__title'), stage = el('div', 'foe__stage'), info = el('div', 'foe__info');
   const faces = OPPONENTS.map((o) => {
     const img = el('img');
@@ -202,17 +203,14 @@ export function battleScreen() {
     faces.forEach((b, i) => b.setAttribute('aria-pressed', OPPONENTS[i] === foe));
     stage.replaceChildren(showPortrait(foe.appearance), title);
     const race = game.state.foeRaces[foe.id];
-    title.replaceChildren(el('h1', '', foe.name), el('p', '', emblem(race), `Level ${foe.level} ${RACES[race].name}`));
-    const { shards, packs } = foe.reward;
-    const prizes = Object.entries(packs).map(([t, n]) => `${n} ${PACK_TYPES[t].name.toLowerCase()}${n > 1 ? 's' : ''}`);
+    title.replaceChildren(el('h1', '', foe.name), el('p', '', emblem(race), `Level ${foe.level} ${RACES[race].name}${game.state.wins[foe.id] ? `, beaten ${game.state.wins[foe.id]}×` : ''}`));
     info.replaceChildren(
-      statList(totalStats(SLOTS.map((s) => statsAt(CARD_BY_ID.get(foe.loadout[s][0]), foe.cardLevel)))),
+      statList(foeFighter(foe, race).stats),
       ...(game.state.race ? [matchupLine(game.state.race, race)] : []),
-      el('p', 'foe__reward', `Win: ${prizes.join(', ')} and ${shards} shards`),
+      el('p', 'foe__reward', `Win: ${prizeText(foe.reward)}`),
     );
   };
   show();
-  const fight = button('Battles come soon', () => {}, 'button button--main');
-  fight.disabled = true;
+  const fight = button('Fight', () => onFight(foe.id), 'button button--main');
   return el('section', 'screen foe', stage, info, el('div', 'faces', ...faces), el('div', 'actions', button('See cards', openLoadout), fight));
 }

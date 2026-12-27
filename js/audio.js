@@ -67,6 +67,11 @@ const SOUNDS = {
     [587, 740, 880, 1175, 1480, 1760].forEach((f, i) => bell(f, 0.2 + i * 0.16, 0.18, 2.8));
   },
   equip: () => { hiss({ hold: 0.05, peak: 0.3, from: 1200 }); tone(196, { hold: 0.14, peak: 0.2, type: 'square', to: 147 }); },
+  strike: () => { hiss({ hold: 0.12, peak: 0.45, from: 2400, to: 300 }); tone(140, { hold: 0.16, peak: 0.45, to: 55 }); },
+  hurt: () => { hiss({ hold: 0.16, peak: 0.4, from: 900, to: 160 }); tone(90, { hold: 0.24, peak: 0.6, to: 40 }); },
+  heal: () => [523, 659, 784].forEach((f, i) => tone(f, { at: i * 0.07, hold: 0.3, attack: 0.03, peak: 0.1 })),
+  win: () => [392, 523, 659, 784, 1047].forEach((f, i) => bell(f, i * 0.12, 0.16, 1.4)),
+  lose: () => [220, 196, 165, 110].forEach((f, i) => tone(f, { at: i * 0.22, hold: 0.7, attack: 0.03, peak: 0.2, type: 'triangle' })),
   shards: () => [1318, 1760, 2093].forEach((f, i) => bell(f, i * 0.05, 0.08, 0.4)),
 };
 

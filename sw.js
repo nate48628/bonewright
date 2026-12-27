@@ -2,7 +2,7 @@
 // Code and data: newest version when online, saved copy when offline or slow.
 // Art, fonts and icons: saved copy at once, refreshed in the background, so a
 // replaced picture appears the second time the game is opened.
-const CACHE = 'bonewright-v8';
+const CACHE = 'bonewright-v9';
 const SLOW_MS = 4000;
 
 const CORE = [
@@ -10,10 +10,10 @@ const CORE = [
   'css/base.css', 'css/cards.css', 'css/app.css',
   'data/theme.js', 'data/balance.js', 'data/cards.js', 'data/effects.js', 'data/odds.js', 'data/opponents.js', 'data/races.js',
   'js/main.js', 'js/store.js', 'js/settings.js', 'js/tilt.js', 'js/audio.js', 'js/share.js',
-  'js/core/copies.js', 'js/core/game.js', 'js/core/packs.js', 'js/core/save.js',
+  'js/core/battle.js', 'js/core/copies.js', 'js/core/game.js', 'js/core/packs.js', 'js/core/save.js',
   'js/dev/panel.js', 'js/dev/forced.js',
-  'js/ui/builder.js', 'js/ui/card.js', 'js/ui/compare.js', 'js/ui/details.js', 'js/ui/dom.js', 'js/ui/focus-card.js', 'js/ui/foil.js',
-  'js/ui/motion.js', 'js/ui/pack.js', 'js/ui/panels.js', 'js/ui/particles.js', 'js/ui/portrait.js', 'js/ui/quality.js', 'js/ui/race.js', 'js/ui/reveal.js', 'js/ui/sale.js', 'js/ui/screens.js',
+  'js/ui/builder.js', 'js/ui/card.js', 'js/ui/compare.js', 'js/ui/details.js', 'js/ui/dom.js', 'js/ui/fight.js', 'js/ui/focus-card.js', 'js/ui/foil.js',
+  'js/ui/motion.js', 'js/ui/pack.js', 'js/ui/panels.js', 'js/ui/particles.js', 'js/ui/portrait.js', 'js/ui/prize.js', 'js/ui/quality.js', 'js/ui/race.js', 'js/ui/reveal.js', 'js/ui/sale.js', 'js/ui/screens.js',
   'fonts/grenze-gotisch-latin-600-normal.woff2', 'fonts/grenze-latin-400-normal.woff2', 'fonts/grenze-latin-600-normal.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
 ];
