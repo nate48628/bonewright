@@ -1,7 +1,7 @@
 // Names, colours and icons. Change the look of the game here.
 export const GAME = {
   title: 'Bonewright', // placeholder title
-  version: '0.4.1',
+  version: '0.4.2',
 };
 
 // Ordered lowest to highest. `icon` is SVG path data in a 24 x 24 box: every

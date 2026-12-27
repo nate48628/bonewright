@@ -109,6 +109,9 @@ class Portrait {
   texture(img) {
     const { gl } = this;
     const t = gl.createTexture();
+    // A spare unit: pictures that finish loading late must not replace the ones
+    // on screen, which are in units 0 to 2.
+    gl.activeTexture(gl.TEXTURE3);
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
