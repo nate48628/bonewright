@@ -9,6 +9,7 @@ import { foeFighter, foeLoadout } from '../core/battle.js';
 import { cardOf, keyFor, raceOf } from '../core/copies.js';
 import { canSell, payment, powerAt, sellPrice } from '../core/game.js';
 import { game } from '../store.js';
+import { bodyOf } from './body.js';
 import { builder, statList } from './builder.js';
 import { askToSell, priceOf } from './sale.js';
 import { matchupLine } from './race.js';
@@ -201,8 +202,8 @@ export function battleScreen({ onFight }) {
   });
   const show = () => {
     faces.forEach((b, i) => b.setAttribute('aria-pressed', OPPONENTS[i] === foe));
-    stage.replaceChildren(showPortrait(foe.appearance), title);
     const race = game.state.foeRaces[foe.id];
+    stage.replaceChildren(showPortrait(foe.appearance), title, bodyOf(foeLoadout(foe, race), `${foe.name}’s`));
     title.replaceChildren(el('h1', '', foe.name), el('p', '', emblem(race), `Level ${foe.level} ${RACES[race].name}${game.state.wins[foe.id] ? `, beaten ${game.state.wins[foe.id]}×` : ''}`));
     info.replaceChildren(
       statList(foeFighter(foe, race).stats),

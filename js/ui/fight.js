@@ -2,7 +2,7 @@
 // Each turn is saved before it is shown, so closing the game never replays one.
 import { effectShort } from '../../data/effects.js';
 import { RACES } from '../../data/races.js';
-import { act, chooseMove, damageOf, fighters, foeById, leaveBattle, startBattle } from '../core/battle.js';
+import { act, chooseMove, damageOf, fighters, foeById, foeLoadout, leaveBattle, startBattle } from '../core/battle.js';
 import { cardOf } from '../core/copies.js';
 import { LOSS_SHARDS } from '../../data/balance.js';
 import { buzz, play } from '../audio.js';
@@ -37,12 +37,15 @@ export class Fight {
     this.foe = foeById(battle.foe);
     this.all = fighters(game.state);
     this.bars = { you: this.bar('Your health'), foe: this.bar(`${this.foe.name}, health`) };
-    this.round = el('p', 'topbar__title');
+    this.round = el('span', 'fight__round');
     this.quit = button('Give up', () => confirmFirst('Give up?', `You get nothing, and ${this.foe.name} keeps the same race.`, 'Give up', () => this.leave('battle')), 'chip');
     this.log = el('div', 'fight__log', matchupLine(this.all.you.race, battle.race));
     this.log.setAttribute('aria-live', 'polite');
-    this.stage = el('div', 'fight__stage', showPortrait(this.foe.appearance), el('div', 'fight__shade'), el('header', 'topbar', this.round, this.quit),
-      el('div', 'fight__side fight__side--foe', el('h1', '', this.foe.name), el('p', 'fight__race', emblem(battle.race), `Level ${this.foe.level} ${RACES[battle.race].name}`), this.bars.foe.node), this.body = bodyOf(game.state.loadout));
+    this.bodies = { foe: bodyOf(foeLoadout(this.foe, battle.race), `${this.foe.name}’s`), you: bodyOf(game.state.loadout) };
+    for (const side of ['foe', 'you']) this.bodies[side].classList.add(`body--${side}`);
+    this.stage = el('div', 'fight__stage', showPortrait(this.foe.appearance), el('div', 'fight__shade'),
+      el('header', 'topbar', el('div', '', el('h1', '', this.foe.name), el('p', 'fight__race', emblem(battle.race), `Level ${this.foe.level} ${RACES[battle.race].name}`, this.round)), this.quit),
+      el('div', 'fight__side fight__side--foe', this.bars.foe.node), this.bodies.foe, this.bodies.you);
     this.you = el('div', 'fight__side fight__side--you', el('p', 'fight__race', emblem(this.all.you.race), `You, ${RACES[this.all.you.race].name}`), this.bars.you.node);
     this.bottom = el('div', 'fight__bottom');
     this.hurt = el('div', 'fight__hurt');
@@ -153,9 +156,8 @@ export class Fight {
     for (const e of events) {
       if (!this.active) return;
       if (e.type === 'effect') continue;
-      const target = e.to === 'foe' ? this.stage : this.you;
       if (e.type === 'hit') {
-        if (side === 'you' && !quality.still) strike(this.body, move.slot);
+        if (!quality.still) strike(this.bodies[side], move.slot, side === 'you' ? -1 : 1);
         if (move.key && !quick) {
           this.cast(move, side);
           await wait(330);
@@ -164,14 +166,14 @@ export class Fight {
         if (side === 'foe') buzz(35);
         if (!quality.still) this.shake(side === 'you' ? this.stage.querySelector('.portrait') : this.node);
         if (side === 'foe') this.flash();
-        if (side === 'foe' && !quality.still) flinch(this.body);
+        if (!quality.still) flinch(this.bodies[e.to], side === 'you' ? -1 : 1);
       } else {
         await wait(380);
         if (OVER_TIME[e.type]) this.say(`${OVER_TIME[e.type]}: ${e.to === 'you' ? 'you lose' : `${this.foe.name} loses`} ${e.amount} health`);
         play(e.type === 'heal' ? 'heal' : 'tap');
       }
       this.setHealth(e.to, this.hp[e.to] + (e.type === 'heal' ? e.amount : -e.amount));
-      this.number(target, e);
+      this.number(this.bodies[e.to], e);
     }
     await wait(side === 'you' ? 620 : 520);
   }
@@ -191,7 +193,7 @@ export class Fight {
     const img = el('img', `cast cast--${side}`);
     img.src = artUrl(cardOf(move.key).art.subject);
     img.alt = '';
-    this.node.append(img);
+    this.stage.append(img);
     setTimeout(() => img.remove(), 620);
   }
 
@@ -207,7 +209,8 @@ export class Fight {
     const { battle } = game.state, won = battle.result === 'won';
     this.quit.hidden = true;
     this.stage.classList.toggle('is-down', won);
-    this.body.classList.add(won ? 'is-winner' : 'is-beaten');
+    this.bodies.you.classList.add(won ? 'is-winner' : 'is-beaten');
+    this.bodies.foe.classList.add(won ? 'is-beaten' : 'is-winner');
     play(won ? 'win' : 'lose');
     this.say(won ? `${this.foe.name} is beaten` : 'You were beaten');
     this.bottom.replaceChildren(

@@ -226,12 +226,14 @@
 /* Battle */
 .fight { overflow: hidden; }
 .fight__stage { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #0b0d12; }
-.fight__shade { position: absolute; inset: 0; background: linear-gradient(rgb(11 16 19 / .7), transparent 22%, transparent 48%, rgb(11 16 19 / .9) 82%, var(--ground)); transition: background-color .6s; }
+.fight__shade { position: absolute; inset: 0; background: linear-gradient(rgb(11 16 19 / .88), rgb(11 16 19 / .6) 84px, transparent 170px, transparent 55%, rgb(11 16 19 / .75) 86%, var(--ground)); transition: background-color .6s; }
 .fight__stage.is-down .fight__shade { background-color: rgb(11 16 19 / .72); }
 .fight__stage .topbar { position: relative; }
 .fight__side { padding: 0 14px; }
-.fight__side--foe { position: absolute; inset: auto 0 4px; }
-.fight__side--foe h1 { font: 600 30px/1 var(--title); text-shadow: 0 2px 8px #000; }
+.fight__side--foe { position: relative; }
+.fight .topbar { padding-bottom: 0; }
+.fight h1 { font: 600 28px/1 var(--title); text-shadow: 0 2px 8px #000; }
+.fight__round::before { content: '· '; }
 .fight__side--you { flex: none; position: relative; }
 .fight__race { display: flex; align-items: center; gap: 7px; line-height: 1.3; }
 .fight__race .emblem { width: 18px; height: 18px; }
@@ -262,14 +264,13 @@
 .fight__result p { color: #ffd98a; font-weight: 600; font-size: 18px; }
 .fight__result .fight__hint { color: var(--bone-dim); font-weight: 400; font-size: 16px; }
 .fight__hurt { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 24px #a5180f; }
-.pop { position: absolute; left: 50%; top: 34%; z-index: 2; margin-left: -60px; width: 120px; text-align: center; font: 600 54px/1 var(--title); color: #fff0e0; text-shadow: 0 3px 0 #3a0d08, 0 0 14px #000; pointer-events: none; animation: pop .9s ease-out both; }
-.fight__side--you .pop { left: auto; right: 14px; top: -12px; width: auto; margin: 0; font-size: 42px; }
+.pop { position: absolute; left: 50%; top: -4%; z-index: 2; margin-left: -60px; width: 120px; text-align: center; font: 600 54px/1 var(--title); color: #fff0e0; text-shadow: 0 3px 0 #3a0d08, 0 0 14px #000; pointer-events: none; animation: pop .9s ease-out both; }
 @keyframes pop { 0% { transform: scale(.4); opacity: 0; } 18% { transform: scale(1.2); opacity: 1; } 32% { transform: none; } 70% { opacity: 1; } 100% { transform: translateY(-34px); opacity: 0; } }
-.cast { position: absolute; left: 50%; top: 50%; width: 190px; margin: -130px 0 0 -95px; pointer-events: none; }
-.cast--you { animation: cast-you .6s ease-in both; }
-.cast--foe { animation: cast-foe .6s ease-in both; }
-@keyframes cast-you { 0% { transform: translateY(170px) scale(.5); opacity: 0; } 25% { opacity: 1; } 58% { transform: translateY(-90px) scale(1); opacity: 1; } 100% { transform: translateY(-110px) scale(1.35); opacity: 0; } }
-@keyframes cast-foe { 0% { transform: translateY(-110px) scale(.4); opacity: 0; } 25% { opacity: 1; } 58% { transform: translateY(60px) scale(1.3); opacity: 1; } 100% { transform: translateY(90px) scale(1.8); opacity: 0; } }
+/* The ability's picture flies from one figure to the other. */
+.cast { position: absolute; left: 50%; bottom: min(12%, 60px); width: min(38cqh, 170px); margin-left: calc(min(38cqh, 170px) / -2); z-index: 2; pointer-events: none; animation: cast .6s ease-in both; }
+.cast--you { --way: -1; }
+.cast--foe { --way: 1; }
+@keyframes cast { 0% { transform: translateX(calc(var(--way) * -26cqw)) scale(.35); opacity: 0; } 25% { opacity: 1; } 58% { transform: translateX(calc(var(--way) * 24cqw)) scale(1); opacity: 1; } 100% { transform: translateX(calc(var(--way) * 27cqw)) scale(1.35); opacity: 0; } }
 
 /* Panels */
 dialog::backdrop { background: rgb(4 6 8 / .82); }
@@ -331,8 +332,10 @@ dialog::backdrop { background: rgb(4 6 8 / .82); }
 .hero .you .emblem { width: 30px; height: 30px; }
 .hero__text { font-size: 15px; line-height: 1.25; color: var(--bone-dim); }
 .hero .totals { grid-template-columns: 1fr 1fr; margin: 8px 0 0; padding: 6px 0 0; border-bottom: 0; }
-.fight .body { position: absolute; right: 24px; bottom: 2px; height: min(47%, 216px); transition: transform .5s ease-in, opacity .5s; transform-origin: 60% 100%; }
-.fight__stage .fight__side--foe { right: min(33cqh, 160px); }
+.fight .body, .foe__stage .body { position: absolute; bottom: 4px; height: min(50%, 226px); transition: transform .5s ease-in, opacity .5s; transform-origin: 50% 100%; }
+.body--you { right: 20px; }
+.body--foe { left: 20px; }
+.foe__stage .body { left: auto; right: 16px; }
 .fight__stage { container-type: size; }
 .body.is-beaten { transform: rotate(-9deg) scale(1, .84); opacity: .7; }
 .body.is-beaten .limb__idle, .body.is-beaten .limb__aura, .body.is-beaten .spark { animation: none; }

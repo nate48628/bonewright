@@ -92,7 +92,7 @@ Gilded packs and shards, more for stronger opponents.
 ## The character
 
 The figure on the Character and Battle screens is built from the equipped body
-parts. Each limb is its card's own drawing, from `art/body/<card id>.webp`, with a
+parts. Opponents have one too, built the same way from their own cards. Each limb is its card's own drawing, from `art/body/<card id>.webp`, with a
 glow for its rarity: none for Common, up to a pulsing light with sparks for
 Legendary. In battle, the limb that holds an ability does the striking.
 `node tools/make-art.mjs --body [card-id ...]` cuts the limbs from the card
@@ -161,7 +161,8 @@ pictures into layers, and `js/ui/portrait.js` moves them.
   clean linework. The shopkeeper and opponents were cut into moving
   layers from pictures supplied by the game's owner.
   `docs/art-prompts.md` has the shared style for new characters.
-- **The player** is seen in first person and has no portrait.
+- **Characters**, the player's and each opponent's, are assembled from the card art
+  of their body parts, so they share the cards' cartoon style.
 
 ## Tests
 

@@ -1,4 +1,4 @@
-// The player's character, built from the body parts that are equipped. Each limb
+// A character, yours or an opponent's, built from its body parts. Each limb
 // is its card's own drawing, and moves and glows according to its rarity.
 import { FIGURE, FIT } from '../../data/body.js';
 import { SLOTS } from '../../data/balance.js';
@@ -25,14 +25,14 @@ function limb(slot, card, mirrored) {
 }
 
 /** parts is { head, torso, arms, legs }, each a copy (see core/copies.js). */
-export function createBody(parts) {
+export function createBody(parts, whose = 'Your') {
   const node = el('div', 'body', el('div', 'body__shadow'));
   const names = SLOTS.map((slot) => {
     const card = cardOf(parts[slot]);
     return `${rarityOf(card).name} ${card.name}`;
   });
   node.setAttribute('role', 'img');
-  node.setAttribute('aria-label', `Your character: ${names.join(', ')}`);
+  node.setAttribute('aria-label', `${whose} character: ${names.join(', ')}`);
   const figure = el('div', 'body__figure');
   for (const slot of Object.keys(FIGURE)) {
     const card = cardOf(parts[slot]);
@@ -43,7 +43,10 @@ export function createBody(parts) {
   return node;
 }
 
-// How each limb strikes. The opponent stands further back, so blows go up and in.
+const figureOf = (body) => body.querySelector('.body__figure');
+
+// How each limb strikes: how it winds up, then where it lands. The whole figure
+// lunges at the same time.
 const STRIKES = {
   head: ['translateY(8%) rotate(-10deg)', 'translateY(-26%) scale(1.22) rotate(8deg)'],
   torso: ['translateY(5%) scale(.95)', 'translateY(-16%) scale(1.2)'],
@@ -51,14 +54,18 @@ const STRIKES = {
   wing: ['rotate(28deg)', 'rotate(-34deg) scale(1.1)'],
   legs: ['translateY(3%)', 'translateY(-20%) scale(1.1) rotate(-9deg)'],
 };
-export function strike(body, slot) {
+/** toward is the side the other fighter stands on: -1 for left, 1 for right. */
+export function strike(body, slot, toward) {
+  const at = (x, turn) => ({ transform: `translateX(${x * toward}%) rotate(${turn * toward}deg)` });
+  body.style.zIndex = 1; // in front of the one it hits
+  figureOf(body).animate([at(0, 0), { ...at(-12, -5), offset: 0.3 }, { ...at(62, 9), offset: 0.55 }, { ...at(62, 9), offset: 0.66 }, at(0, 0)], { duration: 640, easing: 'ease-in-out' }).finished.catch(() => {}).then(() => body.style.removeProperty('z-index'));
   for (const node of body.querySelectorAll(`.limb--${slot} .limb__strike`)) {
     const [back, hit] = STRIKES[node.closest('.limb--wing') ? 'wing' : slot];
     node.animate([{ transform: 'none' }, { transform: back, offset: 0.3 }, { transform: hit, offset: 0.55 }, { transform: hit, offset: 0.68 }, { transform: 'none' }], { duration: 640, easing: 'ease-in-out' });
   }
 }
-export function flinch(body) {
-  body.firstElementChild.nextElementSibling.animate([0, 7, -5, 3, 0].map((x) => ({ transform: `translate(${x}%, ${Math.abs(x) / 2}%) rotate(${x / 1.6}deg)` })), 380);
+export function flinch(body, away) {
+  figureOf(body).animate([0, 16, 11, -3, 0].map((x) => ({ transform: `translateX(${x * away}%) rotate(${(x * away) / 1.5}deg)` })), { duration: 420, easing: 'ease-out' });
 }
 
-export const bodyOf = (loadout) => createBody(Object.fromEntries(SLOTS.map((slot) => [slot, loadout[slot].part])));
+export const bodyOf = (loadout, whose) => createBody(Object.fromEntries(SLOTS.map((slot) => [slot, loadout[slot].part])), whose);
