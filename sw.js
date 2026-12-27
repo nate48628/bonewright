@@ -2,7 +2,7 @@
 // Code and data: newest version when online, saved copy when offline or slow.
 // Art, fonts and icons: saved copy at once, refreshed in the background, so a
 // replaced picture appears the second time the game is opened.
-const CACHE = 'bonewright-v2';
+const CACHE = 'bonewright-v3';
 const SLOW_MS = 4000;
 
 const CODE = [
@@ -10,7 +10,7 @@ const CODE = [
   'css/base.css', 'css/cards.css', 'css/showcase.css',
   'data/theme.js', 'data/balance.js', 'data/cards.js',
   'js/main.js', 'js/settings.js', 'js/tilt.js',
-  'js/ui/card.js', 'js/ui/motion.js', 'js/ui/particles.js', 'js/ui/fps.js',
+  'js/ui/card.js', 'js/ui/motion.js', 'js/ui/particles.js', 'js/ui/fps.js', 'js/ui/foil.js',
 ];
 const CARD_ART = [
   'ashen-hood', 'rusted-cleave', 'bronze-grasp', 'bog-venom', 'stormglass-greaves',

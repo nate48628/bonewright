@@ -16,6 +16,9 @@ const embers = new Embers($('embers'));
 const motion = new CardMotion(stage, embers);
 const view = { rarity: 'legendary', kind: 'part', grid: false };
 let shownKey = '';
+// Turned on for this visit when the phone cannot keep up with full effects.
+let lite = false;
+let slowSeconds = 0;
 
 const current = () => CARDS.find((c) => c.rarity === view.rarity && c.kind === view.kind);
 
@@ -53,6 +56,7 @@ function setButton(id, label, pressed) {
 
 function render() {
   document.documentElement.classList.toggle('low-effects', settings.lowEffects);
+  document.documentElement.classList.toggle('lite', lite);
   stage.hidden = view.grid;
   grid.hidden = !view.grid;
   $('rarities').hidden = view.grid;
@@ -61,7 +65,7 @@ function render() {
   setButton('kind', view.kind === 'part' ? 'See ability' : 'See body part');
   setButton('size', view.grid ? 'Full size' : 'Thumbnails');
   setButton('tilt', tilt.active ? 'Tilt on' : 'Tilt off', tilt.active);
-  setButton('effects', settings.lowEffects ? 'Low effects' : 'Full effects', !settings.lowEffects);
+  setButton('effects', settings.lowEffects ? 'Low effects' : lite ? 'Auto effects' : 'Full effects', !settings.lowEffects);
   for (const b of $('rarities').children) b.setAttribute('aria-pressed', b.dataset.rarity === view.rarity);
 
   const card = current();
@@ -79,7 +83,7 @@ function render() {
     }
   }
   stage.style.setProperty('--rarity', rarityOf(card).color);
-  embers.setActive(!view.grid && card.rarity === 'legendary' && !settings.lowEffects);
+  embers.setActive(!view.grid && card.rarity === 'legendary' && !settings.lowEffects && !lite);
 }
 
 let toastTimer;
@@ -153,7 +157,13 @@ new ResizeObserver(() => {
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-startFps($('fps'));
+startFps($('fps'), (fps) => {
+  if (lite || settings.lowEffects || view.grid) return;
+  slowSeconds = fps < 45 ? slowSeconds + 1 : 0;
+  if (slowSeconds < 3) return;
+  lite = true;
+  render();
+});
 render();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

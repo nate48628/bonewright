@@ -60,6 +60,8 @@ close the page fully and reopen it to be asked again.
 
 The counter at the top right shows the average and the slowest frame over the
 last second. The aim is 60 fps. iPhones in Low Power Mode are capped at 30 fps.
+After three seconds below 45 fps, the game drops some effects for that visit and
+the button reads **Auto effects**.
 
 ## Change the art and numbers
 

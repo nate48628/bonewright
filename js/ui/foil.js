@@ -1,0 +1,46 @@
+// Foil patterns, painted once into small canvases that the graphics chip
+// stretches. Moving one is far cheaper than moving a CSS gradient with a blend
+// mode, which has to be recalculated at full screen resolution every frame.
+const W = 300, H = 420; // stretched over 1.5 x the card
+
+function paint(draw) {
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  draw(c.getContext('2d'));
+  return c;
+}
+
+/** Repeating soft stripes. stops: [position 0-1, colour] across one period. */
+function stripes(g, degrees, period, stops) {
+  const a = (degrees * Math.PI) / 180;
+  const reach = Math.hypot(W, H);
+  g.save();
+  g.translate(W / 2, H / 2);
+  g.rotate(a);
+  for (let x = -reach; x < reach; x += period) {
+    const fill = g.createLinearGradient(x, 0, x + period, 0);
+    for (const [at, colour] of stops) fill.addColorStop(at, colour);
+    g.fillStyle = fill;
+    g.fillRect(x, -reach, period + 0.5, reach * 2);
+  }
+  g.restore();
+}
+
+export const FOILS = {
+  // Cold diagonal light over the whole Rare picture.
+  rare: () => paint((g) => stripes(g, 25, 100, [
+    [0, 'rgba(120,200,255,0)'], [0.3, 'rgba(120,200,255,.22)'], [0.4, 'rgba(238,250,255,.6)'],
+    [0.5, 'rgba(160,175,255,.26)'], [0.68, 'rgba(120,200,255,0)'], [1, 'rgba(120,200,255,0)'],
+  ])),
+  // Rainbow that sits behind the Legendary subject, so its ink stays black.
+  spectrum: () => paint((g) => stripes(g, 28, 130, [
+    [0, 'rgba(255,80,130,.36)'], [0.2, 'rgba(255,215,80,.26)'], [0.4, 'rgba(80,245,170,.3)'],
+    [0.6, 'rgba(70,175,255,.36)'], [0.8, 'rgba(200,95,255,.36)'], [1, 'rgba(255,80,130,.36)'],
+  ])),
+  // Narrow glints that pass in front of it.
+  glints: () => paint((g) => stripes(g, -28, 150, [
+    [0, 'rgba(255,245,215,0)'], [0.42, 'rgba(255,190,240,.1)'], [0.5, 'rgba(255,250,225,.42)'],
+    [0.58, 'rgba(170,235,255,.12)'], [0.72, 'rgba(255,245,215,0)'], [1, 'rgba(255,245,215,0)'],
+  ])),
+};

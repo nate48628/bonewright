@@ -1,5 +1,5 @@
 // Embers for the focused Legendary card. One canvas, one pre-drawn sprite.
-const COUNT = 36;
+const COUNT = 24;
 
 function makeSprite() {
   const c = document.createElement('canvas');
@@ -33,7 +33,8 @@ export class Embers {
   }
 
   resize() {
-    const ratio = Math.min(devicePixelRatio || 1, 2);
+    // Embers are soft, so one pixel per CSS pixel looks the same and is far cheaper.
+    const ratio = 1;
     this.w = this.canvas.clientWidth;
     this.h = this.canvas.clientHeight;
     this.canvas.width = Math.round(this.w * ratio);
