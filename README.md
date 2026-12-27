@@ -5,8 +5,8 @@ CSS and JavaScript modules, with no framework, build step, accounts or purchases
 "Bonewright" is a placeholder title: change it in `data/theme.js`, `index.html`
 and `manifest.webmanifest`.
 
-**Status: Milestone 2 of 5. Pack opening, 100 cards, collection, shop and saving.
-The opponents can be viewed. The character builder comes next, then battles.**
+**Status: Milestone 3 of 5. Packs, 100 cards, collection, shop, saving, races and the
+character builder. The opponents can be viewed. Battles come next.**
 
 ## Run it on a computer
 
@@ -83,6 +83,13 @@ with better odds. New players start with 200 shards. Every duplicate card pays
 shards at once and raises the card's level, up to 5. Winning a battle will pay
 Gilded packs and shards, more for stronger opponents.
 
+## Races
+
+Knight beats Archer, Archer beats Wizard, Wizard beats Orc, Orc beats Succubus and
+Succubus beats Knight: ×1.25 damage one way and ×0.8 the other. Other pairings are
+even. Players choose once per game. Opponents draw a race at random, which is saved
+and shown on the selection screen.
+
 ## Test mode
 
 Open Settings and tap the version number seven times. Test mode can force a
@@ -95,8 +102,8 @@ never touches the real game. Its code is in `js/dev/`.
 | --- | --- |
 | `data/theme.js` | Title, rarity names, colours, icons |
 | `data/cards.js` | All 100 cards and the art they use |
-| `data/opponents.js` | The five opponents: race, cards, rewards, pictures and movement |
-| `data/races.js` | The four races and which beats which |
+| `data/opponents.js` | The five opponents: cards, rewards, pictures and movement |
+| `data/races.js` | The five races, which beats which, and their emblems |
 | `data/effects.js` | What ability effects do, in words |
 | `data/odds.js` | Pack types: size, price, odds and art |
 | `data/balance.js` | Balance numbers |

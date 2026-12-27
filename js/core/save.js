@@ -2,6 +2,8 @@
 import { CARD_BY_ID } from '../../data/cards.js';
 import { ABILITIES_PER_PART, MAX_LEVEL, SLOTS } from '../../data/balance.js';
 import { PACK_TYPES } from '../../data/odds.js';
+import { OPPONENTS } from '../../data/opponents.js';
+import { RACES } from '../../data/races.js';
 import { newGame, SAVE_VERSION } from './game.js';
 
 export const SAVE_KEY = 'bonewright.save';
@@ -28,6 +30,11 @@ export function checkSave(data) {
     need(isCard(id) && whole(level) && level >= 1 && level <= MAX_LEVEL, `The card "${id}" is damaged.`);
     cards[id] = level;
   }
+  // Older saves have no races, or ones that no longer exist: those are asked for
+  // or drawn again.
+  const isRace = (r) => typeof r === 'string' && Object.hasOwn(RACES, r);
+  const race = isRace(data.race) ? data.race : null;
+  const foeRaces = Object.fromEntries(OPPONENTS.filter((o) => isRace(data.foeRaces?.[o.id])).map((o) => [o.id, data.foeRaces[o.id]]));
   const used = new Set();
   const loadout = {};
   for (const slot of SLOTS) {
@@ -55,7 +62,7 @@ export function checkSave(data) {
       return { id: c.id, isNew: Boolean(c.isNew), raised: Boolean(c.raised ?? (!c.isNew && !c.shards)), level: c.level, shards: c.shards };
     }) };
   }
-  return { version: SAVE_VERSION, shards: data.shards, packs, opened: data.opened, cards, loadout, legends, reveal };
+  return { version: SAVE_VERSION, shards: data.shards, packs, opened: data.opened, race, foeRaces, cards, loadout, legends, reveal };
 }
 
 /** Throws if the browser refuses to store it, so callers can undo. */

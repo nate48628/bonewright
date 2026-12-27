@@ -2,7 +2,7 @@
 import { CARD_BY_ID } from '../../data/cards.js';
 import { PART_MULTIPLIER } from '../../data/balance.js';
 import { SLOT_NAMES } from '../../data/theme.js';
-import { abilityPowerIn, equipTarget, findEquipped, statsAt } from '../core/game.js';
+import { abilityPowerIn, equipTarget, findEquipped, statsAt, swapsBack } from '../core/game.js';
 import { el } from './card.js';
 
 function change(label, before, after, prefix = '') {
@@ -13,11 +13,12 @@ function change(label, before, after, prefix = '') {
   return row;
 }
 
-export function comparison(state, id) {
+/** Without a target, this is about the place "Equip now" would choose. */
+export function comparison(state, id, chosen) {
   const card = CARD_BY_ID.get(id);
   const now = findEquipped(state, id);
-  if (now) return { equipped: true, node: el('p', 'compare__title', `Equipped: ${SLOT_NAMES[now.slot].toLowerCase()}`) };
-  const target = equipTarget(state, id);
+  if (now && !chosen) return { equipped: true, node: el('p', 'compare__title', `Equipped: ${SLOT_NAMES[now.slot].toLowerCase()}`) };
+  const target = chosen ?? equipTarget(state, id);
   const old = target.replaces ? CARD_BY_ID.get(target.replaces) : null;
   const list = el('dl', 'changes');
   if (card.kind === 'part') {
@@ -34,5 +35,11 @@ export function comparison(state, id) {
     }
   }
   const where = SLOT_NAMES[target.slot].toLowerCase();
-  return { equipped: false, target, node: el('div', 'compare', el('p', 'compare__title', old ? `Replaces ${old.name} (${where})` : `Goes in a free ${where} space`), list) };
+  let title = old ? `Replaces ${old.name} (${where})` : `Goes in a free ${where} space`;
+  if (now) {
+    const back = swapsBack(state, id, target);
+    const from = SLOT_NAMES[now.slot].toLowerCase();
+    title = back ? `Swaps places with ${old.name} (${from})` : `Moves here from ${from}${old ? `, replacing ${old.name}` : ''}`;
+  }
+  return { equipped: false, target, node: el('div', 'compare', el('p', 'compare__title', title), list) };
 }

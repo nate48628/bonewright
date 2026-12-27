@@ -13,7 +13,7 @@ import { FocusCard } from './focus-card.js';
 let focus;
 export let detailsOpen = false;
 
-export function openDetails(id) {
+export function openDetails(id, { equipping = true } = {}) {
   const card = CARD_BY_ID.get(id);
   focus ??= new FocusCard();
   const info = el('div', 'info');
@@ -29,11 +29,11 @@ export function openDetails(id) {
     actions.replaceChildren(
       button('Close', () => dialog.close()),
       ...(pulls.length ? [button('Share', () => shareLegend(pulls.at(-1)).catch(() => toast('The picture could not be made.')))] : []),
-      equipped ? Object.assign(button('Equipped', () => {}), { disabled: true }) : button('Equip', () => {
+      ...(!equipping ? [] : [equipped ? Object.assign(button('Equipped', () => {}), { disabled: true }) : button('Equip', () => {
         if (!game.commit((s) => equip(s, id))) return;
         play('equip');
         render();
-      }, 'button button--main'),
+      }, 'button button--main')]),
     );
   };
   render();

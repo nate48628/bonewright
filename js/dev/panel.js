@@ -2,6 +2,8 @@
 // its own save.
 import { CARDS } from '../../data/cards.js';
 import { MAX_LEVEL } from '../../data/balance.js';
+import { OPPONENTS } from '../../data/opponents.js';
+import { drawRace } from '../core/game.js';
 import { PACK_TYPES } from '../../data/odds.js';
 import { RARITIES } from '../../data/theme.js';
 import { game } from '../store.js';
@@ -41,5 +43,7 @@ function open() {
     el('div', 'actions actions--flat',
       button('Unlock all cards', () => game.commit((s) => { for (const c of CARDS) s.cards[c.id] ??= 1; })),
       button('Max all cards', () => game.commit((s) => { for (const c of CARDS) s.cards[c.id] = MAX_LEVEL; }))),
+    button('Choose race again', () => game.commit((s) => void (s.race = null)) && location.reload(), 'button button--wide'),
+    button('New opponent races', () => game.commit((s) => OPPONENTS.forEach((o) => drawRace(s, o.id)) ?? true), 'button button--wide'),
     button('Leave test mode', () => game.setTestMode(false), 'button button--wide')));
 }

@@ -7,6 +7,8 @@ import { RACES } from '../../data/races.js';
 import { RARITIES, SHOP_LINES, SLOT_NAMES } from '../../data/theme.js';
 import { payment, powerAt, totalStats } from '../core/game.js';
 import { game } from '../store.js';
+import { builder, statList } from './builder.js';
+import { emblem, matchupLine } from './race.js';
 import { createCard, describe, el, rarityIcon, rarityOf } from './card.js';
 import { openDetails } from './details.js';
 import { button, openPanel } from './dom.js';
@@ -123,21 +125,7 @@ export function collectionScreen() {
 }
 
 // ---------- character ----------
-export function characterScreen() {
-  const { cards, loadout } = game.state;
-  const total = totalStats(SLOTS.map((slot) => loadout[slot].part), (id) => cards[id]);
-  const tile = (id, empty) => {
-    if (!id) return el('div', 'socket', empty);
-    const card = CARD_BY_ID.get(id);
-    const b = button(createCard(card, 'thumb', { level: cards[id] }), () => openDetails(id), 'thumb');
-    b.setAttribute('aria-label', `${card.name}, ${rarityOf(card).name}, ${describe(card)}`);
-    return b;
-  };
-  const stats = el('dl', 'totals', ...Object.entries(total).map(([k, v]) => el('div', '', el('dt', '', k[0].toUpperCase() + k.slice(1)), el('dd', '', String(v)))));
-  return el('section', 'screen', topbar(el('p', 'topbar__title', 'Your loadout')), stats,
-    el('div', 'loadout', ...SLOTS.map((slot) => el('div', 'loadout__row', el('h2', '', SLOT_NAMES[slot]), tile(loadout[slot].part), ...loadout[slot].abilities.map((a) => tile(a, 'Free ability space'))))),
-    el('p', 'note', 'Equip cards from a pack or the Collection. Races and the full builder come next.'));
-}
+export const characterScreen = () => el('section', 'screen', topbar(el('p', 'topbar__title', 'Your character')), ...builder());
 
 // ---------- battle ----------
 let foe = OPPONENTS[0];
@@ -153,7 +141,6 @@ function openLoadout() {
 }
 
 export function battleScreen() {
-  const strongestAgainst = (race) => Object.keys(RACES).find((r) => RACES[r].beats === race);
   const title = el('div', 'foe__title'), stage = el('div', 'foe__stage'), info = el('div', 'foe__info');
   const faces = OPPONENTS.map((o) => {
     const img = el('img');
@@ -170,12 +157,13 @@ export function battleScreen() {
   const show = () => {
     faces.forEach((b, i) => b.setAttribute('aria-pressed', OPPONENTS[i] === foe));
     stage.replaceChildren(showPortrait(foe.appearance), title);
-    title.replaceChildren(el('h1', '', foe.name), el('p', '', `Level ${foe.level} ${RACES[foe.race].name}`));
+    const race = game.state.foeRaces[foe.id];
+    title.replaceChildren(el('h1', '', foe.name), el('p', '', emblem(race), `Level ${foe.level} ${RACES[race].name}`));
     const { shards, packs } = foe.reward;
     const prizes = Object.entries(packs).map(([t, n]) => `${n} ${PACK_TYPES[t].name.toLowerCase()}${n > 1 ? 's' : ''}`);
     info.replaceChildren(
-      el('dl', 'totals', ...Object.entries(totalStats(SLOTS.map((s) => foe.loadout[s][0]), () => foe.cardLevel)).map(([k, v]) => el('div', '', el('dt', '', k[0].toUpperCase() + k.slice(1)), el('dd', '', String(v))))),
-      el('p', '', `Strong against ${RACES[RACES[foe.race].beats].name}. Weak against ${RACES[strongestAgainst(foe.race)].name}.`),
+      statList(totalStats(SLOTS.map((s) => foe.loadout[s][0]), () => foe.cardLevel)),
+      ...(game.state.race ? [matchupLine(game.state.race, race)] : []),
       el('p', 'foe__reward', `Win: ${prizes.join(', ')} and ${shards} shards`),
     );
   };

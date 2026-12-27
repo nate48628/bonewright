@@ -1,7 +1,8 @@
 import { game } from './store.js';
 import { wake } from './audio.js';
-import { packCount } from './core/game.js';
-import { button, toast } from './ui/dom.js';
+import { fillRaces, packCount } from './core/game.js';
+import { button, icon, toast } from './ui/dom.js';
+import { chooseRace } from './ui/race.js';
 import { el } from './ui/card.js';
 import { detailsOpen } from './ui/details.js';
 import { quality, watchFrames } from './ui/quality.js';
@@ -18,22 +19,10 @@ let tab = TABS[0];
 const view = document.getElementById('view');
 const nav = document.getElementById('tabs');
 
-function tabIcon(d) {
-  const NS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  const path = document.createElementNS(NS, 'path');
-  path.setAttribute('d', d);
-  path.setAttribute('fill-rule', 'evenodd');
-  svg.append(path);
-  return svg;
-}
-
 function renderTabs() {
   const packs = packCount(game.state);
   nav.replaceChildren(...TABS.map((t) => {
-    const b = button([tabIcon(t.icon), el('span', '', t.name)], () => {
+    const b = button([icon(t.icon), el('span', '', t.name)], () => {
       tab = t;
       render(true);
     }, 'tab');
@@ -78,6 +67,9 @@ for (const type of ['pointerup', 'keydown']) window.addEventListener(type, wake,
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
+// Opponents draw their races once, and the result is saved.
+if (fillRaces(game.state) && game.problem !== 'blocked') game.commit(() => true);
+
 quality.apply();
 watchFrames(() => reveal.active || detailsOpen || tab.id === 'battle');
 render(true);
@@ -85,6 +77,7 @@ if (game.testMode) import('./dev/panel.js').then((m) => m.startTestMode());
 if (game.problem === 'blocked') toast('This browser is blocking storage, so progress cannot be saved here.');
 else if (game.problem) toast('Your save was damaged, so a new game was started. The old file was kept.');
 if (game.state.reveal) reveal.resume();
+if (!game.state.race && game.problem !== 'blocked') chooseRace();
 
 navigator.storage?.persist?.().catch(() => {});
 if ('serviceWorker' in navigator) {

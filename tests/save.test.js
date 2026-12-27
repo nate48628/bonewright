@@ -75,3 +75,16 @@ test('a half-shown Gilded pack and an older save without that pack both load', (
   old.packs.standard = 1;
   assert.equal(checkSave(old).packs.gilded, 0);
 });
+
+test('races are saved, and older or unknown ones are dropped', () => {
+  const s = newGame();
+  s.race = 'orc';
+  s.foeRaces = { baker: 'wizard', demon: 'archer' };
+  assert.deepEqual(checkSave(structuredClone(s)), s);
+  const old = structuredClone(newGame());
+  delete old.race;
+  delete old.foeRaces;
+  assert.deepEqual(checkSave(old), newGame());
+  const { race, foeRaces } = checkSave({ ...s, race: 'fae', foeRaces: { baker: 'human', demon: 'orc' } });
+  assert.deepEqual([race, foeRaces], [null, { demon: 'orc' }]);
+});

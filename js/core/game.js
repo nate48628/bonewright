@@ -1,9 +1,11 @@
 // Game rules. Functions change the state they are given and return what
 // happened. They never touch the screen or storage.
 import { CARD_BY_ID } from '../../data/cards.js';
-import { EXTRA_SHARDS, LEVEL_BONUS, MAX_LEVEL, PART_MULTIPLIER, SLOTS, STARTER } from '../../data/balance.js';
+import { ABILITIES_PER_PART, EXTRA_SHARDS, LEVEL_BONUS, MAX_LEVEL, PART_MULTIPLIER, SLOTS, STARTER } from '../../data/balance.js';
 import { PACK_TYPES } from '../../data/odds.js';
-import { RARITY_ORDER, rollPack } from './packs.js';
+import { OPPONENTS } from '../../data/opponents.js';
+import { RACES, STRONG, WEAK } from '../../data/races.js';
+import { RARITY_ORDER, rollPack, secureRandom } from './packs.js';
 
 export const SAVE_VERSION = 1;
 
@@ -18,11 +20,32 @@ export function newGame() {
     shards: STARTER.shards,
     packs: Object.fromEntries(Object.keys(PACK_TYPES).map((t) => [t, 0])), // won, not yet opened
     opened: 0,
+    race: null, // chosen once, on the first visit
+    foeRaces: {}, // opponent id: race
     cards, // id: level, 1 to 5
     loadout,
     legends: [], // every Legendary ever pulled: { id, pack, date }
     reveal: null, // a pack whose cards are saved but not all shown yet
   };
+}
+
+// ---------- races ----------
+/** What an attacker's damage is multiplied by against a defender. */
+export function matchup(attacker, defender) {
+  if (RACES[attacker].beats === defender) return STRONG;
+  return RACES[defender].beats === attacker ? WEAK : 1;
+}
+
+/** Gives an opponent a new race. Every race is equally likely. */
+export function drawRace(state, foeId, random = secureRandom) {
+  const races = Object.keys(RACES);
+  state.foeRaces[foeId] = races[Math.floor(random() * races.length)];
+}
+/** Draws only the races still missing, so reopening the game rerolls nothing. */
+export function fillRaces(state, random) {
+  const missing = OPPONENTS.filter((o) => !state.foeRaces[o.id]);
+  for (const o of missing) drawRace(state, o.id, random);
+  return missing.length > 0;
 }
 
 // ---------- cards ----------
@@ -106,12 +129,37 @@ export function equipTarget(state, id) {
   return places.sort((a, b) => worth(a) - worth(b) || bonus(b) - bonus(a))[0];
 }
 
-export function equip(state, id, target = equipTarget(state, id)) {
+/**
+ * Equips a card. With a target, an ability already in use elsewhere moves there,
+ * and the one it replaces takes its old place if it fits.
+ */
+export function equip(state, id, target) {
   const card = CARD_BY_ID.get(id);
-  if (!state.cards[id] || findEquipped(state, id)) return false;
-  const fits = card.kind === 'part' ? target.index === -1 && target.slot === card.slot : target.index >= 0 && card.slots.includes(target.slot);
-  if (!fits) return false;
-  if (card.kind === 'part') state.loadout[target.slot].part = id;
-  else state.loadout[target.slot].abilities[target.index] = id;
+  const from = findEquipped(state, id);
+  if (!state.cards[id] || (from && !target)) return false;
+  const { slot, index } = target ?? equipTarget(state, id);
+  if (card.kind === 'part') {
+    if (from || index !== -1 || slot !== card.slot) return false;
+    state.loadout[slot].part = id;
+    return true;
+  }
+  if (!(index >= 0 && index < ABILITIES_PER_PART) || !card.slots.includes(slot)) return false;
+  if (from && from.slot === slot && from.index === index) return false;
+  if (from) state.loadout[from.slot].abilities[from.index] = swapsBack(state, id, { slot, index });
+  state.loadout[slot].abilities[index] = id;
+  return true;
+}
+
+/** The ability that would take the old place of one being moved, or null. */
+export function swapsBack(state, id, { slot, index }) {
+  const from = findEquipped(state, id);
+  const old = state.loadout[slot].abilities[index];
+  return from && old && CARD_BY_ID.get(old).slots.includes(from.slot) ? old : null;
+}
+
+/** Empties an ability space. Body parts can only be swapped. */
+export function unequip(state, slot, index) {
+  if (!state.loadout[slot].abilities[index]) return false;
+  state.loadout[slot].abilities[index] = null;
   return true;
 }

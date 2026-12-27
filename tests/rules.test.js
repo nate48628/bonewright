@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CARDS, CARD_BY_ID } from '../data/cards.js';
 import { EXTRA_SHARDS } from '../data/balance.js';
-import { abilityPowerIn, addCard, equip, equipTarget, findEquipped, newGame, openPack, packCount, powerAt, statsAt, totalStats } from '../js/core/game.js';
+import { abilityPowerIn, addCard, equip, equipTarget, findEquipped, newGame, openPack, packCount, powerAt, statsAt, totalStats, matchup, drawRace, fillRaces, unequip } from '../js/core/game.js';
 import { PACK_TYPES } from '../data/odds.js';
 import { OPPONENTS } from '../data/opponents.js';
 import { RACES } from '../data/races.js';
+import { checkSave } from '../js/core/save.js';
 import { RARITY_ORDER } from '../js/core/packs.js';
 import { seeded } from './helpers.js';
 
@@ -136,7 +137,6 @@ test('opponents are valid, get stronger, and pay more', () => {
   const total = (o) => totalStats(Object.values(o.loadout).map((x) => x[0]), () => o.cardLevel);
   assert.deepEqual(OPPONENTS.map((o) => o.level), [1, 2, 3, 4, 5]);
   for (const o of OPPONENTS) {
-    assert.ok(RACES[o.race], o.id);
     const ids = Object.values(o.loadout).flat();
     assert.equal(new Set(ids).size, ids.length, `${o.id} uses a card twice`);
     for (const [slot, [part, ...abilities]] of Object.entries(o.loadout)) {
@@ -151,8 +151,59 @@ test('opponents are valid, get stronger, and pay more', () => {
     assert.ok(b.reward.shards > a.reward.shards && b.reward.packs.gilded >= a.reward.packs.gilded);
     for (const k of ['health', 'attack']) assert.ok(total(b)[k] > total(a)[k], `${b.id} ${k}`);
   }
-  // Following "beats" visits all four races and comes back to the start.
-  const loop = ['human'];
-  while (RACES[loop.at(-1)].beats !== 'human') loop.push(RACES[loop.at(-1)].beats);
-  assert.equal(loop.length, 4);
+});
+
+test('the five races form one loop, with damage to match', () => {
+  const ids = Object.keys(RACES);
+  assert.equal(ids.length, 5);
+  const loop = [ids[0]];
+  while (RACES[loop.at(-1)].beats !== ids[0]) loop.push(RACES[loop.at(-1)].beats);
+  assert.equal(new Set(loop).size, 5);
+  for (const a of ids) {
+    assert.deepEqual(ids.map((b) => matchup(a, b)).sort(), [0.8, 1, 1, 1, 1.25]);
+    assert.deepEqual([matchup(a, RACES[a].beats), matchup(RACES[a].beats, a)], [1.25, 0.8]);
+  }
+});
+
+test('any opponent can be any race, and a drawn race stays', () => {
+  const s = newGame();
+  const seen = Object.fromEntries(OPPONENTS.map((o) => [o.id, new Set()]));
+  for (let i = 0; i < 200; i++) for (const o of OPPONENTS) {
+    drawRace(s, o.id);
+    seen[o.id].add(s.foeRaces[o.id]);
+  }
+  for (const o of OPPONENTS) assert.equal(seen[o.id].size, 5, o.id);
+  const before = { ...s.foeRaces };
+  assert.equal(fillRaces(s), false);
+  assert.deepEqual(s.foeRaces, before);
+  delete s.foeRaces.oracle;
+  assert.equal(fillRaces(s), true);
+  assert.deepEqual({ ...s.foeRaces, oracle: 0 }, { ...before, oracle: 0 });
+});
+
+test('an ability moves between spaces and is never in two places', () => {
+  const s = newGame();
+  const count = (id) => Object.values(s.loadout).flatMap((x) => x.abilities).filter((a) => a === id).length;
+  // bone-club fits arms and torso, and starts on the torso.
+  assert.equal(equip(s, 'bone-club'), false, 'already equipped');
+  assert.equal(equip(s, 'bone-club', { slot: 'torso', index: 0 }), false, 'already there');
+  assert.equal(equip(s, 'bone-club', { slot: 'head', index: 0 }), false, 'does not fit');
+  assert.equal(equip(s, 'bone-club', { slot: 'arms', index: 2 }), false, 'no such space');
+  s.cards['rusted-cleave'] = 1;
+  s.loadout.arms.abilities[0] = 'rusted-cleave';
+  assert.equal(equip(s, 'bone-club', { slot: 'arms', index: 0 }), true);
+  // rusted-cleave, which was there, also fits the torso, so they swap.
+  assert.deepEqual([s.loadout.arms.abilities[0], s.loadout.torso.abilities[0]], ['bone-club', 'rusted-cleave']);
+  assert.equal(equip(s, 'bone-club', { slot: 'torso', index: 1 }), true);
+  assert.deepEqual([s.loadout.arms.abilities, s.loadout.torso.abilities], [[null, null], ['rusted-cleave', 'bone-club']]);
+  assert.equal(count('bone-club'), 1);
+  // crow-peck only fits the head, so it cannot swap back.
+  s.cards['raven-eclipse'] = 1;
+  equip(s, 'raven-eclipse', { slot: 'torso', index: 0 });
+  equip(s, 'raven-eclipse', { slot: 'head', index: 0 });
+  assert.deepEqual([s.loadout.head.abilities[0], s.loadout.torso.abilities[0]], ['raven-eclipse', null]);
+  assert.equal(unequip(s, 'head', 0), true);
+  assert.equal(unequip(s, 'head', 0), false);
+  assert.equal(equip(s, 'raven-eclipse', { slot: 'head', index: 1 }), true);
+  checkSave(s);
 });
