@@ -72,7 +72,16 @@ last second. The aim is 60 fps. iPhones in Low Power Mode are capped at 30 fps.
 
 Replace a file in `art/`, or point a card at a new SVG, PNG or WebP. Add new
 files to the lists in `sw.js`, or they will be missing offline: the tests check
-this. `tools/make-art.mjs` drew the placeholders and overwrites them if run.
+this. `node tools/make-art.mjs` drew
+the placeholders and overwrites them if run. It needs Playwright, but the game
+does not.
+
+## Art direction
+
+- **Cards:** hand-drawn gothic cartoon. Wobbly ink, cross-hatching, loose colour
+  washes, crooked shapes and big hollow eyes.
+- **Outside the cards:** semi-realistic. The card shop and the NPCs in it arrive
+  with Milestone 2, and the NPCs you battle with Milestone 4.
 
 ## Tests
 

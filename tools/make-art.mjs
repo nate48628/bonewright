@@ -1,261 +1,179 @@
-// Draws the placeholder card art as plain SVG files in art/.
-// This is NOT a build step: the game only ever loads the finished files.
-// To use your own art, replace a file in art/ (or point data/cards.js at a new
-// SVG, PNG or WebP) and never run this script again for that card.
+// Draws the placeholder card art in a hand-inked gothic cartoon style and
+// saves it as WebP pictures in art/.
+// This is NOT a build step: the game only loads the finished pictures. To use
+// your own art, replace a file in art/ and do not run this again for that card.
 //
-//   node tools/make-art.mjs
-import { writeFileSync, mkdirSync } from 'node:fs';
+//   node tools/make-art.mjs [card-id ...]      (needs Playwright with Chromium)
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { INK, reseed, between, pen, form, scratch, blob, spiral, eye, stitches, tree, grave, curlHill, sky, ground } from './ink.mjs';
 
 const OUT = fileURLToPath(new URL('../art/', import.meta.url));
+const only = process.argv.slice(2);
+const pictures = [];
+function card(id, h, background, subject) {
+  if (only.length && !only.includes(id)) return;
+  let s = [...id].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7);
+  reseed(s); pictures.push([`${id}-bg`, h, background(), true]);
+  reseed(s + 1); pictures.push([id, h, subject(), false]);
+}
+const place = (inner, x, y, r = 0, s = 1, sy = s) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s} ${sy})">${inner}</g>`;
+const glow = (x, y, r, c, o = 0.8) => `<radialGradient id="g${x}${y}"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient><circle cx="${x}" cy="${y}" r="${r}" fill="url(#g${x}${y})"/>`;
+
+// ===== COMMON: bone, ash and soot =====
+card('ashen-hood', 500,
+  () => sky(500, 500, '#6d675f', '#a59d8d', { moon: [392, 104, 50, '#c9c1ac'] }) + curlHill(90, 470, 0.95, '#6a645b', '#514c45') + tree(438, 450, 92, -0.12, '#1d1a1a') + ground(500, 500, 430, '#4b4640', '#37332f') + grave(60, 446, 0.75, -9, '#8d8677', '#645e54') + grave(452, 460, 0.6, 10, '#8d8677', '#645e54'),
+  () => form('250,70 300,64 352,34 402,40 424,78 404,104 380,92 386,72! 352,84 344,128 372,200 384,290 410,390 444,500! 62,500! 98,400 122,300 134,190 178,104', '#6f685d', { shade: '#4c4740', shadeBox: [318, 20, 460, 510], w: 9 }) +
+    form('244,142 302,168 326,240 314,330 280,392 246,410 208,390 178,330 168,240 190,170', '#191518', { w: 7 }) +
+    form('246,186 292,206 304,262 286,326 262,376 244,388 226,372 204,322 190,258 204,204', '#cfc6b1', { shade: '#a1978a', shadeBox: [262, 180, 310, 390], w: 5 }) +
+    eye(221, 262, 27, { px: 5, py: 3 }) + eye(275, 258, 22, { px: -3, py: 4 }) + pen('246,296 240,312 250,314', { w: 3.5 }) + stitches(222, 346, 272, 342, 5) +
+    pen('190,228 206,216 222,222', { w: 4 }) + pen('262,216 280,210 296,222', { w: 4 }) +
+    pen('150,250 140,340 104,480', { w: 4 }) + pen('176,398 168,440 142,496', { w: 5 }) + pen('306,392 330,440 346,498', { w: 5 }) + pen('200,412 206,456 198,498', { w: 3.5 }) +
+    form('238,408 262,404 270,428 252,446 232,432', '#a89c80', { w: 5 }) + pen(spiral(251, 426, 9, 1.4), { w: 3 }) +
+    pen('178,128 206,96 246,84', { w: 3, color: '#a99f8d' }) + pen('96,452 116,392', { w: 3, color: '#a99f8d' }) +
+    form('130,300 164,288 170,312 136,326', '#8f7f68', { w: 4 }) + stitches(134, 296, 160, 288, 3, 12, 3));
+
+card('rusted-cleave', 500,
+  () => sky(500, 500, '#837a6c', '#5d554b', { hatch: '#1b1614', o: 0.4 }) + [90, 190, 300, 408].map((x) => pen(`${x},-10 ${x + 7},150 ${x - 6},330 ${x + 3},510`, { w: 5, o: 0.8 })).join('') + pen('110,-8 112,54 98,86 70,82 68,60', { w: 9 }) + pen('408,-8 404,40 420,70 446,64 446,46', { w: 9 }) + form('-20,424! 180,414 520,428! 520,520! -20,520!', '#4a3b30', { shade: '#30261f', shadeBox: [0, 456, 520, 520], angle: 4 }) + form(blob(120, 462, 52, 12), '#4d1f1b', { w: 4 }),
+  () => place(form('-104,-206! -40,-222 72,-198 96,-182! 108,-110 100,-20 72,44! 52,38 40,48 26,38! -58,30! -52,-20 -74,-34! -58,-52 -66,-90! -84,-104 -88,-150', '#98917f', { shade: '#6d675c', shadeBox: [-110, -220, -54, 50], w: 9, angle: 50 }) +
+      pen('84,-176 94,-108 86,-24 62,34', { w: 5, color: '#ddd4bd' }) + form(blob(70, -168, 11), '#241d1c', { w: 4 }) +
+      eye(-4, -104, 34, { px: 10, py: 9, pupil: 0.26 }) + pen('-46,-132 -8,-150 36,-128', { w: 9 }) + pen('-46,-20 -12,2 24,0 58,-26', { w: 6 }) + [-28, -8, 14, 34].map((x, i) => form(`${x},${-8 + [0, 8, 8, 0][i]}! ${x + 7},${14 + [0, 6, 6, 0][i]}! ${x + 15},${-6 + [2, 8, 4, -6][i]}!`, '#e3dac2', { w: 3, sketch: false })).join('') +
+      scratch('40,-70 66,-60 60,-30 36,-40', [20, -80, 80, -20], { color: '#8a4326', gap: 6, w: 4 }) + scratch('-60,-190 -30,-196 -28,-160 -54,-160', [-70, -200, -20, -150], { color: '#8a4326', gap: 6, w: 4 }) +
+      form('-52,30! 32,36! 24,64! -46,60!', '#59503f', { w: 7 }) + form('-40,60 16,64 26,130 8,200 -32,202 -44,140', '#5b4030', { shade: '#3d2a20', w: 8 }) + [84, 108, 132, 156, 180].map((y) => pen(`-42,${y + 6} -10,${y + 4} 22,${y - 8}`, { w: 7, color: '#c9b795' })).join('') + form(blob(-10, 218, 28, 24), '#cfc6b1', { w: 6 }) + form(blob(-20, 214, 7, 9), INK, { w: 2, sketch: false }) + form(blob(2, 214, 6, 8), INK, { w: 2, sketch: false }) + stitches(-20, 231, 2, 230, 3, 8, 2.5), 250, 252, 24) +
+    pen('60,300 84,392 160,456', { w: 6, o: 0.7 }) + pen('92,300 112,366 168,414', { w: 4, o: 0.6 }) + form('330,300! 340,330 330,350 318,332', '#7a2320', { w: 4 }));
+
+// ===== UNCOMMON: verdigris and brass =====
+card('bronze-grasp', 500,
+  () => sky(500, 500, '#17352f', '#6f9c7c', { moon: [110, 120, 62, '#dfe0a8'] }) + curlHill(400, 480, 1.05, '#275247', '#17352f', -1) + tree(66, 450, 84, 0.1, '#0c1a17') + ground(500, 500, 424, '#1b3a31', '#0f231e') + grave(418, 448, 0.8, 8, '#7fa38b', '#4a6f5d') + grave(120, 462, 0.6, -10, '#7fa38b', '#4a6f5d'),
+  () => {
+    const seg = (pts, k) => form(pts, k ? '#b87b36' : '#d49a4c', { shade: '#875324', w: 6 });
+    const finger = (x, y, a, s) => place(seg('-15,6! -19,-44 -12,-60 14,-60 19,-42 15,6!', 0) + place(seg('-13,6! -16,-36 -9,-52 12,-50 15,-34 12,6!', 1) + place(form('-11,4! -13,-26 2,-78! 13,-28 11,4!', '#e8d9b0', { shade: '#b39a6a', w: 5 }) + pen('-8,2 9,1', { w: 5 }), 0, -50, -14), 0, -58, -12), x, y, a, s);
+    return finger(196, 218, -26, 1) + finger(236, 196, -8, 1.12) + finger(280, 196, 12, 1.08) + finger(318, 222, 32, 0.94) + place(seg('-17,10! -20,-40 -10,-58 14,-54 19,-36 16,10!', 1) + place(form('-13,4! -14,-28 -2,-76! 14,-28 12,4!', '#e8d9b0', { shade: '#b39a6a', w: 5 }), 0, -52, 22), 176, 300, -62, 1.05) +
+      form('176,226 220,186 300,184 340,220 344,284 312,338 206,342 170,296', '#c48a40', { shade: '#875324', shadeBox: [284, 180, 350, 350], w: 8 }) +
+      eye(256, 264, 40, { white: '#e6eed0', px: -6, py: -8, pupil: 0.3, ring: '#3d2412', bags: false }) + pen('212,250 236,222 278,220 304,246', { w: 5 }) +
+      form('204,334 314,332 326,366 192,370', '#e2b265', { w: 7 }) + form('200,366 320,362 346,430 372,512! 138,512! 166,430', '#a96e31', { shade: '#70431c', shadeBox: [290, 360, 380, 512], w: 9 }) +
+      pen('178,424 250,442 336,420', { w: 6 }) + pen('160,466 252,486 356,462', { w: 6 }) + [190, 224, 258, 292, 322].map((x, i) => form(blob(x, 398 - Math.abs(i - 2) * -1.5, 6), '#5fa88c', { w: 3, sketch: false })).join('') + pen(spiral(232, 460, 12, 1.6), { w: 3 }) + pen(spiral(288, 458, 12, 1.6, 3, -1), { w: 3 }) + pen('186,408 172,456', { w: 3.5, color: '#f0cd8b' });
+  });
+
+card('bog-venom', 500,
+  () => sky(500, 500, '#17352f', '#7fa56e', { moon: [396, 110, 58, '#e4e3a4'] }) + tree(58, 420, 104, 0.12, '#0c1a17') + curlHill(420, 440, 0.7, '#2b5a48', '#18382f', -1) + form('-20,380! 120,366 300,384 520,368! 520,520! -20,520!', '#426f4a', { shade: '#26493a', shadeBox: [0, 410, 520, 520], angle: 4, gap: 14 }) + Array.from({ length: 12 }, () => { const x = between(0, 500), h = between(50, 130); return pen(`${x},510 ${x + between(-10, 10)},${500 - h / 2} ${x + between(-30, 30)},${500 - h}`, { w: 7, color: '#0c1a17' }); }).join(''),
+  () => pen('248,60 220,34 262,14 236,-12', { w: 7, color: '#c4e07c' }) + pen(spiral(292, 34, 24, 1.8, 2.4), { w: 6, color: '#c4e07c' }) + pen(spiral(196, 44, 18, 1.6, 0.4, -1), { w: 5, color: '#c4e07c' }) +
+    form('222,74 270,66 282,92 276,114 228,118 218,98', '#8a6a42', { shade: '#5f4529', w: 6 }) + form('208,112 292,106 296,128 212,136', '#c7ab7a', { w: 6 }) +
+    form('222,132! 280,128! 274,176 292,214 366,258 402,340 380,430 312,474 200,478 126,438 98,350 126,266 204,216 226,178', '#35604f', { shade: '#1d4237', shadeBox: [340, 200, 410, 480], w: 10 }) +
+    form('112,330 160,314 210,336 270,316 330,334 388,322 392,372 372,428 308,464 202,468 134,430 108,372', '#a6cf4e', { shade: '#6d9b38', shadeBox: [318, 310, 400, 470], w: 5 }) +
+    form('250,310 312,322 330,366 316,396 290,404 288,432 214,434 212,406 184,396 172,362 192,322', '#eee3c6', { shade: '#c3b691', shadeBox: [290, 300, 336, 440], w: 7 }) + eye(218, 362, 25, { white: '#1a1516', pupil: 0, bags: false, ring: '#b9ab86' }) + eye(282, 360, 21, { white: '#1a1516', pupil: 0, bags: false, ring: '#b9ab86' }) + form(blob(220, 364, 5), '#d8ff70', { w: 1, sketch: false }) + form(blob(281, 362, 5), '#d8ff70', { w: 1, sketch: false }) + form('250,382! 260,400! 243,401!', INK, { w: 2, sketch: false }) + stitches(222, 418, 282, 416, 6, 14) +
+    form(blob(146, 366, 11), '#d9f08c', { w: 4 }) + form(blob(168, 422, 8), '#d9f08c', { w: 4 }) + form(blob(350, 408, 12), '#d9f08c', { w: 4 }) + form(blob(346, 356, 7), '#d9f08c', { w: 3 }) +
+    pen('130,312 148,272 196,244', { w: 9, color: '#dcead0' }) + pen('124,340 126,328', { w: 8, color: '#dcead0' }) +
+    pen('230,150 196,158 176,190 162,204', { w: 4 }) + place(form('-26,-14! 22,-18! 28,16! -22,20! -34,2!', '#e0cf9f', { w: 5 }) + pen('-12,-6 10,10', { w: 5 }) + pen('12,-8 -10,10', { w: 5 }), 146, 222, -18));
+
+// ===== RARE: storm blue =====
+card('stormglass-greaves', 500,
+  () => sky(500, 500, '#14233f', '#6f97bd', { o: 0.45 }) + [[90, 90, 1], [390, 74, 1.15], [250, 40, 0.9]].map(([x, y, s]) => place(form('-90,20 -84,-14 -50,-20 -30,-48 14,-46 34,-22 72,-22 92,8 70,32 0,28 -60,36', '#31496f', { shade: '#1c2d4c', w: 6 }) + pen(spiral(-28, 2, 18, 1.6), { w: 4 }) + pen(spiral(36, 6, 14, 1.6, 3, -1), { w: 4 }), x, y, 0, s)).join('') + pen('70,130! 96,190! 66,204! 104,280!', { w: 9, color: '#f4f0c4' }) + pen('430,120! 398,188! 430,196! 396,272!', { w: 9, color: '#f4f0c4' }) + curlHill(250, 470, 0.9, '#3a5a86', '#223a60') + ground(500, 500, 440, '#1a2c4b', '#101c33'),
+  () => {
+    const boot = (tone) => form('-46,-200! -10,-212 40,-204! 48,-130 32,-40 34,40 40,96 96,124 142,112 166,74 148,50 126,62 134,82! 152,40 182,56 184,104 148,156 84,170 -30,166 -50,150 -36,60 -52,-60 -58,-140', tone, { shade: '#33619a', shadeBox: [6, -210, 60, 110], w: 9 }) +
+      pen('-30,-172 -34,-100 -24,-10 -20,80', { w: 8, color: '#e7f4fb' }) + pen('-6,-170! 10,-128! -10,-112! 12,-62! -4,-50! 10,-6!', { w: 6, color: '#f6f3cd' }) +
+      form('-60,-206 -10,-226 48,-212 54,-184 -8,-196 -60,-176', '#d7e9f3', { w: 7 }) + [[-20, 0], [40, 1]].map(([y]) => form(`-50,${y} 0,${y + 8} 42,${y - 6} 42,${y + 16} 0,${y + 30} -48,${y + 22}`, '#27364f', { w: 5 }) + form(`-10,${y - 2}! 20,${y - 4}! 22,${y + 32}! -8,${y + 34}!`, '#d8b765', { w: 5 })).join('') +
+      pen('-30,140 20,148 90,150', { w: 4 }) + form('-52,150! 84,160! 90,178! -20,176! -22,200! -54,198!', '#27364f', { w: 6 });
+    return place(boot('#7ba9d4'), 176, 262, 4, -0.98, 0.98) + place(boot('#8fbbe0'), 322, 268, -2, 0.98);
+  });
+
+card('winters-needle', 500,
+  () => sky(500, 500, '#1a2f55', '#a9cbe0', { moon: [104, 112, 56, '#eaf2ee'] }) + curlHill(390, 470, 1.15, '#6f9cc4', '#44719f', -1) + curlHill(90, 480, 0.7, '#5a88b4', '#365f8d') + ground(500, 500, 432, '#dce9ee', '#9dbdd2') + tree(442, 440, 60, -0.1, '#101a30') + Array.from({ length: 22 }, () => `<circle cx="${between(0, 500)}" cy="${between(0, 420)}" r="${between(2, 5)}" fill="#f2f8fa"/>`).join(''),
+  () => {
+    const thread = '296,96 372,50 440,92 412,160 340,152 356,106 420,120 466,190 408,250 440,322 380,360 402,420 340,448 300,420 330,392 360,424 330,486';
+    const flake = (x, y, r) => [0, 1, 2].map((i) => { const a = i * 1.047 + 0.3; return pen(`${x - Math.cos(a) * r},${y - Math.sin(a) * r} ${x},${y} ${x + Math.cos(a) * r},${y + Math.sin(a) * r}`, { w: 6 }) + pen(`${x - Math.cos(a) * r},${y - Math.sin(a) * r} ${x + Math.cos(a) * r},${y + Math.sin(a) * r}`, { w: 2.5, color: '#f2f8fa' }); }).join('');
+    return pen(thread, { w: 13, taper: 0.04 }) + pen(thread, { w: 6, color: '#c43a4a', taper: 0.04, wob: 1 }) +
+      place(form('-4,-226 26,-214 40,-170 34,-112 22,40 6,150 -4,262! -16,150 -30,40 -42,-108 -44,-170 -30,-214', '#a8d0ea', { shade: '#5b90c2', shadeBox: [4, -230, 44, 262], w: 9 }) +
+        form('-4,-198 14,-186 18,-150 10,-112 -6,-100 -20,-114 -24,-150 -18,-186', '#223a63', { w: 7 }) + pen('-24,-86 -14,40 -8,140', { w: 6, color: '#f4fbff' }) + pen('22,-78! 6,-40! 20,-20! 4,20! 14,44!', { w: 4 }) +
+        form('-44,-80 -76,-66 -92,-16! -66,-38 -40,-36', '#d8edf7', { w: 6 }) + form('36,-60 66,-40 74,10! 52,-14 30,-18', '#8dbbdc', { w: 6 }) + form('-30,30 -56,50 -62,90! -44,72 -24,74', '#d8edf7', { w: 5 }), 214, 238, 34) +
+      flake(90, 330, 30) + flake(330, 300, 20) + flake(120, 110, 18) + pen('100,470 86,452', { w: 4 }) + pen('128,480 130,456', { w: 4 });
+  });
+
+// ===== EPIC: plum, violet and hot candlelight. Subjects leave the frame. =====
+card('candle-choir', 500,
+  () => sky(500, 500, '#23103c', '#8a3f97', { o: 0.5 }) + form(blob(250, 214, 168), '#6a2f8c', { w: 8 }) + Array.from({ length: 9 }, (_, i) => place(form('0,-44 26,-92 14,-148 0,-160 -16,-146 -26,-92', i % 2 ? '#d1559f' : '#8b52c4', { w: 6 }), 250, 214, i * 40)).join('') + form(blob(250, 214, 36), '#f0b7c4', { w: 6 }) + form('-20,-20! 60,-20! 88,60 60,140 70,520! -20,520!', '#1d0c30', { shade: '#110619', w: 7 }) + form('520,-20! 440,-20! 412,60 440,140 430,520! 520,520!', '#1d0c30', { shade: '#110619', w: 7 }) + ground(500, 500, 450, '#2c1346', '#1a0a2b'),
+  () => {
+    const candle = (x, y, h, lean, mouth) => place(glow(0, -h - 34, 56, '#ff9ac8', 0.7) + form(`-2,${-h - 74} 18,${-h - 40} 14,${-h - 14} 0,${-h - 6} -16,${-h - 16} -17,${-h - 38} -6,${-h - 50}`, '#ff6fb0', { w: 5 }) + form(`-1,${-h - 44} 8,${-h - 26} 0,${-h - 12} -8,${-h - 24}`, '#ffeeb8', { w: 1, sketch: false }) + pen(`0,${-h - 14} 1,${-h + 2}`, { w: 4 }) +
+      form(`-21,${-h} 0,${-h - 6} 21,${-h + 1} 23,${-h + 24} 28,${-h + 40} 21,${-h + 46} 21,2 -20,2 -21,${-h + 34} -28,${-h + 26} -23,${-h + 14}`, '#efe3d4', { shade: '#c3a9bd', shadeBox: [8, -h - 8, 30, 4], w: 5, gap: 7 }) +
+      form(blob(-9, -h + 22, 5, 6), INK, { w: 1, sketch: false }) + form(blob(8, -h + 21, 4.5, 6), INK, { w: 1, sketch: false }) + form(blob(0, -h + 38, 5, mouth), '#5a1530', { w: 3, sketch: false }), x, y, lean);
+    const rib = (y, w, drop, k) => { const d = `252,${y} ${250 + k * w * 0.5},${y - 24} ${250 + k * w},${y + 4} ${250 + k * w * 0.98},${y + drop * 0.7} ${250 + k * w * 0.62},${y + drop} ${250 + k * w * 0.3},${y + drop * 0.92}`; return pen(d, { w: 22, taper: 0.03 }) + pen(d, { w: 13, color: '#e9dbe0', taper: 0.03, wob: 0.8 }) + pen(d, { w: 4, color: '#b596b8', taper: 0.2 }); };
+    const ys = [206, 250, 294, 338, 380], ws = [124, 142, 138, 118, 88];
+    return '<g transform="translate(27 58) scale(.89)">' + glow(250, 310, 190, '#ff5f9e', 0.75) + form('250,262 276,232 316,250 312,300 278,346 250,380 218,344 186,298 190,250 226,234', '#d8386f', { shade: '#92204f', w: 7 }) + pen('240,240 232,206 246,186', { w: 9 }) + pen('266,238 284,212', { w: 8 }) + eye(250, 292, 25, { px: 3, py: -4, pupil: 0.3, ring: '#6d1740' }) +
+      ys.map((y, i) => rib(y, ws[i], 50, 1) + rib(y, ws[i], 50, -1)).join('') +
+      [160, 196, 330, 366, 402, 438].map((y, i) => form(`${230 + i},${y} 250,${y - 8} ${272 - i},${y} ${266 - i},${y + 28} ${236 + i},${y + 29}`, '#d9c5d2', { shade: '#a583a8', w: 6 })).join('') +
+      [1, -1].map((k) => { const d = `250,164 ${250 + k * 60},132 ${250 + k * 120},150 ${250 + k * 186},122`; return pen(d, { w: 34, taper: 0.02 }) + pen(d, { w: 22, color: '#e9dbe0', taper: 0.02, wob: 1 }); }).join('') + form(blob(438, 124, 27, 24), '#d9c5d2', { shade: '#a583a8', w: 7 }) + form(blob(62, 124, 26, 25), '#d9c5d2', { w: 7 }) +
+      candle(66, 102, 58, -9, 7) + candle(128, 138, 84, -4, 10) + candle(190, 134, 54, 3, 5) + candle(250, 146, 96, -2, 11) + candle(312, 132, 58, -4, 6) + candle(374, 138, 88, 5, 9) + candle(434, 102, 52, 10, 7) + '</g>';
+  });
+
+card('raven-eclipse', 500,
+  () => sky(500, 500, '#260f42', '#c25a92', { o: 0.5 }) + `<g opacity=".9">` + glow(250, 210, 240, '#ffc9a8', 0.9) + '</g>' + form(blob(250, 210, 150), '#ffd9a0', { w: 6 }) + form(blob(256, 206, 130), '#7a3a86', { shade: '#57286a', shadeBox: [280, 70, 390, 340], w: 5 }) + Array.from({ length: 18 }, (_, i) => { const a = i * 0.349 + between(-0.05, 0.05); return pen(`${250 + Math.cos(a) * 166},${210 + Math.sin(a) * 166} ${250 + Math.cos(a) * between(190, 250)},${210 + Math.sin(a) * between(190, 250)}`, { w: 7, color: '#ffe3b0' }); }).join('') + tree(34, 480, 96, 0.14, '#140720') + tree(470, 480, 92, -0.14, '#140720') + ground(500, 500, 440, '#38154f', '#210b33') + grave(106, 460, 0.7, -8, '#7c4a8c', '#532c66') + grave(400, 464, 0.75, 9, '#7c4a8c', '#532c66'),
+  () => {
+    const feather = (l, w, f) => form(`0,${-w} ${l * 0.5},${-w * 1.1} ${l * 0.86},${-w * 0.7} ${l},${w * 0.1}! ${l * 0.8},${w * 0.5} ${l * 0.84},${w * 0.9}! ${l * 0.4},${w} 0,${w}`, f, { shade: '#120718', shadeBox: [l * 0.1, 0, l, w * 2], angle: 12, gap: 8, w: 5 }) + pen(`6,0 ${l * 0.85},0`, { w: 2.5, color: '#b78ad0' });
+    const wing = () => [...Array(8)].map((_, i) => place(feather([150, 186, 214, 232, 238, 230, 208, 172][i] * between(0.92, 1.05), 18, '#38204e'), 36 + i * 3, 30 - i * 5, 34 - i * 13 + between(-3, 3))).join('') + [...Array(5)].map((_, i) => place(feather(between(84, 112), 16, '#6a4289'), 26, 20 - i * 7, 36 - i * 20)).join('');
+    const leg = (x, k) => pen(`${x},352 ${x + 4 * k},392 ${x - 2 * k},428`, { w: 9 }) + pen(`${x - 2 * k},426 ${x - 24},446 ${x - 32},440`, { w: 7 }) + pen(`${x - 2 * k},426 ${x},452`, { w: 7 }) + pen(`${x - 2 * k},426 ${x + 22},444 ${x + 32},438`, { w: 7 });
+    return place(wing(), 250, 220) + place(wing(), 250, 220, 0, -1, 1) + leg(232, -1) + leg(272, 1) +
+      form('250,150 300,176 322,240 308,310 286,346! 280,336! 268,372! 256,350! 244,378! 232,350! 218,364! 214,336! 194,310 178,246 200,180', '#331c48', { shade: '#1b0c28', shadeBox: [272, 150, 330, 380], w: 8 }) + [[222, 246], [256, 240], [236, 278], [272, 274], [250, 308]].map(([x, y]) => pen(`${x - 14},${y - 6} ${x},${y + 14} ${x + 14},${y - 8}`, { w: 4, color: '#9a6cb8' })).join('') +
+      form('174,96 186,62! 200,72! 206,38! 224,58! 238,30! 250,54 296,70 318,112 304,160 262,186 210,178 178,146', '#41265a', { shade: '#231033', shadeBox: [272, 40, 324, 190], w: 8 }) +
+      form('192,112 150,104 100,118 62,158! 104,152 152,158 196,150', '#e4ad5e', { shade: '#a86b34', shadeBox: [60, 134, 200, 170], angle: 10, w: 7 }) + pen('88,142 140,132 196,132', { w: 4 }) + pen('156,116 166,120', { w: 4 }) +
+      eye(236, 114, 34, { white: '#ffeac0', px: -8, py: 2, pupil: 0.22, ring: '#160820' }) + pen('200,84 232,70 272,84', { w: 8 }) + form(blob(284, 120, 12, 14), '#ffeac0', { w: 4 }) + form(blob(281, 121, 3), INK, { w: 1, sketch: false });
+  });
+
+// ===== LEGENDARY: full art, 500 x 700, tarnished gold =====
+card('hollow-king', 700,
+  () => sky(500, 700, '#5a2412', '#e0a448', { hatch: '#2a0d06', o: 0.5 }) + glow(250, 240, 300, '#ffeaa8', 0.95) + Array.from({ length: 22 }, (_, i) => { const a = i * 0.2856; return pen(`${250 + Math.cos(a) * 170},${230 + Math.sin(a) * 170} ${250 + Math.cos(a) * between(260, 420)},${230 + Math.sin(a) * between(260, 420)}`, { w: 12, color: '#fff0ba', taper: 0.6, o: 0.8 }); }).join('') + [0, 1].map((k) => place(form('-20,720! -20,60! 18,-10! 50,70! 46,720!', '#4a2012', { shade: '#2b1009', w: 8 }) + form('46,720! 54,190! 82,120! 104,196! 100,720!', '#6d3318', { shade: '#421b0e', w: 7 }) + pen('16,110 18,300 12,690', { w: 5 }) + pen(spiral(16, 78, 15, 1.7), { w: 4 }), k ? 500 : 0, 0, 0, k ? -1 : 1, 1)).join('') + ground(500, 700, 560, '#2b1009', '#160704'),
+  () => {
+    const antler = (k) => { const d = [`${250 + k * 70},150 ${250 + k * 132},122 ${250 + k * 168},70 ${250 + k * 150},16`, `${250 + k * 146},108 ${250 + k * 196},96 ${250 + k * 218},50`, `${250 + k * 166},62 ${250 + k * 196},44 ${250 + k * 192},16`, `${250 + k * 120},130 ${250 + k * 170},148 ${250 + k * 212},126`]; return d.map((s, i) => pen(s, { w: i ? 19 : 27, taper: 0.3 })).join('') + d.map((s, i) => pen(s, { w: i ? 10 : 16, color: '#b98848', taper: 0.3, wob: 1 })).join('') + pen(spiral(250 + k * 226, 116, 13, 1.5, k > 0 ? 2 : 1, -k), { w: 7 }); };
+    // Pleated collar: one scalloped shape with a fold line per pleat.
+    const edge = [];
+    for (let i = 0; i <= 10; i++) { const t = i / 10, x = 104 + t * 292, dip = Math.sin(t * 3.1416) * 40; edge.push([x, 410 + dip]); if (i < 10) edge.push([x + 14.6, 434 + dip + between(-3, 5)]); }
+    const collar = `${edge.map(([x, y], i) => `${x.toFixed(1)},${y.toFixed(1)}${i % 2 ? '' : '!'}`).join(' ')} 380,376! 300,392 200,392 122,376!`;
+    const ruff = form(collar, '#f0e2c2', { shade: '#bfa678', shadeBox: [300, 370, 410, 490], w: 7 }) + edge.filter((_, i) => i % 2 === 0 && i > 0 && i < 20).map(([x, y]) => pen(`${x},${y} ${250 + (x - 250) * 0.72},${396 + (y - 410) * 0.12}`, { w: 4 })).join('');
+    return antler(1) + antler(-1) + form('190,400 128,430 54,480 22,560 0,720! 500,720! 480,556 444,478 372,430 310,400', '#6e1f1c', { shade: '#3f0f10', shadeBox: [320, 390, 510, 720], w: 10, gap: 11 }) + pen('150,452 122,560 116,700', { w: 6 }) + pen('356,452 380,560 392,700', { w: 6 }) + pen('100,486 74,580 66,700', { w: 4 }) + pen('250,440 246,560 252,700', { w: 6 }) +
+      ruff + form('224,340 276,340 272,400 230,402', '#c9b182', { shade: '#92784a', w: 6 }) +
+      form('250,120 316,130 356,176 358,238 334,286 316,300 306,350 280,384 248,392 216,382 192,348 184,300 160,282 142,236 146,174 186,130', '#f1e4c3', { shade: '#c4a970', shadeBox: [300, 110, 364, 396], w: 9, cross: true }) +
+      eye(202, 232, 45, { white: '#171013', pupil: 0, bags: true, ring: '#b89a62' }) + eye(298, 228, 37, { white: '#171013', pupil: 0, bags: true, ring: '#b89a62' }) + glow(205, 236, 34, '#ffc23e', 1) + glow(296, 231, 30, '#ffc23e', 1) + form(blob(205, 236, 8), '#fff5cc', { w: 1, sketch: false }) + form(blob(296, 231, 6.5), '#fff5cc', { w: 1, sketch: false }) +
+      form('250,268! 264,302! 252,296! 240,304!', INK, { w: 3, sketch: false }) + form('196,326 250,336 306,322 300,352 250,366 206,354', '#231314', { w: 6 }) + [204, 219, 234, 250, 266, 281].map((x, i) => form(`${x},${330 + Math.sin(i / 1.6) * 5}! ${x + 13},${330 + Math.sin((i + 1) / 1.6) * 5}! ${x + 11},${between(342, 350)} ${x + 2},${between(342, 350)}`, '#f6ead0', { w: 3, sketch: false })).join('') + stitches(306, 322, 338, 296, 4, 15) + stitches(196, 326, 168, 300, 4, 15) + pen('268,134! 278,154! 268,166! 280,186!', { w: 4 }) +
+      place(form('-122,22! -132,-44! -92,-12! -76,-92! -40,-18! -6,-122! 26,-22! 66,-98! 80,-14! 126,-56! 116,24! 0,38', '#e6b241', { shade: '#9c661f', shadeBox: [44, -120, 130, 40], w: 9 }) + pen('-114,4 0,18 110,4', { w: 4 }) + [[-132, -48, 8], [-76, -98, 10], [-6, -130, 13], [66, -104, 10], [126, -60, 8]].map(([x, y, r]) => form(blob(x, y, r), '#fff0b4', { w: 5 })).join('') + form('0,-26! 17,-2! 0,24! -17,0!', '#c4312b', { w: 5 }) + form(blob(-60, 2, 9), '#c4312b', { w: 4 }) + form(blob(60, 1, 9), '#c4312b', { w: 4 }) + pen('-104,-14 -92,8', { w: 5, color: '#fff0b4' }), 250, 138, -5) +
+      form(blob(250, 462, 24, 27), '#e6b241', { shade: '#9c661f', w: 7 }) + pen(spiral(250, 462, 14, 1.8), { w: 4 });
+  });
+
+card('last-sunfall', 700,
+  () => sky(500, 700, '#46131a', '#e98a3a', { hatch: '#20070a', o: 0.5 }) + glow(250, 270, 330, '#ffdf8c', 1) + Array.from({ length: 20 }, (_, i) => { const a = i * 0.314 + 0.1, r = i % 2 ? between(300, 350) : between(230, 260); return place(form(`0,-26 ${(r - 150) * 0.5},-20 ${r - 160},${i % 2 ? 10 : -8}! ${(r - 150) * 0.55},14 0,26`, i % 2 ? '#f0a53a' : '#ffd368', { w: 6, sketch: false }), 250 + Math.cos(a) * 156, 270 + Math.sin(a) * 156, (a * 180) / Math.PI); }).join('') + form(blob(250, 270, 172), '#ffd368', { shade: '#ee9a35', shadeBox: [310, 90, 440, 450], w: 10, cross: true, gap: 12 }) +
+    curlHill(76, 660, 1, '#6d2418', '#42110f') + curlHill(430, 670, 0.86, '#6d2418', '#42110f', -1) + ground(500, 700, 580, '#3c100e', '#1d0607') + grave(110, 600, 0.8, -10, '#8d4a33', '#5a261c') + grave(400, 606, 0.7, 8, '#8d4a33', '#5a261c'),
+  () => {
+    const drip = (x, y, l) => form(`${x - 9},${y} ${x + 9},${y} ${x + 7},${y + l * 0.6} ${x},${y + l} ${x - 8},${y + l * 0.6}`, '#fff0b4', { w: 5 });
+    return drip(160, 296, 66) + drip(342, 294, 86) + eye(160, 256, 42, { white: '#fff6da', px: 8, py: 14, pupil: 0.2, ring: '#c9662a' }) + eye(340, 252, 37, { white: '#fff6da', px: -7, py: 13, pupil: 0.22, ring: '#c9662a' }) + pen('108,214 144,190 196,206', { w: 11 }) + pen('306,204 346,186 388,208', { w: 11 }) + pen('176,386 212,362 288,360 326,384', { w: 9 }) + pen('168,376 176,392 170,402', { w: 5 }) + pen('334,374 328,390 336,400', { w: 5 }) +
+      form('216,176! 284,176! 276,300 284,420 270,560! 248,632! 226,558! 218,420 226,300', '#d9d3c4', { shade: '#7e7c84', shadeBox: [252, 170, 290, 640], w: 10, gap: 11 }) + pen('238,196 240,360 236,540', { w: 5, color: '#ffffff' }) + form('276,330! 262,342! 280,354!', '#3c100e', { w: 3 }) + form('222,452! 236,462! 222,474!', '#3c100e', { w: 3 }) + stitches(218, 232, 282, 228, 5, 20, 5) +
+      form('250,138 330,134 396,108 414,72 398,56 384,72! 410,60 438,84 412,146 340,182 250,190 158,184 88,148 62,86 90,58 118,72! 100,58 88,76 106,110 172,136', '#c98d35', { shade: '#7f4d1b', shadeBox: [280, 50, 440, 194], w: 10 }) + pen('112,122 176,154 250,160 320,154', { w: 5, color: '#ffe59c' }) +
+      form('232,60! 268,60! 272,140! 228,140!', '#5a1f1b', { w: 8 }) + [76, 94, 112, 130].map((y) => pen(`228,${y + 5} 250,${y + 2} 272,${y - 5}`, { w: 6, color: '#e2b265' })).join('') +
+      form('250,-2 282,10 288,38 272,56 230,58 212,40 218,12', '#f1e4c3', { shade: '#c4a970', w: 7 }) + form(blob(237, 28, 9, 10), INK, { w: 2, sketch: false }) + form(blob(265, 27, 8, 9), INK, { w: 2, sketch: false }) + stitches(238, 48, 266, 46, 4, 9, 3) + form('250,140! 272,162! 250,188! 228,164!', '#c4312b', { w: 6 }) +
+      pen('238,560 214,590 220,620', { w: 5 }) + form('218,630 250,612 286,628 300,652 204,654', '#1d0607', { w: 6 });
+  });
+
+// ===== print =====
+// Watercolour mottling and slightly rough edges, baked into the picture.
+const paper = `<filter id="paper" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency=".055" numOctaves="2" seed="4" result="wob"/><feDisplacementMap in="SourceGraphic" in2="wob" scale="4.5" xChannelSelector="R" yChannelSelector="G" result="art"/>
+<feTurbulence type="fractalNoise" baseFrequency=".014 .02" numOctaves="4" seed="9"/><feColorMatrix values="0 0 0 0 .1  0 0 0 0 .06  0 0 0 0 .1  0 0 0 1.5 -.72" result="wash"/><feComposite in="wash" in2="art" operator="in" result="wash2"/>
+<feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="2"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 .95  0 0 0 0 .85  0 0 0 1 -.6"/><feComposite in2="art" operator="in" result="grain"/>
+<feMerge><feMergeNode in="art"/><feMergeNode in="wash2"/><feMergeNode in="grain"/></feMerge></filter>`;
 mkdirSync(OUT, { recursive: true });
-
-// ---------- helpers ----------
-const rng = (seed) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
-const n = (v) => Math.round(v * 10) / 10;
-const INK = '#07090b';
-const path = (d, fill, extra = '') => `<path d="${d}" fill="${fill}" ${extra}/>`;
-const line = (d, stroke, w, extra = '') =>
-  `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
-const inked = (d, fill, w = 7) => path(d, fill, `stroke="${INK}" stroke-width="${w}" stroke-linejoin="round"`);
-const poly = (pts) => 'M' + pts.map(([x, y]) => `${n(x)} ${n(y)}`).join('L') + 'Z';
-const mirror = (inner, w = 500) => `${inner}<g transform="matrix(-1 0 0 1 ${w} 0)">${inner}</g>`;
-const circle = (x, y, r, fill, extra = '') => `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="${fill}" ${extra}/>`;
-const radial = (id, stops, attrs = '') =>
-  `<radialGradient id="${id}" ${attrs}>${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</radialGradient>`;
-const linear = (id, stops, attrs = 'x1="0" y1="0" x2="0" y2="1"') =>
-  `<linearGradient id="${id}" ${attrs}>${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient>`;
-// Engraving lines, used wherever a shape turns away from the light.
-const hatch = (id, color, gap = 9, w = 3, angle = 38) =>
-  `<pattern id="${id}" width="${gap}" height="${gap}" patternUnits="userSpaceOnUse" patternTransform="rotate(${angle})"><rect width="${gap}" height="${w}" fill="${color}"/></pattern>`;
-const svg = (w, h, defs, body) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><defs>${defs}</defs>${body}</svg>\n`;
-const save = (name, w, h, defs, body) => writeFileSync(OUT + name + '.svg', svg(w, h, defs, body));
-
-// ---------- scenery ----------
-function crags(r, w, h, base, height, step, fill) {
-  const pts = [[0, h]];
-  for (let x = 0; x <= w + step; x += step * (0.6 + r() * 0.6)) pts.push([x, base - r() * height]);
-  pts.push([w, h]);
-  return path(poly(pts), fill);
+const { chromium } = createRequire(import.meta.url)('playwright');
+const browser = await chromium.launch();
+const page = await browser.newPage();
+for (const [name, h, body, opaque] of pictures) {
+  const W = opaque ? 720 : 860, H = Math.round((W * h) / 500);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 ${h}" width="${W}" height="${H}"><defs>${paper}</defs><g filter="url(#paper)">${opaque ? `<g transform="translate(-12 -${h * 0.024}) scale(1.048)">${body}</g>` : body}</g></svg>`;
+  const data = await page.evaluate(async ([svg, W, H]) => {
+    const img = new Image();
+    img.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    await img.decode();
+    const c = Object.assign(document.createElement('canvas'), { width: W, height: H });
+    c.getContext('2d').drawImage(img, 0, 0, W, H);
+    return c.toDataURL('image/webp', 0.82).split(',')[1];
+  }, [svg, W, H]);
+  writeFileSync(`${OUT}${name}.webp`, Buffer.from(data, 'base64'));
 }
-function tree(r, x, y, len, fill) {
-  let out = '';
-  const grow = (x, y, a, l, w) => {
-    const x2 = x + Math.cos(a) * l, y2 = y + Math.sin(a) * l;
-    out += line(`M${n(x)} ${n(y)}L${n(x2)} ${n(y2)}`, fill, n(w));
-    if (w < 2.2) return;
-    const kids = r() > 0.35 ? 2 : 3;
-    for (let i = 0; i < kids; i++) grow(x2, y2, a + (r() - 0.5) * 1.7, l * (0.62 + r() * 0.2), w * 0.62);
-  };
-  grow(x, y, -Math.PI / 2 + (r() - 0.5) * 0.25, len, len * 0.17);
-  return out;
-}
-const rays = (cx, cy, count, r1, r2, fill, spread = 0.35, seed = 1) => {
-  const r = rng(seed);
-  let d = '';
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2, s = (Math.PI / count) * spread, R = r2 * (0.72 + r() * 0.28);
-    d += poly([[cx + Math.cos(a - s) * r1, cy + Math.sin(a - s) * r1], [cx + Math.cos(a) * R, cy + Math.sin(a) * R], [cx + Math.cos(a + s) * r1, cy + Math.sin(a + s) * r1]]);
-  }
-  return path(d, fill);
-};
-
-// =====================================================================
-// COMMON
-// =====================================================================
-{
-  const r = rng(11);
-  save('ashen-hood-bg', 500, 500, linear('s', [[0, '#5d5a54'], [1, '#8b867b']]) + hatch('h', '#4c4943', 12, 2, 0),
-    `<rect width="500" height="500" fill="url(#s)"/><rect width="500" height="260" fill="url(#h)" opacity=".5"/>` +
-    crags(r, 500, 500, 330, 60, 60, '#5b5750') + tree(r, 70, 440, 95, '#3d3a35') + tree(r, 435, 450, 80, '#3d3a35') +
-    crags(r, 500, 500, 455, 22, 50, '#34312d'));
-  const half = 'M250 42C330 46 396 128 398 246C400 330 426 400 470 500L250 500Z';
-  save('ashen-hood', 500, 500, hatch('h', '#2f2c28', 9, 3.4),
-    mirror(inked(half, '#6f6a60') + path('M330 88C384 130 398 200 398 246C400 330 426 400 470 500L372 500C350 420 372 330 352 250C344 190 344 130 330 88Z', 'url(#h)')) +
-    path('M247 40h6V500h-6Z', '#6f6a60') +
-    inked('M250 128C318 136 344 206 330 292C322 342 288 384 250 398C212 384 178 342 170 292C156 206 182 136 250 128Z', '#121110', 9) +
-    mirror(line('M250 122C326 130 356 206 340 296', '#a29b8c', 6) + line('M300 72C340 100 366 160 370 226', '#8f897c', 4) +
-      line('M362 330C366 400 384 450 404 494', '#3b3833', 6) + line('M318 388C326 430 330 470 332 498', '#3b3833', 6) +
-      path('M272 250L314 236C312 254 296 266 276 262Z', '#d9d0b8')) +
-    line('M226 330C240 338 260 338 274 330', '#37332e', 5) + circle(250, 424, 22, '#8f897c', `stroke="${INK}" stroke-width="7"`) + circle(250, 424, 8, '#2f2c28'));
-}
-{
-  const r = rng(23);
-  save('rusted-cleave-bg', 500, 500, linear('s', [[0, '#8a8174'], [1, '#625a50']]) + hatch('h', '#544c43', 14, 2.5, 90),
-    `<rect width="500" height="500" fill="url(#s)"/><rect width="500" height="500" fill="url(#h)" opacity=".45"/>` +
-    line('M0 380L500 340M0 170L500 120', '#4b443c', 7) + path('M90 0L108 0L104 96L92 96Z M396 0L414 0L412 70L398 70Z', '#37322c') +
-    line('M98 96C98 128 128 128 124 104', '#37322c', 9) + line('M405 70C405 102 435 102 431 78', '#37322c', 9));
-  save('rusted-cleave', 500, 500, hatch('h', '#3a332d', 9, 3.4, 20) + hatch('k', '#7a4a30', 11, 5, -30),
-    `<g transform="rotate(38 250 250)">` +
-    inked('M160 22L322 30C346 90 344 190 316 292L172 292L178 214L164 200L176 178L168 120Z', '#8c887f', 9) +
-    path('M282 32L322 34C340 90 340 186 314 288L282 288C304 200 304 110 282 32Z', '#c6c0b1') +
-    path('M166 40L214 40L206 286L178 286L184 210L170 200L182 178L174 120Z', 'url(#h)') +
-    path('M206 210C240 196 262 232 250 262C236 286 204 280 206 210Z M226 84C250 80 262 104 246 120C228 130 214 106 226 84Z', 'url(#k)') +
-    circle(204, 66, 13, INK) + inked('M206 290L286 290L280 324L212 324Z', '#5a534a', 8) +
-    inked('M222 324L270 324L276 474C262 490 230 490 216 474Z', '#4a3a2e', 8) +
-    line('M222 350L272 338M221 378L273 366M220 406L274 394M219 434L275 422M218 462L275 450', '#8a705a', 6) + `</g>` +
-    line('M58 330C110 420 190 462 300 462', '#d5ccb8', 7, 'opacity=".55"') + line('M96 318C140 388 200 424 270 432', '#d5ccb8', 4, 'opacity=".4"'));
-}
-// =====================================================================
-// UNCOMMON
-// =====================================================================
-{
-  const r = rng(31);
-  save('bronze-grasp-bg', 500, 500, linear('s', [[0, '#0f2b26'], [0.65, '#2f6a55'], [1, '#143a30']]) + radial('m', [[0, '#c9d9a0', 0.75], [1, '#c9d9a0', 0]]),
-    `<rect width="500" height="500" fill="url(#s)"/><rect width="500" height="500" fill="url(#m)"/>` +
-    [[20, 150], [360, 130], [190, 120]].map(([x, w], i) => path(`M${x} 500V${230 + i * 20}C${x} ${150 + i * 20} ${x + w} ${150 + i * 20} ${x + w} ${230 + i * 20}V500H${x + w - 26}V${250 + i * 20}C${x + w - 26} ${190 + i * 20} ${x + 26} ${190 + i * 20} ${x + 26} ${250 + i * 20}V500Z`, i === 2 ? '#1d4a3d' : '#0d2621')).join('') +
-    crags(r, 500, 500, 450, 40, 40, '#081a16'));
-  const finger = (x, y, w) => inked(`M${x} ${y + 26}C${x} ${y} ${x + w} ${y} ${x + w} ${y + 26}V${y + 62}H${x}Z`, '#d0954a', 6) + inked(`M${x - 1} ${y + 60}H${x + w + 1}V${y + 116}H${x - 1}Z`, '#a9702f', 6) + line(`M${x + 9} ${y + 28}V${y + 50}M${x + 9} ${y + 72}V${y + 104}`, '#f4cf86', 5);
-  save('bronze-grasp', 500, 500, hatch('h', '#4a2c12', 9, 3.4) + linear('b', [[0, '#e0a95a'], [1, '#8b5a26']]),
-    inked('M174 292L336 292L384 500L122 500Z', 'url(#b)', 9) + path('M286 292L336 292L384 500L312 500Z', 'url(#h)') +
-    inked('M150 372C210 398 300 398 356 372L366 410C300 440 200 440 140 410Z', '#d0954a', 7) +
-    inked('M132 448C200 474 308 474 374 448L384 488C306 512 196 512 122 488Z', '#d0954a', 7) +
-    [170, 212, 254, 296, 334].map((x) => circle(x, 402 + Math.sin((x - 170) / 52) * 9, 6, '#2f6a55')).join('') +
-    inked('M158 176L350 168C362 220 356 270 338 306L172 306C152 270 148 220 158 176Z', '#a9702f', 9) + path('M290 172L350 168C362 220 356 270 338 306L300 306C318 260 316 210 290 172Z', 'url(#h)') +
-    finger(160, 66, 44) + finger(207, 48, 46) + finger(256, 50, 46) + finger(305, 72, 42) +
-    inked('M150 236C130 204 146 176 176 186L286 204C312 212 308 250 282 250L214 252C190 276 164 266 150 236Z', '#d0954a', 8) + line('M170 206L276 222', '#f4cf86', 6) +
-    path('M206 268L250 256L294 268L250 300Z', '#5fc29a', `stroke="${INK}" stroke-width="6"`) + path('M250 256L294 268L250 278Z', '#b9f0cf'));
-}
-{
-  const r = rng(47);
-  let reeds = '';
-  for (let i = 0; i < 26; i++) { const x = r() * 500, h = 90 + r() * 170, b = (r() - 0.5) * 60; reeds += line(`M${n(x)} 500Q${n(x)} ${n(500 - h * 0.6)} ${n(x + b)} ${n(500 - h)}`, '#0a201a', n(4 + r() * 5)); }
-  save('bog-venom-bg', 500, 500, linear('s', [[0, '#12302b'], [0.7, '#3f7d5c'], [1, '#1a4436']]) + radial('m', [[0, '#dff0a8', 0.6], [1, '#dff0a8', 0]]),
-    `<rect width="500" height="500" fill="url(#s)"/>` + circle(360, 130, 62, '#cfe0a4') + circle(338, 118, 60, '#24584a') + crags(r, 500, 500, 340, 50, 70, '#1c4a3b') + `<rect y="120" width="500" height="380" fill="url(#m)"/>` + reeds);
-  save('bog-venom', 500, 500, hatch('h', '#0e3527', 10, 3.6) + linear('l', [[0, '#c9f27a'], [1, '#3f9a4e']]),
-    line('M250 62C230 34 286 26 262 2M226 70C196 50 226 30 204 12', '#a9e07a', 9, 'opacity=".6"') +
-    inked('M206 74H294V112H206Z', '#7a5a38', 8) + inked('M196 106H304V136H196Z', '#cda25a', 8) +
-    inked('M216 134H284V206C364 232 408 300 396 372C384 446 322 484 250 484C178 484 116 446 104 372C92 300 136 232 216 206Z', '#1d4a3c', 10) +
-    path('M122 326C170 306 210 346 262 326C310 308 346 316 380 326C392 404 336 470 250 470C164 470 108 404 122 326Z', 'url(#l)') +
-    path('M330 316C350 314 366 320 380 326C392 404 336 470 250 470C320 440 346 390 330 316Z', 'url(#h)') +
-    [[180, 372, 13], [208, 432, 9], [306, 360, 9], [168, 414, 7], [300, 440, 12]].map(([x, y, q]) => circle(x, y, q, 'none', 'stroke="#eaffb0" stroke-width="5"')).join('') +
-    line('M136 300C150 262 180 240 212 230', '#d8f5d0', 9, 'opacity=".75"') +
-    inked('M250 346C284 346 302 370 298 396C296 410 286 414 284 424V440H216V424C214 414 204 410 202 396C198 370 216 346 250 346Z', '#eadfc0', 7) +
-    circle(233, 394, 11, INK) + circle(267, 394, 11, INK) + path('M250 404L257 418H243Z', INK) + line('M238 428V440M250 428V440M262 428V440', INK, 4) +
-    line('M212 150C170 160 160 196 176 214', '#cda25a', 6) + inked('M166 208L188 204L184 240L168 238Z', '#cda25a', 5));
-}
-// =====================================================================
-// RARE
-// =====================================================================
-{
-  const r = rng(53);
-  const bolt = (x, y, seed) => { const q = rng(seed); let d = `M${x} ${y}`; for (let i = 0; i < 9; i++) { x += (q() - 0.5) * 70; y += 34; d += `L${n(x)} ${n(y)}`; } return d; };
-  save('stormglass-greaves-bg', 500, 500, linear('s', [[0, '#0b1a38'], [0.6, '#285a9c'], [1, '#0f274d']]) + radial('m', [[0, '#bfe6ff', 0.6], [1, '#bfe6ff', 0]]),
-    `<rect width="500" height="500" fill="url(#s)"/><rect y="60" width="500" height="380" fill="url(#m)"/>` +
-    [0, 1, 2, 3, 4].map((i) => path(`M${-60 + i * 110} ${70 + (i % 2) * 34}c30-60 120-60 150 0c40 0 50 50 10 56h-170c-40-6-30-56 10-56Z`, i % 2 ? '#0d2246' : '#16356a')).join('') +
-    line(bolt(110, 110, 4), '#dff4ff', 6) + line(bolt(400, 120, 9), '#dff4ff', 5) + line(bolt(330, 110, 21), '#8fc8ff', 3) + crags(r, 500, 500, 440, 90, 44, '#081630'));
-  const leg = inked('M286 128L392 120C408 190 404 270 384 356L300 356C280 280 276 200 286 128Z', 'url(#g)', 9) +
-    path('M346 124L392 120C408 190 404 270 384 356L346 356Z', 'url(#h)') + path('M338 130L350 130L346 350L334 350Z', '#e8f8ff') +
-    line('M300 170L322 214L306 240L324 300', '#f2fbff', 5) + line('M372 160L360 210L380 250L366 310', '#a9dcff', 4) +
-    inked('M340 24L404 84L386 140L294 144L280 88Z', '#7db9ef', 9) + path('M340 24L404 84L342 96Z', '#d9f1ff') + path('M342 96L404 84L386 140L342 142Z', '#2f66a8') + path('M340 58L356 86L341 112L326 87Z', '#f6fdff') +
-    inked('M294 346L390 346L396 392L290 392Z', '#4d8ad0', 8) + inked('M288 388L398 388C440 408 474 440 478 470L280 470Z', 'url(#g)', 9) + line('M318 394L324 466M356 394L376 466M392 400L428 466', INK, 5) + line('M300 402L302 456', '#e8f8ff', 6);
-  save('stormglass-greaves', 500, 500, linear('g', [[0, '#8cc6f7'], [1, '#2b5fa6']]) + hatch('h', '#12315f', 9, 3.4), mirror(leg));
-}
-{
-  const r = rng(61);
-  save('winters-needle-bg', 500, 500, linear('s', [[0, '#081c3c'], [0.55, '#3f7fc0'], [1, '#bfe3f7']]) + radial('m', [[0, '#e8f8ff', 0.8], [1, '#e8f8ff', 0]]),
-    `<rect width="500" height="500" fill="url(#s)"/><rect width="500" height="500" fill="url(#m)" opacity=".6"/>` +
-    crags(r, 500, 500, 330, 170, 80, '#2c62a0') + crags(r, 500, 500, 410, 120, 60, '#17407a') + crags(r, 500, 500, 480, 60, 40, '#0b2347') +
-    Array.from({ length: 34 }, () => circle(r() * 500, r() * 460, 1.5 + r() * 3.5, '#eaf8ff')).join(''));
-  const shard = (x, y, a, s) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(${s})">` + inked('M0-46L20-8L8 46L-14 30L-20-10Z', '#6fb2ea', 7) + path('M0-46L20-8L2 0Z', '#e9f8ff') + path('M2 0L20-8L8 46Z', '#2e6db4') + '</g>';
-  save('winters-needle', 500, 500, linear('g', [[0, '#eafaff'], [1, '#5fa6e4']]),
-    `<g transform="rotate(40 250 250)">` +
-    inked('M250-46L306 96L288 206L250 236L212 206L194 96Z', 'url(#g)', 10) + path('M250-46L306 96L250 118Z', '#ffffff') + path('M250 118L306 96L288 206L250 236Z', '#3676bf') + path('M250 118L194 96L212 206L250 236Z', '#9fd3f7') + line('M250-30V228', '#eafaff', 4) +
-    inked('M196 206L122 158L176 250L224 262Z', '#7dbcf0', 8) + inked('M304 206L378 158L324 250L276 262Z', '#3676bf', 8) + path('M196 206L122 158L190 232Z', '#e9f8ff') +
-    inked('M222 232H278L286 268L250 288L214 268Z', '#dff4ff', 8) +
-    inked('M236 280H264L260 512L250 548L240 512Z', '#4d8ad0', 8) + line('M242 300L258 316M241 336L259 352M241 372L259 388M242 408L258 424', '#dff4ff', 6) + `</g>` +
-    shard(110, 150, -30, 0.9) + shard(88, 300, 20, 0.6) + shard(392, 340, 40, 0.95) + shard(330, 424, -15, 0.6) + shard(196, 70, 12, 0.5));
-}
-// =====================================================================
-// EPIC  (subjects are drawn to burst out of the frame)
-// =====================================================================
-{
-  let win = '';
-  for (let i = 0; i < 12; i++) win += `<g transform="rotate(${i * 30} 250 210)">` + path('M250 190C222 130 226 80 250 46C274 80 278 130 250 190Z', i % 2 ? '#a02bb0' : '#5c2bc0', 'stroke="#12061f" stroke-width="8"') + circle(250, 26, 11, '#e85fd0') + '</g>';
-  save('candle-choir-bg', 500, 500, radial('s', [[0, '#7a2fb8'], [0.6, '#35145f'], [1, '#12061f']]) + radial('m', [[0, '#ff9af0', 0.7], [1, '#ff9af0', 0]]),
-    `<rect width="500" height="500" fill="url(#s)"/>` + circle(250, 210, 206, '#1b0a30') + win + circle(250, 210, 200, 'none', 'stroke="#c86be8" stroke-width="6"') + circle(250, 210, 44, '#f0a0f0') + `<rect width="500" height="460" fill="url(#m)" opacity=".7"/>` +
-    mirror(path('M0 500V60C50 90 76 160 76 260V500Z', '#0d0418') + line('M76 500V260C76 160 50 90 0 60', '#4a1f74', 6)));
-  let ribs = '';
-  for (let i = 0; i < 6; i++) {
-    const y = 176 + i * 42, w = 128 + Math.sin((i + 0.6) / 6.4 * Math.PI) * 42 - i * 5, d = `M256 ${y}C${n(250 + w * 0.55)} ${y - 34} ${n(250 + w)} ${y - 8} ${n(250 + w)} ${y + 34}C${n(250 + w)} ${y + 66} ${n(250 + w * 0.7)} ${y + 82} ${n(250 + w * 0.3)} ${y + 78}`;
-    ribs += line(d, INK, 30) + line(d, '#cbb8d6', 18) + line(d, '#fff3fb', 6, 'transform="translate(-1 -4)"');
-  }
-  const candle = (x, y, h) => path(`M${x} ${y - h - 78}C${x + 26} ${y - h - 38} ${x + 20} ${y - h - 6} ${x} ${y - h - 4}C${x - 20} ${y - h - 6} ${x - 26} ${y - h - 38} ${x} ${y - h - 78}Z`, '#ff5fd2') + path(`M${x} ${y - h - 50}C${x + 13} ${y - h - 26} ${x + 9} ${y - h - 8} ${x} ${y - h - 7}C${x - 9} ${y - h - 8} ${x - 13} ${y - h - 26} ${x} ${y - h - 50}Z`, '#fff1c9') +
-    inked(`M${x - 15} ${y - h}H${x + 15}V${y}H${x - 15}Z`, '#eadcf0', 6) + line(`M${x - 8} ${y - h + 4}V${y - h + 26}M${x + 6} ${y - h + 4}V${y - h + 14}`, '#a784bf', 6);
-  save('candle-choir', 500, 500, radial('f', [[0, '#fff6d8'], [0.35, '#ff7fdc'], [1, '#8a1fd0', 0]]) + linear('sp', [[0, '#fff3fb'], [1, '#8d74a4']]),
-    '<g transform="translate(20 46) scale(.92)">' + circle(250, 300, 170, 'url(#f)') + path('M250 214C290 240 326 280 306 334C294 372 268 388 250 396C232 388 206 372 194 334C174 280 210 240 250 214Z', '#ff4fc8') + path('M250 258C274 278 290 306 278 336C270 356 258 364 250 368C242 364 230 356 222 336C210 306 226 278 250 258Z', '#fff1c9') +
-    mirror(ribs) +
-    Array.from({ length: 9 }, (_, i) => inked(`M${232 + i * 0.8} ${150 + i * 38}H${268 - i * 0.8}L${274 - i} ${180 + i * 38}H${226 + i}Z`, 'url(#sp)', 6)).join('') +
-    mirror(line('M258 156C310 118 360 130 412 112', INK, 34) + line('M258 156C310 118 360 130 412 112', '#e2cfea', 21) + line('M262 150C312 113 360 124 410 106', '#ffffff', 6) + inked('M404 84C446 80 470 112 456 150C440 176 404 168 396 136Z', '#bfa6cf', 8) + candle(320, 118, 44) + candle(366, 116, 70) + candle(424, 92, 34)) +
-    inked('M222 154L236 108H264L278 154Z', '#e2cfea', 7) + candle(250, 110, 30) + '</g>');
-}
-{
-  const r = rng(71);
-  save('raven-eclipse-bg', 500, 500, linear('s', [[0, '#1a0733'], [0.6, '#7b2a9e'], [1, '#e0579c']]) + radial('c', [[0.5, '#fff0c4'], [0.62, '#ff86d0', 0.85], [1, '#a02bd0', 0]]),
-    `<rect width="500" height="500" fill="url(#s)"/>` + rays(250, 210, 30, 120, 400, '#ff9fe0', 0.3, 5).replace('/>', ' opacity=".3"/>') + circle(250, 210, 236, 'url(#c)') + circle(250, 210, 122, '#0e0318') +
-    crags(r, 500, 500, 440, 70, 46, '#2a0c46') + tree(r, 50, 490, 90, '#0e0318') + tree(r, 452, 494, 100, '#0e0318') + crags(r, 500, 500, 484, 26, 40, '#0e0318'));
-  let wing = '';
-  const fan = (cnt, a0, a1, l0, l1, w, fill, edge, ox, oy) => {
-    for (let i = 0; i < cnt; i++) {
-      const t = i / (cnt - 1), a = a0 + (a1 - a0) * t, L = l0 + (l1 - l0) * Math.sin(t * Math.PI * 0.8 + 0.25);
-      wing += `<g transform="translate(${n(ox + t * 10)} ${n(oy + t * 34)}) rotate(${n(a)})">` + path(`M0 ${-w}C${n(L * 0.5)} ${-w * 1.2} ${n(L * 0.9)} ${-w * 0.7} ${n(L)} 0C${n(L * 0.85)} ${w * 0.8} ${n(L * 0.4)} ${w} 0 ${w}Z`, fill, `stroke="${edge}" stroke-width="4"`) + line(`M10 0L${n(L * 0.9)} 0`, edge, 2.5) + '</g>';
-    }
-  };
-  fan(10, 74, -66, 170, 262, 17, '#1a0b2c', '#8d4bc4', 280, 200);
-  fan(8, 66, -60, 100, 160, 15, '#2c1348', '#b468e6', 276, 200);
-  fan(6, 60, -50, 60, 92, 14, '#42206a', '#dc8cff', 272, 204);
-  save('raven-eclipse', 500, 500, linear('b', [[0, '#4a2478'], [1, '#12061f']]),
-    `<g transform="translate(0 40)">` + [-26, -13, 0, 13, 26].map((a) => `<g transform="rotate(${a} 250 330)">` + path('M236 320L264 320L270 440L250 462L230 440Z', '#1a0b2c', 'stroke="#8d4bc4" stroke-width="4"') + '</g>').join('') +
-    mirror(wing) + path('M250 128C300 140 316 220 300 290C290 334 266 362 250 372C234 362 210 334 200 290C184 220 200 140 250 128Z', 'url(#b)', 'stroke="#b468e6" stroke-width="4"') +
-    [0, 1, 2, 3].map((k) => line(`M${222 - k * 2} ${218 + k * 30}q14 20 28 0q14 20 28 0`, '#b468e6', 4)).join('') +
-    path('M244 84C286 78 306 112 298 150C290 186 214 190 206 150C200 130 206 112 218 102L142 118C160 92 200 74 244 84Z', '#1a0b2c', 'stroke="#dc8cff" stroke-width="5"') + path('M218 102L142 118C160 100 190 90 214 92Z', '#e9b45c') + circle(243, 116, 10, '#fff1c9') + circle(243, 116, 5, '#ff2fae') +
-    line('M232 366L224 404M224 404L206 416M224 404L230 422M268 366L276 404M276 404L294 416M276 404L270 422', '#e9b45c', 7) + '</g>');
-}
-// =====================================================================
-// LEGENDARY  (full art, 500 x 700)
-// =====================================================================
-{
-  const r = rng(83);
-  let pillars = '';
-  for (let i = 0; i < 4; i++) { const x = i * 62; pillars += path(`M${x} 700V${120 + i * 56}L${x + 21} ${50 + i * 56}L${x + 42} ${120 + i * 56}V700Z`, ['#1a0d06', '#2c1608', '#46230b', '#6b3a10'][i]) + line(`M${x + 21} ${120 + i * 56}V700`, '#b8742a', 2); }
-  save('hollow-king-bg', 500, 700, radial('s', [[0, '#fff3c4'], [0.3, '#f0a93a'], [0.7, '#7e3a10'], [1, '#1c0a05']], 'cx=".5" cy=".36" r=".72"') + linear('f', [[0, '#120703', 0], [1, '#120703']]),
-    `<rect width="500" height="700" fill="url(#s)"/>` + rays(250, 250, 44, 60, 620, '#ffe9a8', 0.4, 8).replace('/>', ' opacity=".4"/>') + mirror(pillars) + `<rect y="360" width="500" height="340" fill="url(#f)"/>`);
-  const antler = line('M322 190C390 160 420 100 408 20', INK, 32) + line('M382 128C430 120 462 86 470 44M402 82C376 60 366 38 368 10M352 168C400 176 444 166 470 138', INK, 24) +
-    line('M322 190C390 160 420 100 408 20', '#c98a34', 20) + line('M382 128C430 120 462 86 470 44M402 82C376 60 366 38 368 10M352 168C400 176 444 166 470 138', '#c98a34', 13) + line('M326 182C386 152 412 98 403 26', '#ffe6a0', 6);
-  const spikes = [[250, 74, 34], [306, 100, 28], [350, 132, 22]];
-  save('hollow-king', 500, 700, linear('bone', [[0, '#fff6dc'], [0.6, '#dcb87a'], [1, '#8a5a2a']]) + linear('gold', [[0, '#fff0b0'], [0.45, '#f0b23c'], [1, '#8f4f12']]) + hatch('h', '#5c3413', 9, 3.2) + radial('e', [[0, '#ffffff'], [0.4, '#ffd24a'], [1, '#ff7a1a', 0]]) + linear('c', [[0, '#5b1410'], [1, '#160605']]),
-    `<rect y="640" width="500" height="60" fill="#160605"/><g transform="translate(0 -42)">` + mirror(inked('M250 420C340 424 420 470 462 540C486 590 500 640 500 700L250 700Z', 'url(#c)', 9) + line('M300 450C330 530 340 610 338 700M356 466C400 530 424 610 430 700', '#2a0a08', 9) + line('M312 446C344 526 356 610 352 700', '#a8382a', 4) +
-      inked('M330 440C380 430 440 452 470 500C440 520 370 512 326 486Z', 'url(#gold)', 8) + inked('M344 486C400 512 450 524 484 556C450 572 392 556 350 526Z', 'url(#gold)', 8)) + '</g><g transform="translate(37.5 0) scale(.85)">' + mirror(antler) +
-    inked('M250 156C350 156 386 228 376 306C370 344 352 352 344 372L336 420C320 452 290 470 250 474C210 470 180 452 164 420L156 372C148 352 130 344 124 306C114 228 150 156 250 156Z', 'url(#bone)', 10) +
-    mirror(path('M340 184C382 220 382 280 372 312C364 344 352 352 344 372L336 420C330 436 318 446 308 452C322 400 322 370 340 336C356 290 352 230 340 184Z', 'url(#h)') +
-      path('M272 312C286 280 336 274 350 296C356 330 336 358 306 358C284 356 270 338 272 312Z', INK) + circle(311, 320, 32, 'url(#e)') + circle(311, 320, 8, '#fff') + line('M268 292C292 264 336 262 360 284', '#8a5a2a', 9) + line('M330 372C318 388 300 394 286 392', '#8a5a2a', 5)) +
-    path('M250 340L272 384C262 392 256 384 250 380C244 384 238 392 228 384Z', INK) +
-    path('M190 408C230 420 270 420 310 408L302 446C270 460 230 460 198 446Z', INK) + Array.from({ length: 8 }, (_, i) => { const x = 194 + i * 14.2; return path(`M${n(x)} 412h12.4l-1 20q-5 6-10 0Z`, '#fff1cf') + path(`M${n(x + 1)} 454h11l-1-16q-4-5-9 0Z`, '#dcb87a'); }).join('') +
-    mirror(spikes.map(([x, y, w]) => inked(`M${x - w / 1.4} 216L${x} ${y}L${x + w / 1.4} 216Z`, 'url(#gold)', 7) + circle(x, y, 9, '#fff3c4', `stroke="${INK}" stroke-width="5"`)).reverse().join('')) +
-    inked('M126 204C200 172 300 172 374 204L370 256C300 228 200 228 130 256Z', 'url(#gold)', 9) + line('M136 212C204 184 296 184 364 212', '#fff7d0', 5) +
-    inked('M250 184L272 210L250 238L228 210Z', '#e2301e', 6) + path('M250 184L272 210L250 212Z', '#ffb08a') + mirror(inked('M312 194L326 212L314 232L300 212Z', '#e2301e', 5)) +
-    '</g><g transform="translate(0 -70)">' + mirror(circle(270, 520, 20, 'url(#gold)', `stroke="${INK}" stroke-width="6"`)) + inked('M250 500L282 540L250 604L218 540Z', 'url(#gold)', 7) + inked('M250 522L266 542L250 576L234 542Z', '#e2301e', 5) + '</g>');
-}
-{
-  const r = rng(97);
-  save('last-sunfall-bg', 500, 700, linear('s', [[0, '#2a0a12'], [0.5, '#c2451c'], [0.72, '#ffc14d'], [1, '#3a1208']]) + radial('u', [[0, '#ffffff'], [0.5, '#ffe38a'], [0.85, '#ff9a2e'], [1, '#e2531a']]) + radial('g', [[0, '#ffe9a0', 0.9], [1, '#ff9a2e', 0]]),
-    `<rect width="500" height="700" fill="url(#s)"/>` + rays(250, 300, 36, 150, 640, '#ffd36a', 0.42, 12).replace('/>', ' opacity=".5"/>') + circle(250, 300, 290, 'url(#g)') + circle(250, 300, 172, 'url(#u)') +
-    line('M250 300L198 226L214 180L160 150M250 300L330 250L352 262L412 214M250 300L300 382L286 420L322 458M250 300L182 350L170 392L110 410', '#a83210', 8) +
-    crags(r, 500, 700, 560, 60, 50, '#7a2a12') + crags(r, 500, 700, 610, 60, 36, '#3d120b') + crags(r, 500, 700, 668, 34, 30, '#140504'));
-  const chunk = (x, y, a, s) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(${s})">` + inked('M-40-20L6-40L42-10L26 34L-22 36Z', '#ffc14d', 8) + path('M-40-20L6-40L4 0L-22 36Z', '#fff1b0') + path('M4 0L42-10L26 34L-22 36Z', '#d8551c') + '</g>';
-  save('last-sunfall', 500, 700, linear('b', [[0, '#8a93a0'], [0.5, '#fffdf2'], [1, '#ffd98a']]) + linear('d', [[0, '#3b3f4d'], [1, '#a8602a']]) + linear('gold', [[0, '#fff0b0'], [0.45, '#f0b23c'], [1, '#8f4f12']]),
-    inked('M250 190L286 204L280 566L250 636L220 566L214 204Z', 'url(#b)', 10) + path('M250 190L286 204L280 566L250 636Z', 'url(#d)') + line('M250 216V590', INK, 5) +
-    [250, 320, 390, 460].map((y) => line(`M236 ${y}L250 ${y + 16}L264 ${y}M250 ${y + 16}V${y + 40}`, '#ff8a2a', 6)).join('') +
-    inked('M250 160C312 160 350 146 404 104C402 158 372 206 300 214L250 226L200 214C128 206 98 158 96 104C150 146 188 160 250 160Z', 'url(#gold)', 10) + line('M118 134C160 170 200 180 250 180C300 180 340 170 382 134', '#fff7d0', 5) +
-    inked('M234 62H266V166H234Z', '#4d1a12', 8) + line('M236 86L264 76M236 108L264 98M236 130L264 120M236 152L264 142', '#e8a045', 6) +
-    circle(250, 40, 30, 'url(#gold)', `stroke="${INK}" stroke-width="9"`) + circle(250, 40, 12, '#e2301e', `stroke="${INK}" stroke-width="5"`) + inked('M250 168L270 190L250 214L230 190Z', '#e2301e', 6) +
-    chunk(84, 270, 10, 0.9) + chunk(424, 330, 60, 0.8) + chunk(120, 430, -30, 0.6) + chunk(392, 180 + 60, 130, 0.5) + chunk(372, 452, 20, 0.65) + chunk(56, 370, 90, 0.4) +
-    path('M150 700C152 660 160 640 172 634C168 620 176 608 188 612C200 616 198 632 192 638C210 650 214 676 214 700Z', INK) + line('M200 664L222 640L222 590', INK, 6) + path('M90 700L170 690L260 680L340 688L430 700Z', INK));
-}
-console.log('art written to', OUT);
+await browser.close();
+console.log(`${pictures.length} pictures written to ${OUT}`);

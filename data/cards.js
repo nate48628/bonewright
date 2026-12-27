@@ -4,7 +4,7 @@
 // art.background fills the frame, art.subject sits in front of it and needs a
 // transparent background. Any SVG, PNG or WebP works. Square images suit every
 // rarity except Legendary, which is full-art and uses a 5:7 portrait.
-const art = (name) => ({ background: `art/${name}-bg.svg`, subject: `art/${name}.svg` });
+const art = (name) => ({ background: `art/${name}-bg.webp`, subject: `art/${name}.webp` });
 
 export const CARDS = [
   { id: 'ashen-hood', name: 'Ashen Hood', rarity: 'common', kind: 'part', slot: 'head',

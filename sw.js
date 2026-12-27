@@ -2,7 +2,7 @@
 // Code and data: newest version when online, saved copy when offline or slow.
 // Art, fonts and icons: saved copy at once, refreshed in the background, so a
 // replaced picture appears the second time the game is opened.
-const CACHE = 'bonewright-v1';
+const CACHE = 'bonewright-v2';
 const SLOW_MS = 4000;
 
 const CODE = [
@@ -17,7 +17,7 @@ const CARD_ART = [
   'winters-needle', 'candle-choir', 'raven-eclipse', 'hollow-king', 'last-sunfall',
 ];
 const MEDIA = [
-  ...CARD_ART.flatMap((name) => [`art/${name}.svg`, `art/${name}-bg.svg`]),
+  ...CARD_ART.flatMap((name) => [`art/${name}.webp`, `art/${name}-bg.webp`]),
   'fonts/grenze-gotisch-latin-600-normal.woff2', 'fonts/grenze-latin-400-normal.woff2', 'fonts/grenze-latin-600-normal.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
 ];
