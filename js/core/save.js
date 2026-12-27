@@ -61,7 +61,7 @@ function checkBattle(b, state) {
 
 /** Returns a clean copy of a save, or throws if anything in it is not valid. */
 export function checkSave(data) {
-  need(data && typeof data === 'object' && !Array.isArray(data), 'This is not a Bonewright save.');
+  need(data && typeof data === 'object' && !Array.isArray(data), 'This is not a Bone-er-Battles save.');
   if (data.version === 1) data = fromVersion1(data);
   need(data.version === SAVE_VERSION, 'This save is from a different version of the game.');
   need(whole(data.shards) && whole(data.opened), 'The shard or pack count is damaged.');
@@ -142,8 +142,8 @@ export function importSave(text) {
   try {
     file = JSON.parse(text);
   } catch {
-    throw new Error('This file is not a Bonewright save.');
+    throw new Error('This file is not a Bone-er-Battles save.');
   }
-  need(file?.game === 'bonewright', 'This file is not a Bonewright save.');
+  need(file?.game === 'bonewright', 'This file is not a Bone-er-Battles save.');
   return checkSave(file.state);
 }

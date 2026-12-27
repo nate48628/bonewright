@@ -103,7 +103,7 @@ export function openSettings() {
     }),
     el('h2', '', 'Your save'),
     el('p', '', 'Your game is stored only on this device. Export a copy to back it up or move it.'),
-    el('div', 'actions actions--flat', button('Export', () => giveFile(new Blob([exportSave(game.state)], { type: 'application/json' }), 'bonewright-save.json', 'Bonewright save')), button('Import', () => file.click())),
+    el('div', 'actions actions--flat', button('Export', () => giveFile(new Blob([exportSave(game.state)], { type: 'application/json' }), 'bone-er-battles-save.json', `${GAME.title} save`)), button('Import', () => file.click())),
     file,
     button('Reset game', () => confirmFirst('Reset the game?', 'This deletes every card, pack and shard on this device. It cannot be undone, unless you export a copy first.', 'Delete everything', () => game.replace(newGame()) && location.reload()), 'button button--wide button--danger'),
     ...(navigator.vibrate ? [] : [el('p', 'note', 'This device does not support vibration.')]),

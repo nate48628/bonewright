@@ -89,15 +89,15 @@ function ripSamples(rate, seconds) {
       next = i + rate * (0.012 + Math.random() * 0.045);
     }
     pull += (goal - pull) * (180 / rate);
-    if (Math.random() * rate < (420 + 1500 * t) * pull) {
+    if (Math.random() * rate < (900 + 1800 * t) * pull) {
       snap = Math.max(snap, 0.2 + 0.8 * Math.random() ** 4);
       fade = Math.exp(-1 / (rate * (0.0003 + Math.random() * 0.0016)));
     }
     snap *= fade;
     const n = Math.random() * 2 - 1;
     low += (n - low) * 0.22; // the body of a thick sheet
-    const swell = Math.min(1, t / 0.04) * (0.6 + 0.4 * t) * Math.min(1, (1 - t) / 0.05);
-    out[i] = (n * (snap + 0.1 * pull) + low * (0.2 + snap * 0.9) * pull) * swell;
+    const swell = Math.min(1, t / 0.05) * (0.6 + 0.4 * t) * Math.min(1, (1 - t) / 0.18);
+    out[i] = (n * (snap + 0.1 * pull) + low * (0.1 + snap * 0.5) * pull) * swell;
     peak = Math.max(peak, Math.abs(out[i]));
   }
   for (let i = 0; i < out.length; i++) out[i] /= peak;
@@ -117,11 +117,11 @@ function rip(seconds, peak) {
     return f;
   };
   const top = filter('lowpass', 6000);
-  top.frequency.setValueAtTime(4200, ctx.currentTime);
-  top.frequency.linearRampToValueAtTime(7500, ctx.currentTime + seconds);
+  top.frequency.setValueAtTime(8000, ctx.currentTime);
+  top.frequency.linearRampToValueAtTime(12000, ctx.currentTime + seconds);
   s.buffer = buffer;
   g.gain.value = peak;
-  s.connect(filter('highpass', 300)).connect(filter('peaking', 2000, 0.6, 4)).connect(top).connect(g).connect(out);
+  s.connect(filter('highpass', 1200)).connect(filter('peaking', 4600, 0.6, 4)).connect(top).connect(g).connect(out);
   s.start();
 }
 
@@ -129,8 +129,8 @@ const bell = (f, at, peak, hold) => [1, 2.01, 2.76, 5.4].forEach((k, i) => tone(
 
 const SOUNDS = {
   tap: () => hiss({ hold: 0.03, peak: 0.12, from: 3000 }),
-  tear: () => rip(1.25, 0.8),
-  tearQuick: () => rip(0.35, 0.7),
+  tear: () => rip(0.25, 0.17),
+  tearQuick: () => rip(0.15, 0.17),
   common: () => hiss({ hold: 0.07, peak: 0.6, from: 1500, to: 700 }),
   uncommon: () => { hiss({ hold: 0.07, peak: 0.26, from: 1800, to: 800 }); tone(660, { hold: 0.18, peak: 0.08, type: 'triangle' }); },
   rare: () => { hiss({ hold: 0.1, peak: 0.25, from: 2600, to: 900 }); [587, 880, 1175].forEach((f, i) => bell(f, i * 0.08, 0.13, 0.9)); },

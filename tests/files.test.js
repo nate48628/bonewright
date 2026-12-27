@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { CARDS } from '../data/cards.js';
 import { FIGURE, FIT } from '../data/body.js';
 import { EFFECTS } from '../data/effects.js';
-import { RARITIES, SLOT_NAMES } from '../data/theme.js';
+import { GAME, RARITIES, SLOT_NAMES } from '../data/theme.js';
 import { PART_MULTIPLIER } from '../data/balance.js';
 
 const root = new URL('../', import.meta.url);
@@ -54,4 +54,10 @@ test('rarities have different icons and the agreed multipliers', () => {
 test('the figure has a place for every slot, and its special cases are real parts', () => {
   assert.deepEqual(Object.keys(FIGURE).sort(), Object.keys(SLOT_NAMES).sort());
   for (const id of Object.keys(FIT)) assert.equal(CARDS.find((c) => c.id === id)?.kind, 'part', id);
+});
+
+test('the game has the same name everywhere', () => {
+  assert.equal(readFileSync(new URL('index.html', root), 'utf8').split(GAME.title).length, 4);
+  const { name, short_name } = JSON.parse(readFileSync(new URL('manifest.webmanifest', root), 'utf8'));
+  assert.deepEqual([name, short_name], [GAME.title, GAME.title]);
 });

@@ -143,5 +143,5 @@ for (const packs of [0, 1, 3, 8, 20, 50, 120]) {
       }
     });
   }
-  console.log(`   ${String(packs).padStart(3)} packs: ${real.map((foe, i) => `${foe.name.replace('The ', '')} ${percent(wins[i], players * races.length)}`).join(', ')}`);
+  console.log(`   ${String(packs).padStart(3)} packs: ${real.map((foe, i) => `${foe.name} ${percent(wins[i], players * races.length)}`).join(', ')}`);
 }

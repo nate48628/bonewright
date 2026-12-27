@@ -171,14 +171,14 @@ export class Reveal {
     }
     this.hurried = false;
     play(settings.skipAnimations ? 'tearQuick' : 'tear');
-    buzz(settings.skipAnimations ? 40 : [30, 60, 30, 50, 40, 40, 50, 30, 60, 20, 90]);
+    buzz(settings.skipAnimations ? 40 : [30, 40, 40, 30, 90]);
     this.info.replaceChildren();
     this.actions.replaceChildren();
-    const ms = settings.skipAnimations ? 120 : 1300;
+    const ms = settings.skipAnimations ? 120 : 420;
     await Promise.all([
-      // The strip peels away slowly with the sound, then comes off.
-      this.animate(top, [{ transform: top.style.transform || 'none', opacity: 1 }, { transform: `translateY(-26px) rotate(${side * 24}deg)`, opacity: 1, offset: 0.8 }, { transform: `translate(${side * 160}px, -260px) rotate(${side * 70}deg)`, opacity: 0 }], { duration: ms, fill: 'forwards' }),
-      this.animate(rest, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(30%) scale(.9)', opacity: 0 }], { duration: ms * 0.3, delay: ms * 0.8, fill: 'forwards' }),
+      // The strip peels away with the sound, then comes off.
+      this.animate(top, [{ transform: top.style.transform || 'none', opacity: 1 }, { transform: `translateY(-26px) rotate(${side * 24}deg)`, opacity: 1, offset: 0.6 }, { transform: `translate(${side * 160}px, -260px) rotate(${side * 70}deg)`, opacity: 0 }], { duration: ms, fill: 'forwards' }),
+      this.animate(rest, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(30%) scale(.9)', opacity: 0 }], { duration: ms * 0.4, delay: ms * 0.6, fill: 'forwards' }),
     ]);
     this.resume();
   }

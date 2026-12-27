@@ -1,8 +1,9 @@
-# Bonewright
+# Bone-er-Battles
 
 A dark fantasy character-building card game for phones held upright. Plain HTML,
 CSS and JavaScript modules, with no framework, build step, accounts or purchases.
-"Bonewright" is a placeholder title: change it in `data/theme.js`, `index.html`
+Its working title was Bonewright, which is still the name of the repository and of the
+saved data in the browser. To change the title, edit `data/theme.js`, `index.html`
 and `manifest.webmanifest`.
 
 **Status: all five milestones are built. Packs, 100 cards, collection, shop, saving,
