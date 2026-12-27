@@ -2,8 +2,10 @@
 // its own save.
 import { CARDS } from '../../data/cards.js';
 import { MAX_LEVEL } from '../../data/balance.js';
+import { OPPONENTS } from '../../data/opponents.js';
 import { RACES } from '../../data/races.js';
 import { keyFor } from '../core/copies.js';
+import { recordWin } from '../core/levels.js';
 import { PACK_TYPES } from '../../data/odds.js';
 import { RARITIES } from '../../data/theme.js';
 import { game } from '../store.js';
@@ -19,6 +21,17 @@ export function startTestMode() {
   const fps = el('span');
   setInterval(() => (fps.textContent = `${quality.fps} fps, slowest ${quality.slowest} ms${quality.lite ? ', auto effects' : ''}`), 1000);
   document.querySelector('.app').prepend(el('div', 'testbar', button('Test mode', open, 'chip'), fps));
+}
+
+/** Wins every fight that is left on this level. */
+function finishLevel(s) {
+  const { level, race: mine } = s;
+  for (const race of Object.keys(RACES)) for (const foe of OPPONENTS) {
+    if (s.level > level) continue;
+    s.race = race;
+    recordWin(s, foe.id);
+  }
+  s.race = mine;
 }
 
 function open() {
@@ -44,5 +57,6 @@ function open() {
     el('div', 'actions actions--flat',
       button('Unlock all cards', () => game.commit((s) => { for (const k of every()) s.cards[k] ??= 1; })),
       button('Max all cards', () => game.commit((s) => { for (const k of every()) s.cards[k] = MAX_LEVEL; }))),
+    button('Finish this level', () => game.commit(finishLevel), 'button button--wide'),
     button('Leave test mode', () => game.setTestMode(false), 'button button--wide')));
 }

@@ -2,12 +2,12 @@
 //
 // Only what changes is kept in state.battle. Both fighters are worked out again
 // from the cards, so a saved battle stays small and cannot disagree with them.
-import { BASIC_ATTACK, LOSS_SHARDS, PART_MULTIPLIER, SLOTS } from '../../data/balance.js';
+import { LOSS_SHARDS } from '../../data/balance.js';
 import { OPPONENTS } from '../../data/opponents.js';
-import { RACES } from '../../data/races.js';
-import { cardOf, keyFor, raceOf } from './copies.js';
+import { foeFighter, yourFighter } from './fighter.js';
+import { foeBuild, healthScale, recordWin, rewardOf } from './levels.js';
 import { randomRace } from './packs.js';
-import { matchup, powerAt, statsAt, totalStats } from './game.js';
+import { matchup } from './game.js';
 
 export const SIDES = ['you', 'foe'];
 export const otherSide = (side) => (side === 'you' ? 'foe' : 'you');
@@ -18,39 +18,12 @@ const OWN_TURN = [...DAMAGE_OVER_TIME, 'weaken'];
 
 export const foeById = (id) => OPPONENTS.find((o) => o.id === id);
 
-/**
- * An opponent's cards as copies: the first `attuned` ones match its race. The same
- * cards match whichever race it is, so its stats never give the race away.
- */
-export function foeLoadout(foe, race) {
-  const races = Object.keys(RACES);
-  let n = 0;
-  const attune = (id) => {
-    const other = races[(races.indexOf(race) + 1 + (n % (races.length - 1))) % races.length];
-    return keyFor(id, n++ < foe.attuned ? race : other);
-  };
-  return Object.fromEntries(SLOTS.map((slot) => {
-    const [part, ...abilities] = foe.loadout[slot].map(attune);
-    return [slot, { part, abilities }];
-  }));
+export function fighters(state) {
+  const { foe, race, rival } = state.battle;
+  const all = { you: yourFighter(state), foe: foeFighter(foeById(foe), race, foeBuild(foeById(foe), rival)) };
+  for (const side of SIDES) all[side].maxHp = Math.round(all[side].stats.health * healthScale(rival));
+  return all;
 }
-
-function fighter(loadout, race, levelOf) {
-  const matched = (key) => raceOf(key) === race;
-  const moves = SLOTS.flatMap((slot) => {
-    const part = cardOf(loadout[slot].part);
-    return loadout[slot].abilities.filter(Boolean).map((key) => {
-      const card = cardOf(key);
-      return { key, slot, name: card.name, power: powerAt(card, levelOf(key), matched(key)) * PART_MULTIPLIER[part.rarity], cooldown: card.cooldown, effect: card.effect };
-    });
-  });
-  moves.push({ key: null, slot: 'arms', ...BASIC_ATTACK, cooldown: 0, effect: null });
-  const stats = totalStats(SLOTS.map((slot) => statsAt(cardOf(loadout[slot].part), levelOf(loadout[slot].part), matched(loadout[slot].part))));
-  return { race, stats, moves, maxHp: Math.round(stats.health) };
-}
-export const foeFighter = (foe, race) => fighter(foeLoadout(foe, race), race, () => foe.cardLevel);
-export const yourFighter = (state) => fighter(state.loadout, state.race, (key) => state.cards[key] ?? 1);
-export const fighters = (state) => ({ you: yourFighter(state), foe: foeFighter(foeById(state.battle.foe), state.battle.race) });
 
 /** A fighter's stats right now, with effects counted. */
 export function statsNow(battle, all, side) {
@@ -63,10 +36,13 @@ export function statsNow(battle, all, side) {
   };
 }
 
+/** How strong a permanent passive of this type is on a fighter, or 0. */
+const passiveOf = ({ passive }, type) => (passive?.[0] === type ? passive[1] : 0);
+
 export function damageOf(battle, all, side, move) {
   const to = otherSide(side);
   const { attack } = statsNow(battle, all, side), { defense } = statsNow(battle, all, to);
-  return Math.max(1, Math.round(move.power * matchup(all[side].race, all[to].race) * (1 + attack / 100) * (100 / (100 + defense))));
+  return Math.max(1, Math.round(move.power * matchup(all[side].race, all[to].race) * (1 + attack / 100) * (100 / (100 + defense)) * (1 + passiveOf(all[side], 'might') / 100)));
 }
 
 /** The faster side goes first each round. The player wins ties. */
@@ -76,7 +52,7 @@ const faster = (battle, all) => (statsNow(battle, all, 'foe').speed > statsNow(b
 export function startBattle(state, foeId, race = randomRace()) {
   const foe = foeById(foeId);
   if (!foe || state.battle || state.reveal || !state.race) return false;
-  state.battle = { foe: foeId, race, round: 1, turn: 'you', second: false, hp: {}, wait: {}, effects: { you: [], foe: [] }, result: null };
+  state.battle = { foe: foeId, race, level: state.level, rival: state.rival, round: 1, turn: 'you', second: false, hp: {}, wait: {}, effects: { you: [], foe: [] }, result: null };
   const { battle } = state, all = fighters(state);
   for (const side of SIDES) {
     battle.hp[side] = all[side].maxHp;
@@ -128,6 +104,12 @@ export function act(state, index) {
       battle.hp[side] -= tick;
       events.push({ type: e.type, to: side, amount: tick });
     }
+    // A healing passive works at the end of every one of its holder's turns.
+    const mended = battle.hp[side] && Math.min(all[side].maxHp - battle.hp[side], Math.round((all[side].maxHp * passiveOf(all[side], 'mend')) / 100));
+    if (mended) {
+      battle.hp[side] += mended;
+      events.push({ type: 'mend', to: side, amount: mended });
+    }
     const wear = (holder, own) => {
       battle.effects[holder] = battle.effects[holder].filter((e) => {
         if (OWN_TURN.includes(e.type) === own && !e.fresh) e.turns -= 1;
@@ -154,13 +136,17 @@ export function act(state, index) {
 
 /** Pays at once, so closing the game on the last hit loses nothing. */
 function finish(state, won) {
-  const { battle } = state, foe = foeById(battle.foe);
+  const { battle } = state;
   battle.result = won ? 'won' : 'lost';
-  state.shards += won ? foe.reward.shards : LOSS_SHARDS;
-  if (won) {
-    for (const [type, n] of Object.entries(foe.reward.packs)) state.packs[type] += n;
-    state.wins[foe.id] = (state.wins[foe.id] ?? 0) + 1;
+  if (!won) {
+    state.shards += LOSS_SHARDS;
+    return;
   }
+  const foe = foeById(battle.foe), reward = rewardOf(foe, battle.level);
+  state.shards += reward.shards;
+  for (const [type, n] of Object.entries(reward.packs)) state.packs[type] += n;
+  state.wins[foe.id] = (state.wins[foe.id] ?? 0) + 1;
+  recordWin(state, foe.id);
 }
 
 /** Leaves the result screen, or gives up, which pays nothing. */

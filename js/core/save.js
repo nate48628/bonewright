@@ -7,6 +7,7 @@ import { RACES } from '../../data/races.js';
 import { baseOf, cardOf, isCopy, keyFor } from './copies.js';
 import { EFFECTS } from '../../data/effects.js';
 import { fighters, SIDES } from './battle.js';
+import { MAX_RIVAL, WINS_PER_LEVEL, winsThisLevel } from './levels.js';
 import { newGame, SAVE_VERSION } from './game.js';
 import { randomRace } from './packs.js';
 
@@ -45,7 +46,10 @@ function checkBattle(b, state) {
   if (!b || !state.race || !Object.hasOwn(RACES, b.race) || !OPPONENTS.some((o) => o.id === b.foe)) return null;
   const result = b.result ?? null;
   if (![null, 'won', 'lost'].includes(result) || !SIDES.includes(b.turn) || !whole(b.round)) return null;
-  const battle = { foe: b.foe, race: b.race, round: b.round, turn: b.turn, second: Boolean(b.second), hp: {}, wait: {}, effects: {}, result };
+  // Fights begun before there were levels have neither number.
+  const { level = state.level, rival = 0 } = b;
+  if (!whole(level) || level < 1 || !whole(rival) || rival > MAX_RIVAL) return null;
+  const battle = { foe: b.foe, race: b.race, level, rival, round: b.round, turn: b.turn, second: Boolean(b.second), hp: {}, wait: {}, effects: {}, result };
   const all = fighters({ ...state, battle });
   for (const side of SIDES) {
     const hp = b.hp?.[side], wait = b.wait?.[side], effects = b.effects?.[side];
@@ -92,6 +96,8 @@ export function checkSave(data) {
     }
     loadout[slot] = { part, abilities: [...abilities] };
   }
+  const passive = data.passive ?? null;
+  need(passive === null || (isCard(passive, 'passive') && cards[passive]), 'The Mythic space is damaged.');
   need(Array.isArray(data.legends), 'The Legendary record is damaged.');
   const legends = data.legends.map((l) => {
     need(isCard(l?.id) && whole(l.pack) && typeof l.date === 'string' && !Number.isNaN(Date.parse(l.date)), 'The Legendary record is damaged.');
@@ -111,7 +117,16 @@ export function checkSave(data) {
     }) };
   }
   const wins = Object.fromEntries(OPPONENTS.filter((o) => whole(data.wins?.[o.id]) && data.wins[o.id]).map((o) => [o.id, data.wins[o.id]]));
-  const state = { version: SAVE_VERSION, shards: data.shards, packs, opened: data.opened, race, cards, found: [...known].filter((id) => CARD_BY_ID.has(id)), loadout, legends, reveal, battle: null, wins };
+  // Saves from before there were levels start on the first one.
+  const { level = 1, rival = 0 } = data;
+  need(whole(level) && level >= 1 && whole(rival) && rival <= MAX_RIVAL && (level === 1) === (rival === 0), 'The game level is damaged.');
+  const beaten = {};
+  for (const r of Object.keys(RACES)) {
+    const ids = OPPONENTS.map((o) => o.id).filter((id) => data.beaten?.[r]?.includes?.(id));
+    if (ids.length) beaten[r] = ids;
+  }
+  need(winsThisLevel({ beaten }) < WINS_PER_LEVEL, 'The game level is damaged.');
+  const state = { version: SAVE_VERSION, shards: data.shards, packs, opened: data.opened, race, cards, found: [...known].filter((id) => CARD_BY_ID.has(id)), loadout, passive, legends, reveal, battle: null, wins, level, beaten, rival };
   state.battle = checkBattle(data.battle, state);
   return state;
 }

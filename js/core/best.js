@@ -1,8 +1,8 @@
 // Fills every space with the best cards owned, either of the player's race first or
 // of any race. Used by the two buttons on the Character screen.
-import { ABILITIES_PER_PART, PART_MULTIPLIER, SLOTS } from '../../data/balance.js';
+import { ABILITIES_PER_PART, ATTUNED, PART_MULTIPLIER, SLOTS } from '../../data/balance.js';
 import { baseOf, cardOf } from './copies.js';
-import { isMatched, partStats, powerAt } from './game.js';
+import { isMatched, levelScale, partStats, powerAt } from './game.js';
 
 const MATCHED = 1e6; // a card of the player's race always comes before any other
 
@@ -97,10 +97,21 @@ export function bestLoadout(state, raceFirst = true) {
 /** Whether two loadouts hold the same cards, in any order within a body part. */
 export const sameLoadout = (a, b) => SLOTS.every((slot) => a[slot].part === b[slot].part && [...a[slot].abilities].sort().join() === [...b[slot].abilities].sort().join());
 
+/** The best permanent passive owned, or null. Both kinds are worth the same. */
+export function bestPassive(state, raceFirst = true) {
+  const worth = (key) => levelScale(state.cards[key]) * (isMatched(state, key) ? ATTUNED + (raceFirst ? MATCHED : 0) : 1);
+  const all = Object.keys(state.cards).filter((key) => cardOf(key).kind === 'passive');
+  return all.sort((a, b) => worth(b) - worth(a) || (b === state.passive) - (a === state.passive) || a.localeCompare(b))[0] ?? null;
+}
+
+/** Everything a player can equip: the loadout and the passive. */
+export const bestBuild = (state, raceFirst = true) => ({ loadout: bestLoadout(state, raceFirst), passive: bestPassive(state, raceFirst) });
+export const sameBuild = (a, b) => a.passive === b.passive && sameLoadout(a.loadout, b.loadout);
+
 /** Equips the best cards. Returns false if they already are. */
 export function equipBest(state, raceFirst = true) {
-  const best = bestLoadout(state, raceFirst);
-  if (sameLoadout(best, state.loadout)) return false;
-  state.loadout = best;
+  const best = bestBuild(state, raceFirst);
+  if (sameBuild(best, state)) return false;
+  Object.assign(state, best);
   return true;
 }

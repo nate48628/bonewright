@@ -53,6 +53,6 @@ export class FocusCard {
 
   updateEmbers() {
     const r = this.card?.rarity;
-    this.embers.setActive(quality.extras && (r === 'legendary' || r === 'epic'), r);
+    this.embers.setActive(quality.extras && ['epic', 'legendary', 'mythic'].includes(r), r);
   }
 }

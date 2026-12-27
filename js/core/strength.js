@@ -1,9 +1,10 @@
 // One number for how good a build is in a fight, for the player and opponents.
-import { bestLoadout, effectWorth } from './best.js';
-import { foeFighter, yourFighter } from './battle.js';
+import { bestBuild, effectWorth } from './best.js';
+import { foeFighter, yourFighter } from './fighter.js';
 import { RACES } from '../../data/races.js';
 
-const TURNS = 8; // about as long as a fight lasts
+const TURNS = 8; // about as many turns as a hard fight gives a side
+const ROUNDS = 5; // how often a healing passive helps in a usual one
 const SCALE = 1.36; // makes a new player's build 100
 
 /** Damage per turn, using the best ability that is ready each time. */
@@ -27,21 +28,23 @@ function damagePerTurn({ moves, stats }) {
  * square root makes a build that is twice as good at both count as twice as strong.
  */
 export function strengthOf(fighter) {
-  const toughness = fighter.stats.health * (1 + fighter.stats.defense / 100);
-  return Math.round(SCALE * Math.sqrt(damagePerTurn(fighter) * toughness));
+  const [type, amount] = fighter.passive ?? [];
+  const damage = damagePerTurn(fighter) * (type === 'might' ? 1 + amount / 100 : 1);
+  const toughness = fighter.stats.health * (1 + fighter.stats.defense / 100) * (type === 'mend' ? 1 + (amount * ROUNDS) / 100 : 1);
+  return Math.round(SCALE * Math.sqrt(damage * toughness));
 }
 
 /** The strength of what the player has equipped now. */
 export const yourStrength = (state) => strengthOf(yourFighter(state));
 
 /** An opponent's average over every race it can turn out to be. */
-export function foeStrength(foe) {
-  const all = Object.keys(RACES).map((race) => strengthOf(foeFighter(foe, race)));
+export function foeStrength(foe, build) {
+  const all = Object.keys(RACES).map((race) => strengthOf(foeFighter(foe, race, build)));
   return Math.round(all.reduce((a, b) => a + b) / all.length);
 }
 
-/** The strength of what "Equip best" would give the player as another race. */
-export function bestStrength(state, race) {
+/** The strength of what a best button would give the player as another race. */
+export function bestStrength(state, race, raceFirst = true) {
   const as = { ...state, race };
-  return strengthOf(yourFighter({ ...as, loadout: bestLoadout(as) }));
+  return strengthOf(yourFighter({ ...as, ...bestBuild(as, raceFirst) }));
 }

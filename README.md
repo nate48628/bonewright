@@ -6,8 +6,9 @@ Its working title was Bonewright, which is still the name of the repository and 
 saved data in the browser. To change the title, edit `data/theme.js`, `index.html`
 and `manifest.webmanifest`.
 
-**Status: all five milestones are built. Packs, 100 cards, collection, shop, saving,
-races, the character builder, battles, music and a balance pass.**
+**Status: all five milestones are built, plus Mythic passives and game levels. Packs,
+102 cards, collection, shop, saving, races, the character builder, battles, music and
+a balance pass.**
 
 ## Run it on a computer
 
@@ -82,13 +83,16 @@ can choose a rarity.
 Standard packs are free and hold 10 cards. Gilded packs cost 200 shards and hold 5,
 with better odds and no Commons. New players start with 200 shards.
 
+The rarest cards are Mythic: 1 in 10,000 cards in a Standard pack and 1 in 1,000 in a
+Gilded one. They are neither body parts nor abilities, see **Passives** below.
+
 Each card pulled is attuned to one of the five races at random. It is 20% stronger
 (part stats or ability power) while the player is that race. The same card for
 another race is a separate card, but only one of them can be equipped at a time.
 A duplicate, the same card for the same race, is sold for shards at once and raises
 the card's level, up to 5. Any card not equipped can be sold for a fifth of that from
 its details, or several at a time from the Collection. Winning a battle pays
-Gilded packs and shards, more for stronger opponents.
+Gilded packs and shards, more for stronger opponents and on higher levels.
 
 ## The character
 
@@ -107,6 +111,44 @@ strength of the **Equip best** build as each race: damage per turn combined with
 toughness, where a new player has 100 (`js/core/strength.js`). **Undo** brings back
 the previous build until something else is changed.
 
+## Passives
+
+A Mythic card is a permanent passive. It has its own space on the Character screen,
+which holds one, and is always on in battle without using a turn:
+
+| Card | Effect | Attuned | Attuned, level 5 |
+| --- | --- | --- | --- |
+| The Undying Heart | Heals 5% of full health after each of your turns | 6% | 7.2% |
+| The Endless Wrath | Every hit deals 25% more damage | 30% | 36% |
+
+Like any card, each can be pulled attuned to any of the five races. The two are worth
+about the same: against equal opponents either turns a 57% chance to win into about 80%.
+Opponents never have one. `data/effects.js` holds their wording, `data/cards.js` their
+numbers.
+
+## Levels
+
+Beating all five opponents with each of the five races, 25 different wins, raises the
+game level. The chip on the Battle screen shows the progress. The rules are in
+`js/core/levels.js`, and work like this so that every level is about as hard:
+
+- **Opponents are matched to the player.** When a level begins, the strength of the
+  player's best cards is averaged over all five races. Each opponent gets a share of
+  that (`share` in `data/opponents.js`), from 80% for Erica to 105% for Maura. Strength
+  is measured the same way for both sides, and the chance to win depends almost only
+  on the ratio between the two, not on how high they are.
+- **They stay as they are during a level**, so new cards help at once.
+- **They grow with better cards**, then with the level of those cards, which can pass 5.
+  Their speed does not grow past level 5, or they would always go first. They never get
+  weaker, so selling cards does not help, and they never use Legendaries or Mythics.
+- **Both sides get more health** as cards get stronger, by the same factor. Damage grows
+  much faster than health, so late fights would otherwise last three turns and be decided
+  by who goes first.
+- **Wins pay 25% more** shards and packs for each level.
+
+On level 1 opponents are the same for everyone. Once a collection is complete the
+opponents stop growing too, so no level is out of reach.
+
 ## Races
 
 Knight beats Archer, Archer beats Wizard, Wizard beats Orc, Orc beats Succubus and
@@ -114,7 +156,7 @@ Succubus beats Knight: ×1.25 damage one way and ×0.8 the other. Other pairings
 even. Players can change race at any time. An opponent's race is drawn at random as
 the fight starts, so it cannot be known before. The selection screen shows its
 average strength next to the player's: its cards, stats and strength are the same as
-any race, and only the match-up changes.
+any race on that level, and only the match-up changes.
 
 ## Battles
 
@@ -123,6 +165,7 @@ goes first each round, and the player wins ties. A turn uses one ability that is
 ready, or the basic attack.
 
     damage = power × part multiplier × race × (1 + attack / 100) × 100 / (100 + defense)
+             × damage passive
 
 The buttons show exactly the damage that will be dealt. The same effect does not
 stack: the stronger one stays. Every turn is saved before it is shown. A win pays
@@ -131,10 +174,12 @@ the listed prizes and a loss pays 10 shards. Giving up pays nothing.
 ## Balance
 
 `node tools/balance.mjs [fights]` plays thousands of automatic battles in under a
-minute and prints three things: the win rate of every card against others of its
+minute and prints five things: the win rate of every card against others of its
 rarity (45 to 57% is healthy), how often thoughtful play beats always tapping the
-biggest number, and how many free packs it takes to beat each opponent without
-Legendaries. Run it after changing `data/cards.js`, `data/opponents.js` or
+biggest number, how many free packs it takes to beat each opponent on level 1 without
+Legendaries, how many fights each level takes in whole games, and what each passive
+adds. A simulated player needs 25 to 40 fights for a level's 25 wins with the strongest
+cards, and 30 to 65 with cards of their own race first. Run it after changing `data/cards.js`, `data/opponents.js` or
 `data/balance.js`. With few cards in a rarity, one that only fits a single slot can
 read high because decks holding it simply have more abilities: Abyssal Eye does.
 
@@ -147,7 +192,7 @@ for all sound and one for music alone. Both stop when the game is in the backgro
 ## Test mode
 
 Open Settings and tap the version number seven times. Test mode can force a
-rarity, add packs and shards, and unlock every card. It has its own save and
+rarity, add packs and shards, unlock every card, and finish the current level. It has its own save and
 never touches the real game. Its code is in `js/dev/`.
 
 ## Change the art and numbers
@@ -155,11 +200,11 @@ never touches the real game. Its code is in `js/dev/`.
 | File | Contents |
 | --- | --- |
 | `data/theme.js` | Title, rarity names, colours, icons |
-| `data/cards.js` | All 100 cards and the art they use |
-| `data/opponents.js` | The five opponents: cards, rewards, pictures and movement |
+| `data/cards.js` | All 102 cards and the art they use |
+| `data/opponents.js` | The five opponents: cards for low and high levels, share of the player's strength, rewards, pictures and movement |
 | `data/races.js` | The five races, which beats which, and their emblems |
 | `data/body.js` | How the character's limbs fit together |
-| `data/effects.js` | What ability effects do, in words |
+| `data/effects.js` | What ability effects and passives do, in words |
 | `data/odds.js` | Pack types: size, price, odds and art |
 | `data/balance.js` | Balance numbers |
 | `art/` | Card backgrounds and transparent subjects, `card-back.webp`, `shop.webp` (behind the shopkeeper), `shop-counter.webp` (in front), `keeper-*.webp` (her layers), `pack-*.webp` (foil packs and their highlights), `foe-*.webp` (opponents) |

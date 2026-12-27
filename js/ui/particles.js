@@ -1,8 +1,9 @@
-// Embers for the focused Epic or Legendary card. One canvas, one sprite each.
+// Embers for the focused Epic, Legendary or Mythic card. One canvas, one sprite each.
 const COUNT = 24;
 
 const TINTS = {
   legendary: ['#fff6d0', '#ffc648', 'rgba(255,120,20,0)'],
+  mythic: ['#fff3e2', '#ff4a42', 'rgba(170,0,30,0)'],
   epic: ['#fff0ff', '#f08cff', 'rgba(150,40,255,0)'],
 };
 

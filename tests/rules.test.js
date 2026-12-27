@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CARDS } from '../data/cards.js';
 import { baseOf, cardOf, keyFor, raceOf } from '../js/core/copies.js';
-import { ATTUNED, EXTRA_SHARDS, SELL_SHARDS } from '../data/balance.js';
+import { ATTUNED, EXTRA_SHARDS, SELL_SHARDS, SLOTS } from '../data/balance.js';
 import { abilityPowerIn, addCard, equip, equipTarget, findEquipped, newGame, openPack, packCount, powerAt, statsAt, totalStats, matchup, unequip, setRace, sell, canSell, partStats } from '../js/core/game.js';
 import { PACK_TYPES } from '../data/odds.js';
 import { OPPONENTS } from '../data/opponents.js';
@@ -44,7 +44,7 @@ test('every copy pays shards at once, and raises the level to 5', () => {
     assert.deepEqual(addCard(s, id), { id, isNew: false, raised: false, level: 5, shards });
     assert.deepEqual([s.shards, s.cards[id]], [shards * 5, 5]);
   }
-  assert.deepEqual(EXTRA_SHARDS, { common: 5, uncommon: 10, rare: 25, epic: 100, legendary: 1000 });
+  assert.deepEqual(EXTRA_SHARDS, { common: 5, uncommon: 10, rare: 25, epic: 100, legendary: 1000, mythic: 5000 });
 });
 
 test('each level adds 5% of the original value', () => {
@@ -136,20 +136,23 @@ test('abilities use a free space first, then replace the weakest, and never repe
 });
 
 test('opponents are valid, get stronger, and pay more', () => {
-  const total = (o) => totalStats(Object.values(o.loadout).map((x) => statsAt(cardOf(x[0]), o.cardLevel)));
-  assert.deepEqual(OPPONENTS.map((o) => o.level), [1, 2, 3, 4, 5]);
+  const total = (o) => totalStats(Object.values(o.loadouts[0]).map((x) => statsAt(cardOf(x[0]), o.cardLevel)));
   for (const o of OPPONENTS) {
-    const ids = Object.values(o.loadout).flat();
-    assert.equal(new Set(ids).size, ids.length, `${o.id} uses a card twice`);
-    for (const [slot, [part, ...abilities]] of Object.entries(o.loadout)) {
-      assert.equal(cardOf(part)?.slot, slot, `${o.id} ${part}`);
-      assert.ok(abilities.length <= 2);
-      for (const a of abilities) assert.ok(cardOf(a)?.slots?.includes(slot), `${o.id} ${a} in ${slot}`);
+    for (const loadout of o.loadouts) {
+      const ids = Object.values(loadout).flat();
+      assert.equal(new Set(ids).size, ids.length, `${o.id} uses a card twice`);
+      assert.deepEqual(Object.keys(loadout), SLOTS);
+      for (const [slot, [part, ...abilities]] of Object.entries(loadout)) {
+        assert.equal(cardOf(part)?.slot, slot, `${o.id} ${part}`);
+        assert.ok(abilities.length >= 1 && abilities.length <= 2);
+        for (const a of abilities) assert.ok(cardOf(a)?.slots?.includes(slot), `${o.id} ${a} in ${slot}`);
+      }
     }
     for (const t of Object.keys(o.reward.packs)) assert.equal(PACK_TYPES[t].size, 5);
   }
   for (let i = 1; i < 5; i++) {
     const [a, b] = [OPPONENTS[i - 1], OPPONENTS[i]];
+    assert.ok(b.share > a.share, `${b.id} share`);
     assert.ok(b.reward.shards > a.reward.shards && b.reward.packs.gilded >= a.reward.packs.gilded);
     for (const k of ['health', 'attack']) assert.ok(total(b)[k] > total(a)[k], `${b.id} ${k}`);
   }

@@ -1,9 +1,9 @@
 import { RARITIES, SLOT_NAMES } from '../../data/theme.js';
 import { ATTUNED, PART_MULTIPLIER } from '../../data/balance.js';
-import { effectText } from '../../data/effects.js';
+import { effectText, PASSIVES, passiveText } from '../../data/effects.js';
 import { RACES } from '../../data/races.js';
 import { raceOf } from '../core/copies.js';
-import { isMatched, powerAt, statsAt } from '../core/game.js';
+import { isMatched, passiveAt, powerAt, statsAt } from '../core/game.js';
 import { icon } from './dom.js';
 import { FOILS } from './foil.js';
 
@@ -33,6 +33,7 @@ export function rarityIcon(rarity) {
   svg.setAttribute('aria-hidden', 'true');
   const shape = document.createElementNS(NS, 'path');
   shape.setAttribute('d', rarity.icon);
+  shape.setAttribute('fill-rule', 'evenodd');
   svg.append(shape);
   return svg;
 }
@@ -58,12 +59,13 @@ export const artUrl = (name, small = false) => `art/${small ? 'small/' : ''}${na
 export const slotList = (card) => card.slots.map((s) => SLOT_NAMES[s].toLowerCase()).join(' or ');
 
 export function describe(card) {
-  return card.kind === 'part' ? `${SLOT_NAMES[card.slot]} part` : 'Ability';
+  return card.kind === 'part' ? `${SLOT_NAMES[card.slot]} part` : card.kind === 'passive' ? 'Permanent passive' : 'Ability';
 }
 
 function numbers(card, level, matched) {
   const stats = card.stats && statsAt(card, level, matched);
-  const pairs = card.kind === 'part'
+  const [type, amount] = card.passive ? passiveAt(card, level, matched) : [];
+  const pairs = type ? PASSIVES[type].numbers(amount) : card.kind === 'part'
     ? [['Health', stats.health], ['Attack', stats.attack], ['Defense', stats.defense], ['Speed', stats.speed]]
     : [['Power', powerAt(card, level, matched)], ['Cooldown', card.cooldown ? `${card.cooldown} ${card.cooldown === 1 ? 'turn' : 'turns'}` : 'None']];
   const list = el('dl', 'card__numbers');
@@ -76,8 +78,9 @@ function raceNote(race, matched) {
   return matched ? el('span', 'card__match', `${name}: ${bonus} for you.`) : el('span', '', `${bonus} for ${/^[AO]/.test(name) ? 'an' : 'a'} ${name}.`);
 }
 
-function rules(card, race, matched) {
+function rules(card, level, race, matched) {
   const note = race ? raceNote(race, matched) : null;
+  if (card.kind === 'passive') return [el('p', '', passiveText(passiveAt(card, level, matched))), el('p', 'card__fits', 'Always on. ', note)];
   if (card.kind === 'part') return [el('p', '', `Attached abilities deal ×${PART_MULTIPLIER[card.rarity]} damage.`), note && el('p', 'card__fits', note)];
   return [card.effect ? el('p', '', effectText(card.effect)) : null, el('p', 'card__fits', `Fits ${slotList(card)}. `, note)];
 }
@@ -122,15 +125,17 @@ export function createCard(card, mode = 'full', { level = 1, known = true, race 
     body.append(mat(MATS.epic), subject);
   } else {
     if (is('legendary')) frame.append(foil('spectrum', full, 14));
+    if (is('mythic')) frame.append(foil('blood', full, 14));
     frame.append(subject);
     if (is('rare')) frame.append(foil('rare', full, 16));
-    if (is('legendary') && full) frame.append(foil('glints', full, -16));
+    if ((is('legendary') || is('mythic')) && full) frame.append(foil('glints', full, -16));
     if (is('rare')) body.append(mat(MATS.rare));
     if (is('legendary')) body.append(el('div', 'card__filigree'));
+    if (is('mythic')) body.append(image(artUrl('frame-mythic', !full), 'card__frame'));
   }
 
   const info = el('div', 'card__info', el('h2', `card__name${card.name.length > 18 ? ' card__name--long' : ''}`, known ? card.name : 'Undiscovered'));
-  if (full) info.append(el('p', 'card__type', `${rarity.name} · ${describe(card)} · Level ${level}`), numbers(card, level, matched), el('div', 'card__rules', ...rules(card, race, matched).filter(Boolean)));
+  if (full) info.append(el('p', 'card__type', `${rarity.name} · ${describe(card)} · Level ${level}`), numbers(card, level, matched), el('div', 'card__rules', ...rules(card, level, race, matched).filter(Boolean)));
   body.append(info, el('div', 'card__gem', rarityIcon(rarity)));
   if (race && known) {
     const badge = emblem(race);

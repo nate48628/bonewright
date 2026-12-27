@@ -3,7 +3,7 @@ export const GAME = {
   // Also in index.html and manifest.webmanifest, and printed on the packs in the
   // shop picture (see README). Saves are stored under an older name on purpose.
   title: 'Bone-er-Battles',
-  version: '0.5.5',
+  version: '0.6.0',
 };
 
 // Ordered lowest to highest. `icon` is SVG path data in a 24 x 24 box: every
@@ -20,9 +20,13 @@ export const RARITIES = [
     icon: 'M12 0.5L15.4 8.6L23.5 12L15.4 15.4L12 23.5L8.6 15.4L0.5 12L8.6 8.6Z' },
   { id: 'legendary', name: 'Legendary', color: '#ffc648', tilt: 15,
     icon: 'M1 5.5L6.8 11L12 1.5L17.2 11L23 5.5L20.6 21.5H3.4Z' },
+  { id: 'mythic', name: 'Mythic', color: '#ff6a70', tilt: 15,
+    icon: 'M12 .8C5.6.8 1.800 4.800 1.800 10c0 3.300 1.500 5.600 4 7v6h12.400v-6c2.500-1.400 4-3.700 4-7C22.200 4.800 18.400.8 12 .8zM7.900 8.500a2.700 2.700 0 1 1 0 5.400a2.700 2.700 0 1 1 0-5.400zM16.100 8.500a2.700 2.700 0 1 1 0 5.400a2.700 2.700 0 1 1 0-5.400zM12 14l1.700 3.200h-3.400zM8.900 19.800h1.300V23H8.900zM13.800 19.800h1.300V23h-1.300z' },
 ];
 
 export const SLOT_NAMES = { head: 'Head', torso: 'Torso', arms: 'Arms', legs: 'Legs' };
+/** Every place a card can be equipped. */
+export const PLACE_NAMES = { ...SLOT_NAMES, passive: 'Passive' };
 
 // What the shopkeeper says. One line is picked each visit.
 export const SHOP_LINES = [

@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { CARDS } from '../data/cards.js';
 import { FIGURE, FIT } from '../data/body.js';
-import { EFFECTS } from '../data/effects.js';
+import { EFFECTS, passiveShort, passiveText } from '../data/effects.js';
 import { GAME, RARITIES, SLOT_NAMES } from '../data/theme.js';
 import { PART_MULTIPLIER } from '../data/balance.js';
+import { RARITY_ORDER } from '../js/core/packs.js';
 
 const root = new URL('../', import.meta.url);
 const files = (dir) => readdirSync(new URL(dir, root), { recursive: true }).map((f) => `${dir}/${f}`);
@@ -20,11 +21,13 @@ test('every file the game needs is saved for offline play', () => {
   assert.deepEqual(JSON.parse(readFileSync(new URL('art/list.json', root), 'utf8')), art, 'run: node tools/art-list.mjs');
 });
 
-test('there are 100 cards: half parts, half abilities, spread evenly over slots', () => {
+test('there are 100 parts and abilities, half of each, spread evenly over slots, and 2 Mythic passives', () => {
   const wanted = { common: 32, uncommon: 28, rare: 20, epic: 12, legendary: 8 };
-  assert.equal(CARDS.length, 100);
-  assert.equal(new Set(CARDS.map((c) => c.id)).size, 100);
-  assert.equal(new Set(CARDS.map((c) => c.name)).size, 100);
+  assert.equal(CARDS.length, 102);
+  assert.equal(new Set(CARDS.map((c) => c.id)).size, 102);
+  assert.equal(new Set(CARDS.map((c) => c.name)).size, 102);
+  assert.deepEqual(CARDS.filter((c) => c.rarity === 'mythic').map((c) => [c.kind, c.passive[0]]), [['passive', 'mend'], ['passive', 'might']]);
+  assert.ok(CARDS.every((c) => (c.kind === 'passive') === (c.rarity === 'mythic')));
   for (const [rarity, total] of Object.entries(wanted)) {
     const parts = CARDS.filter((c) => c.rarity === rarity && c.kind === 'part');
     assert.equal(parts.length, total / 2, rarity);
@@ -38,7 +41,8 @@ test('every card is well formed and has its pictures', () => {
   for (const c of CARDS) {
     for (const dir of ['', 'small/']) for (const f of [c.art.subject, c.art.background]) assert.ok(existsSync(new URL(`art/${dir}${f}.webp`, root)), `${c.id}: ${dir}${f}`);
     if (c.kind === 'part') assert.ok(existsSync(new URL(`art/body/${c.id}.webp`, root)), `${c.id}: body picture`);
-    if (c.kind === 'part') assert.ok(c.slot in SLOT_NAMES && Object.values(c.stats).every((v) => v >= 0), c.id);
+    if (c.kind === 'passive') assert.ok(c.passive[1] > 0 && passiveText(c.passive).includes(`${c.passive[1]}%`) && passiveShort(c.passive), c.id);
+    else if (c.kind === 'part') assert.ok(c.slot in SLOT_NAMES && Object.values(c.stats).every((v) => v >= 0), c.id);
     else {
       assert.ok(c.slots.length && c.slots.every((s) => s in SLOT_NAMES) && c.power > 0 && c.cooldown >= 0, c.id);
       if (c.effect) assert.ok(c.effect[0] in EFFECTS && !EFFECTS[c.effect[0]](...c.effect.slice(1)).includes('undefined'), c.id);
@@ -47,8 +51,9 @@ test('every card is well formed and has its pictures', () => {
 });
 
 test('rarities have different icons and the agreed multipliers', () => {
-  assert.equal(new Set(RARITIES.map((r) => r.icon)).size, 5);
-  assert.deepEqual(RARITIES.map((r) => PART_MULTIPLIER[r.id]), [1, 1.15, 1.35, 1.6, 2]);
+  assert.equal(new Set(RARITIES.map((r) => r.icon)).size, 6);
+  assert.deepEqual(RARITIES.map((r) => PART_MULTIPLIER[r.id]), [1, 1.15, 1.35, 1.6, 2, undefined]);
+  assert.deepEqual(RARITIES.map((r) => r.id), RARITY_ORDER);
 });
 
 test('the figure has a place for every slot, and its special cases are real parts', () => {

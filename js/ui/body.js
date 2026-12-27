@@ -25,9 +25,9 @@ function limb(slot, card, mirrored) {
   return node;
 }
 
-/** parts is { head, torso, arms, legs }, each a copy (see core/copies.js). */
-export function createBody(parts, whose = 'Your') {
-  const node = el('div', 'body', el('div', 'body__shadow'));
+/** parts is { head, torso, arms, legs }, each a copy (see core/copies.js). A passive glows behind them. */
+export function createBody(parts, whose = 'Your', passive = null) {
+  const node = el('div', 'body', el('div', 'body__shadow'), ...(passive ? [el('div', `body__passive body__passive--${cardOf(passive).passive[0]}`)] : []));
   const names = SLOTS.map((slot) => {
     const card = cardOf(parts[slot]);
     return `${rarityOf(card).name} ${card.name}`;
@@ -81,4 +81,4 @@ export function pop(body, slot) {
   }
 }
 
-export const bodyOf = (loadout, whose) => createBody(Object.fromEntries(SLOTS.map((slot) => [slot, loadout[slot].part])), whose);
+export const bodyOf = (loadout, whose, passive) => createBody(Object.fromEntries(SLOTS.map((slot) => [slot, loadout[slot].part])), whose, passive);

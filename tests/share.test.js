@@ -5,9 +5,11 @@ import { newGame, openPack } from '../js/core/game.js';
 import { oneIn, rollPack } from '../js/core/packs.js';
 import { checkSave } from '../js/core/save.js';
 
-test('a Legendary remembers its pack, and the odds shown are those of that pack', () => {
+test('a Legendary or Mythic remembers its pack, and the odds shown are those of that pack', () => {
   assert.equal(oneIn('standard', 'legendary'), '1 in 1,000');
   assert.equal(oneIn('gilded', 'legendary'), '1 in 100');
+  assert.equal(oneIn('standard', 'mythic'), '1 in 10,000');
+  assert.equal(oneIn('gilded', 'mythic'), '1 in 1,000');
   for (const type of Object.keys(PACK_TYPES)) {
     const s = newGame();
     openPack(s, type, { roll: (t) => rollPack(t, () => 0) }); // 0 always rolls the rarest

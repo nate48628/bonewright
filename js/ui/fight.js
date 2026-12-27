@@ -1,8 +1,10 @@
 // The battle: opponent on top, you in the middle, your abilities at the bottom.
 // Each turn is saved before it is shown, so closing the game never replays one.
-import { effectShort } from '../../data/effects.js';
+import { effectShort, passiveShort } from '../../data/effects.js';
 import { RACES } from '../../data/races.js';
-import { act, chooseMove, damageOf, fighters, foeById, foeLoadout, leaveBattle, startBattle } from '../core/battle.js';
+import { act, chooseMove, damageOf, fighters, foeById, leaveBattle, startBattle } from '../core/battle.js';
+import { foeLoadout } from '../core/fighter.js';
+import { beatenWith, foeBuild, rewardOf } from '../core/levels.js';
 import { cardOf } from '../core/copies.js';
 import { matchup } from '../core/game.js';
 import { LOSS_SHARDS } from '../../data/balance.js';
@@ -15,9 +17,11 @@ import { button } from './dom.js';
 import { confirmFirst } from './panels.js';
 import { showPortrait } from './portrait.js';
 import { quality } from './quality.js';
-import { matchupLine } from './race.js';
+import { aRace, matchupLine } from './race.js';
 import { prizeText } from './prize.js';
+import { winsText } from './progress.js';
 
+const HEALS = ['heal', 'mend'];
 const OVER_TIME = { poison: 'Poison', burn: 'Burn', bleed: 'Bleeding' };
 
 export class Fight {
@@ -38,15 +42,18 @@ export class Fight {
     this.busy = false;
     this.foe = foeById(battle.foe);
     this.all = fighters(game.state);
+    this.reopened = Boolean(battle.result);
+    // A win that was already counted on this level, so the result can say so.
+    this.again = !battle.result && beatenWith(game.state, battle.foe).includes(game.state.race);
     this.bars = { you: this.bar('Your health'), foe: this.bar(`${this.foe.name}, health`) };
     this.round = el('span', 'fight__round');
     this.quit = button('Give up', () => confirmFirst('Give up?', `You get nothing, and ${this.foe.name}’s race will be drawn again.`, 'Give up', () => this.leave('battle')), 'chip');
     this.log = el('div', 'fight__log', matchupLine(this.all.you.race, battle.race));
     this.log.setAttribute('aria-live', 'polite');
-    this.bodies = { foe: bodyOf(foeLoadout(this.foe, battle.race), `${this.foe.name}’s`), you: bodyOf(game.state.loadout) };
+    this.bodies = { foe: bodyOf(foeLoadout(this.foe, battle.race, foeBuild(this.foe, battle.rival).cards), `${this.foe.name}’s`), you: bodyOf(game.state.loadout, 'Your', game.state.passive) };
     for (const side of ['foe', 'you']) this.bodies[side].classList.add(`body--${side}`);
     this.stage = el('div', 'fight__stage', showPortrait(this.foe.appearance), el('div', 'fight__shade'),
-      el('header', 'topbar', el('div', '', el('h1', '', this.foe.name), this.foeRace = el('p', 'fight__race', emblem(battle.race), `Level ${this.foe.level} ${RACES[battle.race].name}`, this.round)), this.quit),
+      el('header', 'topbar', el('div', '', el('h1', '', this.foe.name), this.foeRace = el('p', 'fight__race', emblem(battle.race), `Level ${battle.level} ${RACES[battle.race].name}`, this.round)), this.quit),
       el('div', 'fight__side fight__side--foe', this.bars.foe.node), this.bodies.foe, this.bodies.you);
     this.you = el('div', 'fight__side fight__side--you', el('p', 'fight__race', emblem(this.all.you.race), `You, ${RACES[this.all.you.race].name}`), this.bars.you.node);
     this.bottom = el('div', 'fight__bottom');
@@ -106,7 +113,8 @@ export class Fight {
     this.round.textContent = `Round ${battle.round}`;
     for (const side of ['you', 'foe']) {
       this.setHealth(side, battle.hp[side]);
-      this.bars[side].effects.replaceChildren(...battle.effects[side].map((e) => el('span', ['guard'].includes(e.type) ? 'is-good' : 'is-bad', `${effectShort([e.type, e.amount])}, ${e.turns} ${e.turns === 1 ? 'turn' : 'turns'}`)));
+      const { passive } = this.all[side];
+      this.bars[side].effects.replaceChildren(...(passive ? [el('span', 'is-passive', `${passiveShort(passive)}, always`)] : []), ...battle.effects[side].map((e) => el('span', ['guard'].includes(e.type) ? 'is-good' : 'is-bad', `${effectShort([e.type, e.amount])}, ${e.turns} ${e.turns === 1 ? 'turn' : 'turns'}`)));
     }
     const yours = battle.turn === 'you' && !battle.result && !this.busy;
     if (!battle.result) this.bottom.replaceChildren(el('div', 'moves', ...this.all.you.moves.map((m, i) => this.move(m, i, yours))));
@@ -190,10 +198,11 @@ export class Fight {
       } else {
         await wait(380);
         if (!this.active || this.node !== node) return;
+        if (e.type === 'mend') this.say(`${cardOf(game.state.passive).name}: you heal ${e.amount} health`);
         if (OVER_TIME[e.type]) this.say(`${OVER_TIME[e.type]}: ${e.to === 'you' ? 'you lose' : `${this.foe.name} loses`} ${e.amount} health`);
-        play(e.type === 'heal' ? 'heal' : 'tick');
+        play(HEALS.includes(e.type) ? 'heal' : 'tick');
       }
-      this.setHealth(e.to, this.hp[e.to] + (e.type === 'heal' ? e.amount : -e.amount));
+      this.setHealth(e.to, this.hp[e.to] + (HEALS.includes(e.type) ? e.amount : -e.amount));
       this.number(this.bodies[e.to], e);
     }
     await wait(side === 'you' ? 620 : 520);
@@ -204,7 +213,7 @@ export class Fight {
   }
 
   number(target, { type, amount }) {
-    const n = el('span', `pop ${type === 'heal' ? 'is-good' : ''}`, `${type === 'heal' ? '+' : '−'}${amount}`);
+    const n = el('span', `pop ${HEALS.includes(type) ? 'is-good' : ''}`, `${HEALS.includes(type) ? '+' : '−'}${amount}`);
     target.append(n);
     setTimeout(() => n.remove(), 900);
   }
@@ -234,12 +243,17 @@ export class Fight {
     this.bodies.foe.classList.add(won ? 'is-beaten' : 'is-winner');
     hush(3);
     play('fell');
-    setTimeout(() => play(won ? 'win' : 'lose'), 320);
+    // Beating the last opponent with the last race raised the level at once.
+    const { level } = game.state, raised = won && level > battle.level;
+    setTimeout(() => play(raised ? 'levelUp' : won ? 'win' : 'lose'), 320);
+    if (raised && !this.reopened) buzz([80, 60, 80, 60, 240]);
     this.say(won ? `${this.foe.name} is beaten` : 'You were beaten');
     const mine = this.all.you.race, theirs = this.all.foe.race;
     const weak = !won && matchup(mine, theirs) < 1;
     this.bottom.replaceChildren(
-      el('div', 'fight__result', el('h2', '', won ? 'You win' : 'You lose'), el('p', '', won ? prizeText(this.foe.reward) : `${LOSS_SHARDS} shards`),
+      el('div', `fight__result ${raised ? 'is-raised' : ''}`, el('h2', '', raised ? `Level ${level}!` : won ? 'You win' : 'You lose'), el('p', '', won ? prizeText(rewardOf(this.foe, battle.level)) : `${LOSS_SHARDS} shards`),
+        ...(raised ? [el('p', 'fight__hint', 'You beat everyone with every race. Opponents are now matched to your strength, and pay more.')] : []),
+        ...(won && !raised ? [el('p', 'fight__hint', this.again ? `You had already beaten ${this.foe.name} as ${aRace(mine)} on this level.` : `Level ${level}: ${winsText(game.state)}`)] : []),
         ...(weak ? [el('p', 'fight__hint', `${RACES[mine].name} is weak against ${RACES[theirs].name}, but ${this.foe.name}’s race changes every fight.`)] : [])),
       el('div', 'actions', button('Opponents', () => this.leave('battle')), button(won ? 'Open packs' : 'Change cards', () => this.leave(won ? 'packs' : 'character'), 'button button--main')),
     );

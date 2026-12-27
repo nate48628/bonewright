@@ -5,7 +5,7 @@ import { RACES } from '../../data/races.js';
 import { MAX_LEVEL } from '../../data/balance.js';
 import { PACK_TYPES } from '../../data/odds.js';
 import { cardOf, raceOf } from '../core/copies.js';
-import { equip, isMatched, openPack, payment } from '../core/game.js';
+import { equip, isMatched, openPack, payment, RECORDED } from '../core/game.js';
 import { buzz, hush, play, playMusic } from '../audio.js';
 import { settings, setSetting } from '../settings.js';
 import { shareLegend } from '../share.js';
@@ -26,8 +26,9 @@ const PACE = {
   rare: { build: 450, flip: 560, rest: 150 },
   epic: { build: 2100, flip: 700, rest: 900 },
   legendary: { build: 5200, flip: 1000, rest: 1800 },
+  mythic: { build: 8200, flip: 1300, rest: 2400 },
 };
-const isBig = (rarity) => rarity === 'epic' || rarity === 'legendary';
+const isBig = (rarity) => ['epic', 'legendary', 'mythic'].includes(rarity);
 
 export class Reveal {
   constructor({ onDone }) {
@@ -217,7 +218,7 @@ export class Reveal {
     const back = el('div', `back back--${rarity.id}`, el('div', 'back__glow'), el('div', 'back__face'));
     this.focus.showOther(back);
     this.focus.node.style.setProperty('--rarity', rarity.color);
-    this.info.replaceChildren(el('p', 'info__status', isBig(rarity.id) ? 'Something stirs. Tap to reveal.' : 'Tap the card to flip it.'));
+    this.info.replaceChildren(el('p', 'info__status', rarity.id === 'mythic' ? 'Something is awake. Tap to reveal.' : isBig(rarity.id) ? 'Something stirs. Tap to reveal.' : 'Tap the card to flip it.'));
     if (isBig(rarity.id)) this.auto = false;
     this.place(
       button('Flip all', () => {
@@ -249,6 +250,7 @@ export class Reveal {
     if (id === 'rare') await this.buildRare(pace.build);
     if (id === 'epic') await this.buildEpic(pace.build);
     if (id === 'legendary') await this.buildLegendary(pace.build);
+    if (id === 'mythic') await this.buildMythic(pace.build);
 
     const half = this.hurried ? 60 : (this.auto ? 160 : pace.flip) / 2;
     await holder.animate([{ transform: 'perspective(900px) rotateY(0)' }, { transform: 'perspective(900px) rotateY(90deg)' }], { duration: half, easing: 'ease-in' }).finished;
@@ -257,7 +259,8 @@ export class Reveal {
     if (id === 'rare') buzz(30);
     if (id === 'epic') buzz([60, 40, 120]);
     if (id === 'legendary') buzz([120, 60, 120, 60, 400]);
-    if (isBig(id) && !settings.lowEffects) this.animate(this.flash, [{ opacity: id === 'epic' ? 0.75 : 1 }, { opacity: 0 }], { duration: id === 'epic' ? 650 : 1300 });
+    if (id === 'mythic') buzz([200, 80, 200, 80, 200, 80, 700]);
+    if (isBig(id) && !settings.lowEffects) this.animate(this.flash, [{ opacity: id === 'epic' ? 0.75 : 1 }, { opacity: 0 }], { duration: { epic: 650, legendary: 1300, mythic: 2000 }[id] });
     await holder.animate([{ transform: `perspective(900px) rotateY(-90deg) scale(${isBig(id) ? 1.12 : 1})` }, { transform: 'perspective(900px) rotateY(0) scale(1)' }], { duration: half * (isBig(id) ? 1.6 : 1), easing: 'cubic-bezier(.2,.9,.3,1.1)' }).finished;
     this.showResult();
     await this.wait(this.auto ? 0 : pace.rest);
@@ -313,6 +316,32 @@ export class Reveal {
     await this.wait(rise);
   }
 
+  async buildMythic(ms) {
+    if (settings.lowEffects) ms = 1500;
+    hush(ms / 1000 + 8);
+    this.animate(this.dark, [{ opacity: 0 }, { opacity: 1 }], { duration: ms * 0.12 });
+    play('toll');
+    await this.wait(ms * 0.2);
+    // The heart starts slowly and then races. Each beat lights the dark for a moment.
+    for (let i = 0; i < 6 && !this.hurried; i++) {
+      const beat = ms * (0.13 - i * 0.017);
+      play('heartbeat');
+      buzz([50, 130, 80]);
+      if (!settings.lowEffects) {
+        const size = 1.03 + 0.012 * i;
+        this.animate(this.focus.holder, [{ transform: 'scale(1)' }, { transform: `scale(${size})`, offset: 0.18 }, { transform: 'scale(1)', offset: 0.4 }, { transform: `scale(${size})`, offset: 0.54 }, { transform: 'scale(1)' }], { duration: beat * 0.95, fill: 'none' });
+        this.animate(this.flash, [{ opacity: 0 }, { opacity: 0.1 + 0.04 * i, offset: 0.15 }, { opacity: 0 }], { duration: beat * 0.9, fill: 'none' });
+      }
+      await this.wait(beat);
+    }
+    if (this.hurried) return;
+    play('mythicRise');
+    const rise = ms * 0.275;
+    this.startRays(rise);
+    if (!settings.lowEffects) this.shake(rise, 13);
+    await this.wait(rise);
+  }
+
   shake(ms, size) {
     const steps = Math.round(ms / 45);
     const frames = Array.from({ length: steps }, (_, i) => {
@@ -332,7 +361,7 @@ export class Reveal {
     const { id } = result;
     const status = result.isNew ? `New ${RACES[raceOf(id)].name} card${isMatched(game.state, id) ? ', matches your race' : ''}` : `Duplicate: ${result.raised ? `now level ${result.level}` : `already level ${MAX_LEVEL}`}, sold for ${result.shards.toLocaleString()} shards`;
     if (result.shards) play('shards');
-    const pull = card.rarity === 'legendary' ? game.state.legends.find((l) => l.id === id && l.pack === game.state.reveal.pack) : null;
+    const pull = RECORDED.includes(card.rarity) ? game.state.legends.find((l) => l.id === id && l.pack === game.state.reveal.pack) : null;
     const { equipped, node } = comparison(game.state, id);
     this.info.replaceChildren(el('p', `info__status ${result.isNew ? 'is-new' : ''}`, status), node);
     const last = this.index + 1 === game.state.reveal.cards.length;

@@ -1,17 +1,29 @@
 // What a card would change if equipped, shown before the player commits.
 import { PART_MULTIPLIER } from '../../data/balance.js';
-import { SLOT_NAMES } from '../../data/theme.js';
+import { PASSIVES } from '../../data/effects.js';
+import { PLACE_NAMES, SLOT_NAMES } from '../../data/theme.js';
 import { RACES } from '../../data/races.js';
 import { cardOf, raceOf } from '../core/copies.js';
-import { abilityPowerIn, equipTarget, findEquipped, partStats, swapsBack } from '../core/game.js';
+import { abilityPowerIn, equipTarget, findEquipped, isMatched, partStats, passiveAt, swapsBack } from '../core/game.js';
 import { el } from './card.js';
 
-function change(label, before, after, prefix = '') {
+function change(label, before, after, prefix = '', suffix = '') {
   const better = Math.sign(after - before);
   const row = el('div', `change ${['is-worse', '', 'is-better'][better + 1]}`,
     el('dt', '', label),
-    el('dd', '', `${prefix}${before} → ${prefix}${after}`, better ? el('span', 'change__mark', better > 0 ? ' ▲' : ' ▼') : null));
+    el('dd', '', `${prefix}${before}${suffix} → ${prefix}${after}${suffix}`, better ? el('span', 'change__mark', better > 0 ? ' ▲' : ' ▼') : null));
   return row;
+}
+
+function comparePassives(state, id) {
+  const old = state.passive;
+  const amount = (key, type) => {
+    const [kind, n] = key ? passiveAt(cardOf(key), state.cards[key], isMatched(state, key)) : [];
+    return kind === type ? n : 0;
+  };
+  const rows = Object.entries(PASSIVES).filter(([type]) => amount(old, type) || amount(id, type)).map(([type, { compare }]) => change(compare, amount(old, type), amount(id, type), '', '%'));
+  const title = !old ? 'Goes in your passive space' : cardOf(old) === cardOf(id) ? `Replaces the ${RACES[raceOf(old)].name} copy` : `Replaces ${cardOf(old).name}`;
+  return { equipped: false, target: { slot: 'passive', index: 0, replaces: old }, node: el('div', 'compare', el('p', 'compare__title', title), el('dl', 'changes', ...rows)) };
 }
 
 /** Without a target, this is about the place "Equip now" would choose. */
@@ -19,7 +31,8 @@ export function comparison(state, id, chosen) {
   const card = cardOf(id);
   const place = findEquipped(state, id);
   const now = place?.key === id ? place : null;
-  if (now && !chosen) return { equipped: true, node: el('p', 'compare__title', `Equipped: ${SLOT_NAMES[now.slot].toLowerCase()}`) };
+  if (now && !chosen) return { equipped: true, node: el('p', 'compare__title', `Equipped: ${PLACE_NAMES[now.slot].toLowerCase()}`) };
+  if (card.kind === 'passive') return comparePassives(state, id);
   const target = chosen ?? equipTarget(state, id);
   const old = target.replaces ? cardOf(target.replaces) : null;
   const list = el('dl', 'changes');

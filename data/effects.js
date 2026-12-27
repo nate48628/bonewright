@@ -12,6 +12,26 @@ export const EFFECTS = {
 };
 export const effectText = (effect) => (effect ? EFFECTS[effect[0]](effect[1], effect[2]) : '');
 
+// Permanent passives: always on in battle, without using a turn. Only Mythic cards
+// have one. text is for the card, short for small labels, numbers for the card's
+// table, and compare names what changes when it is swapped for another.
+export const PASSIVES = {
+  mend: {
+    text: (n) => `Heals you for ${n}% of your full health after each of your turns.`,
+    short: (n) => `Heals ${n}%`,
+    numbers: (n) => [['Heals', `${n}%`], ['When', 'Every turn']],
+    compare: 'Healing each turn',
+  },
+  might: {
+    text: (n) => `Every hit you land deals ${n}% more damage.`,
+    short: (n) => `Damage +${n}%`,
+    numbers: (n) => [['Damage', `+${n}%`], ['When', 'Every hit']],
+    compare: 'Extra damage',
+  },
+};
+export const passiveText = ([type, amount]) => PASSIVES[type].text(amount);
+export const passiveShort = ([type, amount]) => PASSIVES[type].short(amount);
+
 // The same in a few words, for battle buttons. Minus is for the target, plus for you.
 const SHORT = {
   poison: (n) => `Poison ${n}`,

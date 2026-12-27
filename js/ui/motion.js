@@ -56,7 +56,7 @@ export class CardMotion {
   target(time) {
     if (this.pointer) return this.pointer;
     if (tilt.active) return tilt;
-    const sways = this.rarity.id === 'epic' || this.rarity.id === 'legendary';
+    const sways = ['epic', 'legendary', 'mythic'].includes(this.rarity.id);
     if (sways && !quality.still) return { x: Math.sin(time * 0.7) * 0.32, y: Math.cos(time * 0.53) * 0.2 };
     return { x: 0, y: 0 };
   }

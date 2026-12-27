@@ -1,4 +1,4 @@
-// All 100 cards. After changing numbers, run  node tools/balance.mjs  to see whether
+// All 102 cards: 100 parts and abilities, and 2 Mythic passives. After changing numbers, run  node tools/balance.mjs  to see whether
 // any card has become too strong or too weak.
 //
 // Pictures live in art/<id>.webp, with a small copy in art/small/<id>.webp for
@@ -15,6 +15,9 @@ const part = (rarity) => (id, name, slot, health, attack, defense, speed, own) =
 // id, name, slots it fits, power, cooldown in turns, [effect, amount, turns]
 const ability = (rarity) => (id, name, slots, power, cooldown, effect = null, own) =>
   make(rarity, 'ability', id, name, { slots: slots.split(' '), power, cooldown, effect }, own);
+
+// id, name, [passive, amount], see PASSIVES in effects.js
+const passive = (id, name, what, own) => make('mythic', 'passive', id, name, { passive: what }, own);
 
 const cp = part('common'), up = part('uncommon'), rp = part('rare'), ep = part('epic'), lp = part('legendary');
 const ca = ability('common'), ua = ability('uncommon'), ra = ability('rare'), ea = ability('epic'), la = ability('legendary');
@@ -134,6 +137,10 @@ export const CARDS = [
   la('final-toll', 'The Final Toll', 'torso head', 44, 3, ['weaken', 20, 3]),
   la('moon-devourer', 'Moon Devourer', 'head legs', 46, 3, ['heal', 50]),
   la('the-blank-page', 'The Blank Page', 'head arms', 42, 3, ['sunder', 28, 3]),
+
+  // ----- Mythic: 2 permanent passives, one for healing and one for damage -----
+  passive('undying-heart', 'The Undying Heart', ['mend', 5], true),
+  passive('endless-wrath', 'The Endless Wrath', ['might', 25], true),
 ];
 count = null;
 

@@ -25,10 +25,14 @@ export function newGame(race = 'knight') {
     cards, // copy (see copies.js): level, 1 to 5
     found: Object.keys(cards).map(baseOf), // ids of every card ever owned, even if sold
     loadout,
-    legends: [], // every Legendary ever pulled: { id (a copy), pack, date, type (of the pack) }
+    passive: null, // the permanent passive in use, a Mythic card
+    legends: [], // every Legendary and Mythic ever pulled: { id (a copy), pack, date, type (of the pack) }
     reveal: null, // a pack whose cards are saved but not all shown yet
     battle: null, // a fight in progress, see battle.js
     wins: {}, // opponent id: times beaten
+    level: 1, // see levels.js
+    beaten: {}, // race: ids of the opponents beaten with it on this level
+    rival: 0, // the strength opponents are matched to. 0 on level 1
   };
 }
 
@@ -56,6 +60,8 @@ const tidy = (n) => Math.round(n * 10) / 10;
 const scale = (level, matched) => levelScale(level) * (matched ? ATTUNED : 1);
 export const statsAt = (card, level, matched = false) => Object.fromEntries(Object.entries(card.stats).map(([k, v]) => [k, tidy(v * scale(level, matched))]));
 export const powerAt = (card, level, matched = false) => tidy(card.power * scale(level, matched));
+/** A permanent passive as [type, amount], see PASSIVES in data/effects.js. */
+export const passiveAt = ({ passive: [type, amount] }, level, matched = false) => [type, tidy(amount * scale(level, matched))];
 
 /** Whether a copy is attuned to the player's race, and so gets the bonus. */
 export const isMatched = (state, key) => raceOf(key) === state.race;
@@ -106,6 +112,8 @@ export function payment(state, type) {
 /** Packs waiting to be opened. Free packs are endless, so they do not count. */
 export const packCount = (state) => Object.keys(PACK_TYPES).reduce((sum, t) => sum + (PACK_TYPES[t].price === 0 ? 0 : state.packs[t]), 0);
 
+export const RECORDED = ['legendary', 'mythic']; // every pull is remembered, and can be shared
+
 /** Pays for and opens one pack. The cards are owned as soon as this returns. */
 export function openPack(state, type = 'standard', { roll = rollPack, now = new Date() } = {}) {
   const paid = payment(state, type);
@@ -116,7 +124,7 @@ export function openPack(state, type = 'standard', { roll = rollPack, now = new 
   state.opened += 1;
   const results = ids.map((id) => addCard(state, id));
   for (const id of ids) {
-    if (cardOf(id).rarity === 'legendary') state.legends.push({ id, pack: state.opened, date: now.toISOString(), type });
+    if (RECORDED.includes(cardOf(id).rarity)) state.legends.push({ id, pack: state.opened, date: now.toISOString(), type });
   }
   // Shown lowest rarity first. The sort is stable, so copies of a card stay in
   // the order they were added and their levels still count upwards.
@@ -133,6 +141,7 @@ export function openPack(state, type = 'standard', { roll = rollPack, now = new 
  */
 export function findEquipped(state, id) {
   const same = (key) => key !== null && baseOf(key) === baseOf(id);
+  if (same(state.passive)) return { slot: 'passive', index: 0, key: state.passive };
   for (const slot of SLOTS) {
     const { part, abilities } = state.loadout[slot];
     if (same(part)) return { slot, index: -1, key: part };
@@ -155,6 +164,7 @@ export function abilityPowerIn(state, id, slot) {
 export function equipTarget(state, id) {
   const card = cardOf(id);
   if (card.kind === 'part') return { slot: card.slot, index: -1, replaces: state.loadout[card.slot].part };
+  if (card.kind === 'passive') return { slot: 'passive', index: 0, replaces: state.passive };
   const other = findEquipped(state, id);
   if (other) return { slot: other.slot, index: other.index, replaces: other.key };
   const places = card.slots.flatMap((slot) => state.loadout[slot].abilities.map((replaces, index) => ({ slot, index, replaces })));
@@ -172,6 +182,12 @@ export function equip(state, id, target) {
   const from = findEquipped(state, id);
   if (!state.cards[id] || (from?.key === id && !target)) return false;
   const { slot, index } = target ?? equipTarget(state, id);
+  if ((card.kind === 'passive') !== (slot === 'passive')) return false;
+  if (card.kind === 'passive') {
+    if (from?.key === id) return false;
+    state.passive = id;
+    return true;
+  }
   if (card.kind === 'part') {
     if (from?.key === id || index !== -1 || slot !== card.slot) return false;
     state.loadout[slot].part = id;
@@ -191,8 +207,13 @@ export function swapsBack(state, id, { slot, index }) {
   return from && old && cardOf(old).slots.includes(from.slot) ? old : null;
 }
 
-/** Empties an ability space. Body parts can only be swapped. */
+/** Empties an ability space or the passive's. Body parts can only be swapped. */
 export function unequip(state, slot, index) {
+  if (slot === 'passive') {
+    if (!state.passive) return false;
+    state.passive = null;
+    return true;
+  }
   if (!state.loadout[slot].abilities[index]) return false;
   state.loadout[slot].abilities[index] = null;
   return true;

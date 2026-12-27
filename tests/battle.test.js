@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { EFFECTS } from '../data/effects.js';
 import { OPPONENTS } from '../data/opponents.js';
 import { RACES } from '../data/races.js';
-import { act, chooseMove, damageOf, fighters, foeFighter, foeLoadout, leaveBattle, startBattle, statsNow } from '../js/core/battle.js';
+import { act, chooseMove, damageOf, fighters, leaveBattle, startBattle, statsNow } from '../js/core/battle.js';
+import { foeFighter, foeLoadout } from '../js/core/fighter.js';
 import { cardOf, keyFor, raceOf } from '../js/core/copies.js';
 import { equip, newGame, setRace } from '../js/core/game.js';
 import { checkSave, load, SAVE_KEY, store } from '../js/core/save.js';
@@ -89,7 +90,7 @@ test('every effect does what its card says, for as long as it says', () => {
     s.battle.turn = 'you';
     s.battle.hp.you = 50;
     // Give the first ability this effect by using a card that has it.
-    const card = [...Object.values(OPPONENTS).flatMap((o) => Object.values(o.loadout).flat()), 'old-curse', 'tin-bell', 'cold-stare', 'grave-dirt', 'worm-bite'].map(cardOf).find((c) => c.effect?.[0] === type);
+    const card = [...OPPONENTS.flatMap((o) => Object.values(o.loadouts[0]).flat()), 'old-curse', 'tin-bell', 'cold-stare', 'grave-dirt', 'worm-bite'].map(cardOf).find((c) => c.effect?.[0] === type);
     const slot = card.slots[0];
     s.cards[keyFor(card.id, 'knight')] = 1;
     s.loadout[slot].abilities = [keyFor(card.id, 'knight'), null];
@@ -156,10 +157,10 @@ test('a win pays once, a loss pays 10 shards, giving up pays nothing', () => {
 });
 
 test('opponents have the promised number of cards for their race', () => {
-  for (const o of OPPONENTS) for (const race of Object.keys(RACES)) {
-    const keys = Object.values(foeLoadout(o, race)).flatMap((x) => [x.part, ...x.abilities]);
+  for (const o of OPPONENTS) for (const race of Object.keys(RACES)) for (const cards of o.loadouts) {
+    const keys = Object.values(foeLoadout(o, race, cards)).flatMap((x) => [x.part, ...x.abilities]);
     assert.equal(keys.filter((key) => raceOf(key) === race).length, o.attuned, `${o.id} ${race}`);
-    assert.ok(keys.every((key) => cardOf(key).rarity !== 'legendary'));
+    assert.ok(keys.every((key) => !['legendary', 'mythic'].includes(cardOf(key).rarity)));
   }
 });
 

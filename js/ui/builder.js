@@ -2,11 +2,13 @@
 // for each space that shows what would change before you equip.
 import { PART_MULTIPLIER, SLOTS } from '../../data/balance.js';
 import { RACES } from '../../data/races.js';
-import { SLOT_NAMES } from '../../data/theme.js';
-import { bestLoadout, equipBest, sameLoadout } from '../core/best.js';
+import { passiveShort, passiveText } from '../../data/effects.js';
+import { PLACE_NAMES, SLOT_NAMES } from '../../data/theme.js';
+import { bestBuild, equipBest, sameBuild } from '../core/best.js';
+import { healthScale } from '../core/levels.js';
 import { cardOf, raceOf } from '../core/copies.js';
-import { abilityPowerIn, equip, findEquipped, isMatched, partStats, totalStats, unequip } from '../core/game.js';
-import { RARITY_ORDER } from '../core/packs.js';
+import { abilityPowerIn, equip, findEquipped, isMatched, levelScale, partStats, passiveAt, totalStats, unequip } from '../core/game.js';
+import { oneIn, RARITY_ORDER } from '../core/packs.js';
 import { yourStrength } from '../core/strength.js';
 import { play } from '../audio.js';
 import { game } from '../store.js';
@@ -32,8 +34,8 @@ function cardButton(id, label, onClick) {
 let lastParts = null; // what the figure wore when it was last shown
 
 /** The player's figure. Tapping a limb opens the cards for it. */
-function figure(loadout) {
-  const body = bodyOf(loadout);
+function figure({ loadout, passive }) {
+  const body = bodyOf(loadout, 'Your', passive);
   body.addEventListener('click', (e) => {
     const slot = e.target.closest('.limb')?.dataset.slot;
     if (slot) openPicker(slot, -1);
@@ -44,21 +46,22 @@ function figure(loadout) {
   return body;
 }
 
-let undo = null; // the loadouts before and after a best button was last used
+let undo = null; // what was equipped before and after a best button was last used
 
 /** One tap for the best cards of the player's race or of any, and one to go back. */
-function bestBar({ race, loadout, cards }) {
+function bestBar({ race, loadout, passive, cards }) {
+  const now = { loadout, passive };
   const apply = (change) => {
     const done = game.commit(change);
     if (done) play('equip');
     return done;
   };
   const best = (raceFirst, label, done, kind) => {
-    const isBest = sameLoadout(bestLoadout(game.state, raceFirst), loadout);
+    const isBest = sameBuild(bestBuild(game.state, raceFirst), now);
     const b = button(isBest ? done : label, () => {
       undo = null;
       if (apply((s) => equipBest(s, raceFirst))) {
-        undo = { before: loadout, after: game.state.loadout };
+        undo = { before: now, after: { loadout: game.state.loadout, passive: game.state.passive } };
         window.dispatchEvent(new Event('render')); // to show the way back
       }
     }, `button ${kind}`);
@@ -66,15 +69,15 @@ function bestBar({ race, loadout, cards }) {
     return b;
   };
   // Only while nothing else has changed, and none of the old cards were sold.
-  const canUndo = undo && sameLoadout(undo.after, loadout) && SLOTS.every((s) => [undo.before[s].part, ...undo.before[s].abilities].every((key) => !key || cards[key]));
+  const canUndo = undo && sameBuild(undo.after, now) && [undo.before.passive, ...SLOTS.flatMap((s) => [undo.before.loadout[s].part, ...undo.before.loadout[s].abilities])].every((key) => !key || cards[key]);
   return el('div', 'actions actions--best',
-    ...(canUndo ? [button('Undo', () => apply((s) => void (s.loadout = structuredClone(undo.before))), 'button button--undo')] : []),
+    ...(canUndo ? [button('Undo', () => apply((s) => void Object.assign(s, structuredClone(undo.before))), 'button button--undo')] : []),
     best(true, `Equip best ${RACES[race].name}`, `Best ${RACES[race].name} equipped`, 'button--main'),
     best(false, 'Equip strongest overall', 'Strongest equipped', 'button--any'));
 }
 
 export function builder() {
-  const { cards, loadout, race } = game.state;
+  const { cards, loadout, passive, race, rival } = game.state;
   const rows = SLOTS.map((slot) => {
     const { part, abilities } = loadout[slot];
     const spaces = abilities.map((id, index) => {
@@ -83,25 +86,33 @@ export function builder() {
     });
     return el('div', 'loadout__row', el('h2', '', SLOT_NAMES[slot]), el('p', 'loadout__bonus', `Abilities here deal ×${PART_MULTIPLIER[cardOf(part).rarity]}`), cardButton(part, `Level ${cards[part]}`, () => openPicker(slot, -1)), ...spaces);
   });
-  const equipped = SLOTS.flatMap((s) => [loadout[s].part, ...loadout[s].abilities]).filter(Boolean);
+  const owned = Object.keys(cards).some((key) => cardOf(key).kind === 'passive');
+  const yourPassive = passive && passiveAt(cardOf(passive), cards[passive], isMatched(game.state, passive));
+  const always = el('div', 'loadout__row loadout__row--passive', el('h2', '', PLACE_NAMES.passive), el('p', 'loadout__bonus', 'Always on in battle'),
+    passive ? cardButton(passive, passiveShort(yourPassive), () => openPicker('passive', 0)) : button(owned ? 'Add passive' : 'No Mythic yet', () => openPicker('passive', 0), 'socket socket--mythic'),
+    el('p', 'loadout__about', passive ? passiveText(yourPassive) : 'Mythic cards go here: a permanent passive that heals you every turn, or one that raises all your damage.'));
+  const equipped = [passive, ...SLOTS.flatMap((s) => [loadout[s].part, ...loadout[s].abilities])].filter(Boolean);
+  const total = totalStats(SLOTS.map((s) => partStats(game.state, loadout[s].part)));
   const matched = equipped.filter((key) => isMatched(game.state, key)).length;
   return [
-    el('div', 'hero', figure(loadout), el('div', 'hero__side',
+    el('div', 'hero', figure(game.state), el('div', 'hero__side',
       ...(race ? [el('div', 'you', emblem(race), el('p', '', el('strong', '', RACES[race].name), el('span', '', `Strength ${yourStrength(game.state)}`)), button('Change', chooseRace, 'chip')),
         el('p', 'hero__text', `Beats ${RACES[RACES[race].beats].name}. Loses to ${RACES[losesTo(race)].name}.`),
         el('p', 'hero__text', `${matched} of ${equipped.length} equipped cards match.`)] : []),
-      statList(totalStats(SLOTS.map((s) => partStats(game.state, loadout[s].part)))))),
-    el('div', 'loadout', ...rows),
+      statList(rival ? { ...total, health: Math.round(total.health * healthScale(rival)) } : total))),
+    el('div', 'loadout', ...(owned ? [always, ...rows] : [...rows, always])),
     ...(race ? [bestBar(game.state)] : []),
   ];
 }
 
-/** index -1 is the body part, 0 and 1 are its ability spaces. */
+/** index -1 is the body part, 0 and 1 are its ability spaces. The passive is 'passive', 0. */
 function openPicker(slot, index) {
-  const isPart = index < 0;
-  const here = () => (isPart ? game.state.loadout[slot].part : game.state.loadout[slot].abilities[index]);
-  const fits = (c) => (isPart ? c.slot === slot : c.kind === 'ability' && c.slots.includes(slot));
-  const worth = (key) => (isPart ? RARITY_ORDER.indexOf(cardOf(key).rarity) * 1000 + Object.values(partStats(game.state, key)).reduce((a, b) => a + b) : abilityPowerIn(game.state, key, slot));
+  const isPart = index < 0, isPassive = slot === 'passive';
+  const what = isPassive ? 'passive' : isPart ? 'body part' : 'ability';
+  const strength = (key) => passiveAt(cardOf(key), game.state.cards[key], isMatched(game.state, key));
+  const here = () => (isPassive ? game.state.passive : isPart ? game.state.loadout[slot].part : game.state.loadout[slot].abilities[index]);
+  const fits = (c) => (isPassive ? c.kind === 'passive' : isPart ? c.slot === slot : c.kind === 'ability' && c.slots.includes(slot));
+  const worth = (key) => (isPassive ? levelScale(game.state.cards[key]) * (isMatched(game.state, key) ? 2 : 1) : isPart ? RARITY_ORDER.indexOf(cardOf(key).rarity) * 1000 + Object.values(partStats(game.state, key)).reduce((a, b) => a + b) : abilityPowerIn(game.state, key, slot));
   const ids = Object.keys(game.state.cards).filter((key) => fits(cardOf(key))).sort((a, b) => worth(b) - worth(a) || a.localeCompare(b));
   let picked = here() ?? ids[0];
   const grid = el('div', 'grid'), info = el('div', 'info'), actions = el('div', 'actions');
@@ -109,10 +120,11 @@ function openPicker(slot, index) {
     const now = findEquipped(game.state, id);
     if (id === here()) return 'Equipped';
     if (now?.key === id) return now.slot === slot ? 'Other space' : `On ${SLOT_NAMES[now.slot].toLowerCase()}`;
+    if (isPassive) return passiveShort(strength(id));
     return isPart ? `Level ${game.state.cards[id]}` : `Power ${abilityPowerIn(game.state, id, slot)}`;
   };
-  const dialog = el('dialog', 'full picker', el('h1', '', `${SLOT_NAMES[slot]} ${isPart ? 'part' : 'ability'}`), grid, info, actions);
-  dialog.setAttribute('aria-label', `Choose a ${isPart ? 'body part' : 'ability'} for ${SLOT_NAMES[slot].toLowerCase()}`);
+  const dialog = el('dialog', 'full picker', el('h1', '', isPassive ? 'Permanent passive' : `${SLOT_NAMES[slot]} ${isPart ? 'part' : 'ability'}`), grid, info, actions);
+  dialog.setAttribute('aria-label', isPassive ? 'Choose a permanent passive' : `Choose a ${what} for ${SLOT_NAMES[slot].toLowerCase()}`);
 
   const change = (action) => {
     if (!game.commit(action)) return;
@@ -121,7 +133,7 @@ function openPicker(slot, index) {
   };
   const show = () => {
     if (!picked) {
-      info.replaceChildren(el('p', 'info__status', 'You have no ability that fits here yet.'));
+      info.replaceChildren(el('p', 'info__status', isPassive ? `Only Mythic cards fit here. Each card has a chance of ${oneIn('standard', 'mythic')} in a Standard pack and ${oneIn('gilded', 'mythic')} in a Gilded pack.` : 'You have no ability that fits here yet.'));
       actions.replaceChildren(button('Back', () => dialog.close()));
       return;
     }

@@ -27,8 +27,8 @@ function simulate(type, cards, random) {
 const near = (count, total, p, what) => assert.ok(Math.abs(count - total * p) <= 5 * Math.sqrt(total * p * (1 - p)), `${what}: ${count} of ${total}, expected ${total * p}`);
 
 test('published odds are exact', () => {
-  assert.deepEqual(oddsFor('standard'), { common: 0.65, uncommon: 0.25, rare: 0.085, epic: 0.014, legendary: 0.001 });
-  assert.deepEqual(oddsFor('gilded'), { common: 0, uncommon: 0.7, rare: 0.22, epic: 0.07, legendary: 0.01 });
+  assert.deepEqual(oddsFor('standard'), { common: 0.6499, uncommon: 0.25, rare: 0.085, epic: 0.014, legendary: 0.001, mythic: 0.0001 });
+  assert.deepEqual(oddsFor('gilded'), { common: 0, uncommon: 0.699, rare: 0.22, epic: 0.07, legendary: 0.01, mythic: 0.001 });
   for (const t of Object.keys(PACK_TYPES)) assert.ok(Math.abs(Object.values(oddsFor(t)).reduce((a, b) => a + b) - 1) < 1e-12, t);
 });
 
@@ -62,9 +62,9 @@ test('no hidden luck: long dry spells and collection size change nothing', () =>
   near(after.epics, after.opened, oddsFor('standard').epic, 'Epics after 15 packs without one');
 });
 
-test('a pack can be all Commons, or hold several Legendaries', () => {
+test('a pack can be all Commons, or hold several Mythics', () => {
   assert.ok(rollPack('standard', () => 0.9999).every((id) => cardOf(id).rarity === 'common'));
-  assert.ok(rollPack('standard', () => 0).every((id) => cardOf(id).rarity === 'legendary'));
+  assert.ok(rollPack('standard', () => 0).every((id) => cardOf(id).rarity === 'mythic'));
 });
 
 test('only test mode can choose rarities', () => {

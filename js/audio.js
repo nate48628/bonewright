@@ -144,6 +144,17 @@ const SOUNDS = {
     [146.8, 220, 293.7, 370, 440].forEach((f) => tone(f, { at: 0.05, hold: 3.6, attack: 0.25, peak: 0.09, type: 'sawtooth' }));
     [587, 740, 880, 1175, 1480, 1760].forEach((f, i) => bell(f, 0.2 + i * 0.16, 0.18, 2.8));
   },
+  // One deep bell in the dark, then a rise that ends in a choir over it.
+  toll: () => { bell(98, 0, 0.5, 4.5); tone(49, { hold: 3, peak: 0.5, to: 46 }); },
+  mythicRise: () => { [73.4, 110, 146.8, 174.6].forEach((f) => tone(f, { hold: 2.3, attack: 1.5, peak: 0.12, type: 'sawtooth', to: f * 2 })); hiss({ hold: 1.9, attack: 1.7, peak: 0.26, from: 160, to: 8000 }); },
+  mythic: () => {
+    tone(55, { hold: 3.6, peak: 0.8, to: 27 });
+    hiss({ hold: 2, peak: 0.45, from: 7000, to: 160 });
+    bell(98, 0, 0.42, 5);
+    [146.8, 174.6, 220, 293.7, 349.2, 440].forEach((f) => tone(f, { at: 0.08, hold: 5, attack: 0.4, peak: 0.085, type: 'sawtooth' }));
+    [587, 698, 880, 1175, 1397, 1760, 2349].forEach((f, i) => bell(f, 0.5 + i * 0.19, 0.16, 3.4));
+  },
+  levelUp: () => { [262, 330, 392, 523, 659, 784].forEach((f, i) => bell(f, i * 0.1, 0.16, 2)); [131, 196, 262].forEach((f) => tone(f, { at: 0.55, hold: 2, attack: 0.1, peak: 0.1, type: 'sawtooth' })); },
   equip: () => { hiss({ hold: 0.06, peak: 0.6, from: 1400 }); tone(294, { hold: 0.16, peak: 0.26, type: 'square', to: 220 }); },
   strike: () => { hiss({ hold: 0.14, peak: 0.95, from: 2400, to: 400 }); tone(380, { hold: 0.09, peak: 0.3, to: 120 }); tone(140, { hold: 0.16, peak: 0.45, to: 55 }); },
   hurt: () => { hiss({ hold: 0.18, peak: 0.85, from: 1300, to: 260 }); tone(260, { hold: 0.14, peak: 0.35, to: 90 }); tone(90, { hold: 0.24, peak: 0.6, to: 40 }); },

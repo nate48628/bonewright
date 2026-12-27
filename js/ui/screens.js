@@ -5,7 +5,8 @@ import { PACK_TYPES } from '../../data/odds.js';
 import { OPPONENTS } from '../../data/opponents.js';
 import { RACES } from '../../data/races.js';
 import { RARITIES, SHOP_LINES, SLOT_NAMES } from '../../data/theme.js';
-import { foeFighter, foeLoadout } from '../core/battle.js';
+import { foeFighter, foeLoadout } from '../core/fighter.js';
+import { beatenWith, foeBuild, healthScale, rewardOf } from '../core/levels.js';
 import { foeStrength, yourStrength } from '../core/strength.js';
 import { cardOf, keyFor, raceOf } from '../core/copies.js';
 import { canSell, payment, powerAt, sellPrice } from '../core/game.js';
@@ -19,6 +20,7 @@ import { button, openPanel } from './dom.js';
 import { prizeText, shardText } from './prize.js';
 import { showPortrait } from './portrait.js';
 import { createPack } from './pack.js';
+import { levelButton, racesBeaten } from './progress.js';
 import { openOdds, openSettings } from './panels.js';
 
 const line = SHOP_LINES[Math.floor(Math.random() * SHOP_LINES.length)];
@@ -82,13 +84,13 @@ export function packsScreen({ onOpen }) {
 
 // ---------- collection ----------
 const filter = { rarity: 'all', kind: 'all', race: 'all' };
-const KINDS = [['all', 'All'], ...SLOTS.map((s) => [s, SLOT_NAMES[s]]), ['ability', 'Abilities']];
+const KINDS = [['all', 'All'], ...SLOTS.map((s) => [s, SLOT_NAMES[s]]), ['ability', 'Abilities'], ['passive', 'Passive']];
 let selling = null; // the copies picked for sale, or null outside sell mode
 const rerender = () => window.dispatchEvent(new Event('render'));
 
 export function collectionScreen() {
   const { cards, found } = game.state;
-  const shown = CARDS.filter((c) => (filter.rarity === 'all' || c.rarity === filter.rarity) && (filter.kind === 'all' || (filter.kind === 'ability' ? c.kind === 'ability' : c.slot === filter.kind)));
+  const shown = CARDS.filter((c) => (filter.rarity === 'all' || c.rarity === filter.rarity) && (filter.kind === 'all' || [c.kind, c.slot].includes(filter.kind)));
   const races = filter.race === 'all' ? Object.keys(RACES) : [filter.race];
   // One cell for each copy you have. A card with none keeps one empty cell.
   const cells = shown.flatMap((c) => {
@@ -181,37 +183,39 @@ let foe = OPPONENTS[0];
 const ANY_RACE = Object.keys(RACES)[0];
 
 function openLoadout() {
-  const loadout = foeLoadout(foe, ANY_RACE);
+  const { cards, cardLevel } = foeBuild(foe, game.state.rival), loadout = foeLoadout(foe, ANY_RACE, cards);
   const row = (slot) => el('div', 'loadout__row', el('h2', '', SLOT_NAMES[slot]), ...[loadout[slot].part, ...loadout[slot].abilities].map((key) => {
     const card = cardOf(key), matched = raceOf(key) === ANY_RACE;
-    return el('div', 'thumb', createCard(card, 'thumb', { level: foe.cardLevel }), el('span', 'thumb__level', card.kind === 'part' ? rarityOf(card).name : `Power ${powerAt(card, foe.cardLevel, matched)}`));
+    return el('div', 'thumb', createCard(card, 'thumb', { level: cardLevel }), el('span', 'thumb__level', card.kind === 'part' ? rarityOf(card).name : `Power ${powerAt(card, cardLevel, matched)}`));
   }));
-  openPanel(`${foe.name}'s cards`, el('div', 'panel__scroll loadout--foe', el('p', '', `All level ${foe.cardLevel}. ${foe.attuned} of them match ${foe.name}’s race, whichever it turns out to be, and are ${Math.round((ATTUNED - 1) * 100)}% stronger.`), ...SLOTS.map(row)));
+  openPanel(`${foe.name}'s cards`, el('div', 'panel__scroll loadout--foe', el('p', '', `All level ${cardLevel}. ${foe.attuned} of them match ${foe.name}’s race, whichever it turns out to be, and are ${Math.round((ATTUNED - 1) * 100)}% stronger.`), ...SLOTS.map(row)));
 }
 
 export function battleScreen({ onFight }) {
   const title = el('div', 'foe__title'), stage = el('div', 'foe__stage'), info = el('div', 'foe__info');
+  const races = Object.keys(RACES).length, { rival, level } = game.state;
   const faces = OPPONENTS.map((o) => {
     const img = el('img');
     img.src = `art/foe-${o.appearance.art}-face.webp`;
     img.alt = '';
     img.draggable = false;
-    const b = button([img, el('span', '', String(o.level))], () => {
+    const done = beatenWith(game.state, o.id).length;
+    const b = button([img, el('span', done === races ? 'is-done' : '', `${done}/${races}`)], () => {
       foe = o;
       show();
     }, 'face');
-    b.setAttribute('aria-label', `${o.name}, level ${o.level}`);
+    b.setAttribute('aria-label', `${o.name}, beaten with ${done} of ${races} races`);
     return b;
   });
   const show = () => {
     faces.forEach((b, i) => b.setAttribute('aria-pressed', OPPONENTS[i] === foe));
-    const wins = game.state.wins[foe.id];
-    stage.replaceChildren(showPortrait(foe.appearance), title, bodyOf(foeLoadout(foe, ANY_RACE), `${foe.name}’s`));
-    title.replaceChildren(el('h1', '', foe.name), el('p', '', `Level ${foe.level}, unknown race${wins ? `, beaten ${wins}×` : ''}`));
+    const wins = game.state.wins[foe.id], build = foeBuild(foe, rival), { stats } = foeFighter(foe, ANY_RACE, build);
+    stage.replaceChildren(showPortrait(foe.appearance), title, bodyOf(foeLoadout(foe, ANY_RACE, build.cards), `${foe.name}’s`), levelButton());
+    title.replaceChildren(el('h1', '', foe.name), el('p', '', `Unknown race${wins ? `, beaten ${wins}×` : ''}`), racesBeaten(foe));
     info.replaceChildren(
-      statList(foeFighter(foe, ANY_RACE).stats),
-      el('p', 'foe__strength', 'Average strength ', el('b', '', String(foeStrength(foe))), ...(game.state.race ? [' · Yours ', el('b', '', String(yourStrength(game.state)))] : [])),
-      el('p', 'foe__reward', `Win: ${prizeText(foe.reward)}`),
+      statList({ ...stats, health: Math.round(stats.health * healthScale(rival)) }),
+      el('p', 'foe__strength', 'Average strength ', el('b', '', String(foeStrength(foe, build))), ...(game.state.race ? [' · Yours ', el('b', '', String(yourStrength(game.state)))] : [])),
+      el('p', 'foe__reward', `Win: ${prizeText(rewardOf(foe, level))}`),
     );
   };
   show();
