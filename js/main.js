@@ -11,7 +11,7 @@ import { Reveal } from './ui/reveal.js';
 import { battleScreen, characterScreen, collectionScreen, packsScreen } from './ui/screens.js';
 
 const TABS = [
-  { id: 'packs', name: 'Packs', icon: 'M5 3h14v4H5zM5 8.5h14V21H5zM12 11.5l2.6 3.2L12 18l-2.6-3.3z', screen: () => packsScreen({ onOpen: (type) => reveal.startTear(type) }) },
+  { id: 'packs', name: 'Packs', icon: 'M5 3h14v4H5zM5 8.5h14V21H5zM12 11.5l2.6 3.2L12 18l-2.6-3.3z', screen: () => packsScreen({ onOpen: (type, count) => reveal.startTear(type, count) }) },
   { id: 'character', name: 'Character', icon: 'M12 2c4.500 0 7 3 7 7.500V15l-3 2v5H8v-5l-3-2V9.500C5 5 7.500 2 12 2zM8 10v2.500h3V10zM13 10v2.500h3V10z', screen: characterScreen },
   { id: 'battle', name: 'Battle', icon: 'M3 2l4 1 7.500 9-2 2L3.500 6zM21 2l-4 1L5.500 16.500l-2-1-1.500 1.500L4 19l-1 2 1 1 2-1 2 2 1.500-1.500-1-2L20.500 6zM15.500 14.500l1.500-1.500 4.500 5 .5 4-4-.5z', screen: () => battleScreen({ onFight: (foe) => fight.start(foe) }) },
   { id: 'collection', name: 'Collection', icon: 'M3 3h5.500v7.500H3zM10 3h5.500v7.500H10zM17 3h4v7.500h-4zM3 12.500h5.500V21H3zM10 12.500h5.500V21H10zM17 12.500h4V21h-4z', screen: collectionScreen },

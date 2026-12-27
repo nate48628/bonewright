@@ -25,6 +25,23 @@ test('closing in the middle of a reveal keeps the same cards and place', () => {
   assert.equal(state.reveal.next, 4);
 });
 
+test('several packs opened together are kept too, and a pack from an older save still opens', () => {
+  const s = newGame();
+  s.packs.gilded = 12;
+  openPack(s, 'gilded', { count: 12 });
+  s.reveal.next = 31;
+  assert.deepEqual(checkSave(structuredClone(s)), s);
+  for (const spoil of [(r) => r.cards.pop(), (r) => (r.packs = 11), (r) => (r.packs = 0), (r) => (r.cards[3].pack = 13), (r) => (r.next = 61)]) {
+    const bad = structuredClone(s);
+    spoil(bad.reveal);
+    assert.throws(() => checkSave(bad));
+  }
+  const old = played(), kept = structuredClone(old);
+  delete old.reveal.packs;
+  for (const c of old.reveal.cards) delete c.pack;
+  assert.deepEqual(checkSave(old), kept);
+});
+
 test('the first visit starts a new game', () => assert.deepEqual(load(memoryStorage(), SAVE_KEY).state, newGame()));
 
 test('a damaged save is set aside, not deleted', () => {

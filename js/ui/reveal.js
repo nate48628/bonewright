@@ -1,4 +1,5 @@
-// Opening a pack: tear, flip each card from lowest to highest, summary.
+// Opening a pack, or several together: tear, flip each card from lowest to highest,
+// summary.
 // The cards are rolled and saved in one step before the first animation, and
 // the place in the pack is saved at every flip.
 import { RACES } from '../../data/races.js';
@@ -7,6 +8,7 @@ import { PACK_TYPES } from '../../data/odds.js';
 import { cardOf, raceOf } from '../core/copies.js';
 import { equip, isMatched, openPack, payment, RECORDED } from '../core/game.js';
 import { buzz, hush, play, playMusic } from '../audio.js';
+import { RARITIES } from '../../data/theme.js';
 import { settings, setSetting } from '../settings.js';
 import { shareLegend } from '../share.js';
 import { game } from '../store.js';
@@ -16,6 +18,7 @@ import { button, toast } from './dom.js';
 import { FocusCard } from './focus-card.js';
 import { paintRays } from './foil.js';
 import { createPack, lightPack } from './pack.js';
+import { createPile } from './pile.js';
 import { quality } from './quality.js';
 
 // Milliseconds. build: suspense before the flip. rest: how long the finished
@@ -52,6 +55,7 @@ export class Reveal {
     }, 'chip');
     this.info = el('div', 'info');
     this.actions = el('div', 'actions');
+    this.ahead = button('Skip ahead', () => this.skipAhead());
     this.body = el('div', 'reveal__body');
     this.node = el('section', 'reveal', el('header', 'reveal__top', this.count, this.skipButton, this.soundButton), this.body, this.info, this.actions);
     this.node.setAttribute('aria-label', 'Opening a pack');
@@ -67,6 +71,7 @@ export class Reveal {
     document.getElementById('shell').inert = true;
     if (!this.node.isConnected) document.querySelector('.app').append(this.node);
     this.auto = false;
+    this.jump = null;
     this.renderTop();
   }
 
@@ -88,6 +93,7 @@ export class Reveal {
   // ---------- timing helpers: a tap ends whatever is playing ----------
   hurry() {
     this.hurried = true;
+    this.pile?.settle();
     for (const stop of [...this.running]) stop();
   }
   wait(ms) {
@@ -121,6 +127,12 @@ export class Reveal {
    * is tapping quickly.
    */
   place(left, middle, right) {
+    // While many cards turn by themselves, one button stays where it is: a new one
+    // for each card would make quick taps miss.
+    if (this.auto && game.state.reveal.packs > 1) {
+      if (this.actions.lastChild === this.ahead) return;
+      [left, middle, right] = [null, null, this.ahead];
+    }
     this.actions.classList.add('actions--places');
     this.actions.replaceChildren(...[left, middle, right].map((b) => b ?? el('span')));
   }
@@ -130,25 +142,32 @@ export class Reveal {
   }
 
   // ---------- 1. tear ----------
-  startTear(type) {
+  startTear(type, many = 1) {
     this.open();
     this.phase = 'tear';
     this.type = type;
-    this.count.textContent = PACK_TYPES[type].name;
-    const pack = createPack(type);
-    const top = pack.querySelector('.pack__top'), rest = pack.querySelector('.pack__rest');
-    const area = el('div', 'tear', el('div', 'tear__glow'), pack);
+    this.many = many;
+    this.pile = many > 1 ? createPile(type, many) : null;
+    this.count.textContent = many > 1 ? `${(many * PACK_TYPES[type].size).toLocaleString()} cards` : PACK_TYPES[type].name;
+    const packs = this.pile?.packs ?? [createPack(type)];
+    const [pack] = packs, tops = packs.map((p) => p.querySelector('.pack__top'));
+    const area = el('div', 'tear', el('div', 'tear__glow'), this.pile?.node ?? pack);
     this.body.replaceChildren(area);
     const light = lightPack(pack);
-    this.info.replaceChildren(el('p', 'info__status', 'Swipe across the top to tear it open.'));
-    this.row(button('Back', () => this.close()), button('Tear open', () => this.finishTear(top, rest, 1), 'button button--main'));
+    this.info.replaceChildren(el('p', 'info__status', `Swipe across the top to tear ${many > 1 ? 'them all' : 'it'} open.`));
+    this.row(button('Back', () => this.close()), button(many > 1 ? 'Tear all open' : 'Tear open', () => this.finishTear(packs, 1), 'button button--main'));
+    if (settings.skipAnimations || settings.lowEffects) this.pile?.settle();
+    else this.pile?.start();
     let from = null, progress = 0, side = 1;
     const place = () => {
-      top.style.transformOrigin = side > 0 ? '100% 100%' : '0% 100%';
-      top.style.transform = `translateY(${-progress * 14}px) rotate(${side * progress * 13}deg)`;
+      for (const top of tops) {
+        top.style.transformOrigin = side > 0 ? '100% 100%' : '0% 100%';
+        top.style.transform = `translateY(${-progress * 14}px) rotate(${side * progress * 13}deg)`;
+      }
     };
     area.addEventListener('pointerdown', (e) => {
       if (this.phase !== 'tear') return;
+      this.pile?.settle();
       from = e.clientX;
       area.setPointerCapture(e.pointerId);
     });
@@ -159,13 +178,13 @@ export class Reveal {
       side = moved < 0 ? -1 : 1;
       progress = Math.min(1, Math.abs(moved) / (pack.clientWidth * 0.8));
       place();
-      if (progress === 1) this.finishTear(top, rest, side);
+      if (progress === 1) this.finishTear(packs, side);
     });
     const release = () => {
       light(null);
       from = null;
       if (this.phase !== 'tear') return;
-      if (progress > 0.55) this.finishTear(top, rest, side);
+      if (progress > 0.55) this.finishTear(packs, side);
       else {
         progress = 0;
         place();
@@ -175,26 +194,38 @@ export class Reveal {
     area.addEventListener('pointercancel', release);
   }
 
-  async finishTear(top, rest, side) {
+  async finishTear(packs, side) {
     if (this.phase !== 'tear') return;
     this.phase = 'busy';
+    this.pile?.settle();
     // Rolled, added to the collection and saved here, before anything is shown.
-    const options = game.testMode && game.testRoll ? { roll: game.testRoll } : {};
+    const options = { count: this.many, ...(game.testMode && game.testRoll ? { roll: game.testRoll } : {}) };
     if (!game.commit((s) => openPack(s, this.type, options))) {
       this.close();
       return;
     }
     this.hurried = false;
-    play(settings.skipAnimations ? 'tearQuick' : 'tear');
+    play(settings.skipAnimations ? 'tearQuick' : this.pile ? 'tearAll' : 'tear');
     buzz(settings.skipAnimations ? 40 : [30, 40, 40, 30, 90]);
     this.info.replaceChildren();
     this.row();
     const ms = settings.skipAnimations ? 120 : 420;
-    await Promise.all([
-      // The strip peels away with the sound, then comes off.
-      this.animate(top, [{ transform: top.style.transform || 'none', opacity: 1 }, { transform: `translateY(-26px) rotate(${side * 24}deg)`, opacity: 1, offset: 0.6 }, { transform: `translate(${side * 160}px, -260px) rotate(${side * 70}deg)`, opacity: 0 }], { duration: ms, fill: 'forwards' }),
-      this.animate(rest, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(30%) scale(.9)', opacity: 0 }], { duration: ms * 0.4, delay: ms * 0.6, fill: 'forwards' }),
-    ]);
+    const all = packs.flatMap((pack, i) => {
+      const top = pack.querySelector('.pack__top'), rest = pack.querySelector('.pack__rest');
+      // In a pile each follows the one in front of it, and flies its own way.
+      const delay = settings.skipAnimations ? 0 : i * 45, far = side * (160 - i * 34);
+      return [
+        // The strip peels away with the sound, then comes off.
+        this.animate(top, [{ transform: top.style.transform || 'none', opacity: 1 }, { transform: `translateY(-26px) rotate(${side * 24}deg)`, opacity: 1, offset: 0.6 }, { transform: `translate(${far}px, -260px) rotate(${side * (70 + i * 40)}deg)`, opacity: 0 }], { duration: ms, delay, fill: 'forwards' }),
+        this.animate(rest, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(30%) scale(.9)', opacity: 0 }], { duration: ms * 0.4, delay: delay + ms * 0.6, fill: 'forwards' }),
+      ];
+    });
+    if (this.pile) {
+      const end = settings.skipAnimations ? ms : ms + (packs.length - 1) * 45;
+      all.push(this.animate(this.pile.total, [{ transform: 'none', opacity: 1 }, { transform: 'none', opacity: 1, offset: 0.4 }, { transform: 'translateY(-60%) scale(1.8)', opacity: 0 }], { duration: end, easing: 'ease-in', fill: 'forwards' }));
+    }
+    await Promise.all(all);
+    this.pile = null;
     this.resume();
   }
 
@@ -202,6 +233,11 @@ export class Reveal {
   resume() {
     this.open();
     this.showNext();
+  }
+
+  /** How long things take under Flip all: shorter with many cards, 1 for one pack. */
+  get pace() {
+    return Math.min(1, 10 / game.state.reveal.cards.length);
   }
 
   showNext() {
@@ -218,8 +254,9 @@ export class Reveal {
     const back = el('div', `back back--${rarity.id}`, el('div', 'back__glow'), el('div', 'back__face'));
     this.focus.showOther(back);
     this.focus.node.style.setProperty('--rarity', rarity.color);
-    this.info.replaceChildren(el('p', 'info__status', rarity.id === 'mythic' ? 'Something is awake. Tap to reveal.' : isBig(rarity.id) ? 'Something stirs. Tap to reveal.' : 'Tap the card to flip it.'));
     if (isBig(rarity.id)) this.auto = false;
+    // Under Flip all the last result stays until the next, or the text would flicker.
+    if (!this.auto) this.info.replaceChildren(el('p', 'info__status', rarity.id === 'mythic' ? 'Something is awake. Tap to reveal.' : isBig(rarity.id) ? 'Something stirs. Tap to reveal.' : 'Tap the card to flip it.'));
     this.place(
       button('Flip all', () => {
         this.auto = !isBig(rarity.id);
@@ -252,7 +289,7 @@ export class Reveal {
     if (id === 'legendary') await this.buildLegendary(pace.build);
     if (id === 'mythic') await this.buildMythic(pace.build);
 
-    const half = this.hurried ? 60 : (this.auto ? 160 : pace.flip) / 2;
+    const half = this.hurried ? 60 : (this.auto ? 80 + 80 * this.pace : pace.flip) / 2;
     await holder.animate([{ transform: 'perspective(900px) rotateY(0)' }, { transform: 'perspective(900px) rotateY(90deg)' }], { duration: half, easing: 'ease-in' }).finished;
     this.focus.show(this.card, lookOf(game.state, this.result.id, this.result.level), { calm: true });
     play(id);
@@ -268,9 +305,21 @@ export class Reveal {
     // The rays and darkness cost a lot to draw, so they leave once the card lands.
     if (isBig(id)) for (const node of [this.rays, this.dark]) this.animate(node, [{ opacity: getComputedStyle(node).opacity }, { opacity: 0 }], { duration: 900 });
     if (this.auto) {
-      await this.wait(330);
-      if (this.auto && this.phase === 'face') this.showNext();
+      await this.wait(110 + 220 * this.pace);
+      if (!this.auto || this.phase !== 'face') return;
+      const to = this.jump;
+      this.jump = null;
+      if (to !== null) game.commit((s) => void (s.reveal.next = to));
+      this.showNext();
     }
+  }
+
+  /** From Flip all with many packs, straight to the first Epic or better, or the end. */
+  skipAhead() {
+    const { cards, next } = game.state.reveal;
+    const big = cards.findIndex((c, i) => i >= next && isBig(cardOf(c.id).rarity));
+    this.jump = big < 0 ? cards.length : big;
+    this.hurry();
   }
 
   async buildRare(ms) {
@@ -361,7 +410,7 @@ export class Reveal {
     const { id } = result;
     const status = result.isNew ? `New ${RACES[raceOf(id)].name} card${isMatched(game.state, id) ? ', matches your race' : ''}` : `Duplicate: ${result.raised ? `now level ${result.level}` : `already level ${MAX_LEVEL}`}, sold for ${result.shards.toLocaleString()} shards`;
     if (result.shards) play('shards');
-    const pull = RECORDED.includes(card.rarity) ? game.state.legends.find((l) => l.id === id && l.pack === game.state.reveal.pack) : null;
+    const pull = RECORDED.includes(card.rarity) ? game.state.legends.find((l) => l.id === id && l.pack === result.pack) : null;
     const { equipped, node } = comparison(game.state, id);
     this.info.replaceChildren(el('p', `info__status ${result.isNew ? 'is-new' : ''}`, status), node);
     const last = this.index + 1 === game.state.reveal.cards.length;
@@ -388,24 +437,54 @@ export class Reveal {
     this.phase = 'summary';
     this.focus.clear();
     const { reveal } = game.state;
-    this.count.textContent = `Pack ${reveal.pack}`;
+    this.count.textContent = reveal.packs > 1 ? `Packs ${reveal.pack} to ${reveal.pack + reveal.packs - 1}` : `Pack ${reveal.pack}`;
     const best = [...reveal.cards].reverse();
-    const grid = el('div', 'summary', ...best.map((r) => {
-      const card = cardOf(r.id);
-      const cell = el('div', 'summary__cell', createCard(card, 'thumb', lookOf(game.state, r.id, r.level)), el('span', r.isNew ? 'is-new' : '', this.outcome(r)));
-      return cell;
-    }));
+    const grid = el('div', 'summary');
+    // Many packs can mean hundreds of cards: each is only built as it comes near.
+    const near = new IntersectionObserver((entries) => {
+      for (const { isIntersecting, target } of entries) {
+        if (!isIntersecting) continue;
+        near.unobserve(target);
+        const { result: r } = target;
+        target.append(createCard(cardOf(r.id), 'thumb', lookOf(game.state, r.id, r.level)));
+      }
+    }, { root: grid, rootMargin: '300px 0px' });
+    for (const r of best) {
+      const place = el('div', 'summary__card');
+      place.result = r;
+      grid.append(el('div', 'summary__cell', place, el('span', r.isNew ? 'is-new' : '', this.outcome(r))));
+      near.observe(place);
+    }
     this.body.replaceChildren(grid);
     const fresh = reveal.cards.filter((c) => c.isNew).length;
     const shards = reveal.cards.reduce((a, c) => a + c.shards, 0);
     const ups = reveal.cards.filter((c) => c.raised).length;
-    this.info.replaceChildren(el('p', 'info__status', [fresh && `${fresh} new`, ups && `${ups} upgraded`, shards && `+${shards.toLocaleString()} shards`].filter(Boolean).join(', ')));
+    this.info.replaceChildren(el('p', 'info__status', [fresh && `${fresh.toLocaleString()} new`, ups && `${ups.toLocaleString()} upgraded`, shards && `+${shards.toLocaleString()} shards`].filter(Boolean).join(', ')));
+    if (reveal.packs > 1) {
+      this.info.append(el('p', 'tally', ...RARITIES.map((r) => [r, reveal.cards.filter((c) => cardOf(c.id).rarity === r.id).length]).filter(([, n]) => n).reverse().map(([r, n]) => {
+        const node = el('span', '', rarityIcon(r), n.toLocaleString());
+        node.style.setProperty('--rarity', r.color);
+        node.setAttribute('aria-label', `${n} ${r.name}`);
+        return node;
+      })));
+    }
     const finish = () => game.commit((s) => void (s.reveal = null));
+    // Somebody tapping quickly through the cards must not buy another pack, or miss this.
+    const show = (...buttons) => {
+      this.row(...buttons);
+      for (const b of buttons) b.disabled = true;
+      setTimeout(() => buttons.forEach((b) => (b.disabled = false)), 700);
+    };
     // Another of the same if possible, or else a free one.
     const next = payment(game.state, reveal.type) ? reveal.type : 'standard';
-    const paid = payment(game.state, next);
-    this.row(
-      button('Done', () => finish() && this.close()),
+    const paid = payment(game.state, next), left = game.state.packs[next];
+    const done = button('Done', () => finish() && this.close());
+    if (paid === 'owned' && left > 1) {
+      show(done, button('Open one', () => finish() && this.startTear(next)), button(`Open all ${left.toLocaleString()}`, () => finish() && this.startTear(next, left), 'button button--main'));
+      return;
+    }
+    show(
+      done,
       button(next !== reveal.type ? 'Open a free pack' : paid === 'shards' ? `Another for ${PACK_TYPES[next].price} shards` : `Open another (${paid === 'free' ? 'free' : game.state.packs[next]})`, () => finish() && this.startTear(next), 'button button--main'),
     );
   }

@@ -68,7 +68,7 @@ below 45 fps on a large card, the game drops some effects for that visit.
 ## Saving
 
 The game is kept in the browser's local storage. A pack is rolled, added to the
-collection and saved in one step before its first animation, so closing the game
+collection and saved in one step before its first card is shown, so closing the game
 never loses or rerolls a card: reopening it continues at the next unflipped card.
 
 ## Odds
@@ -82,6 +82,13 @@ can choose a rarity.
 
 Standard packs are free and hold 10 cards. Gilded packs cost 200 shards and hold 5,
 with better odds and no Commons. New players start with 200 shards.
+
+**Open all** opens every Gilded pack that is owned at once. The packs land on a pile
+while a number counts them, and one swipe tears them all. Each is still rolled by itself,
+with the same odds, and the cards of all of them are shown in one order, from the lowest
+rarity to the highest. **Flip all** goes faster the more cards there are and stops at each
+Epic or better. **Skip ahead** goes straight to the first of those, and everything skipped
+is in the list at the end. Closing the game half-way loses nothing.
 
 The rarest cards are Mythic: 1 in 10,000 cards in a Standard pack and 1 in 1,000 in a
 Gilded one. They are neither body parts nor abilities, see **Passives** below.
@@ -162,7 +169,9 @@ any race on that level, and only the match-up changes.
 
 `js/core/battle.js` holds the rules, and nothing in them is random. The faster side
 goes first each round, and the player wins ties. A turn uses one ability that is
-ready, or the basic attack.
+ready, or the basic attack. Abilities that lower speed can change who is faster, and
+then the side that went last in one round goes first in the next: two turns in a row, but
+never more, and still one turn each per round. It works the same for both sides.
 
     damage = power × part multiplier × race × (1 + attack / 100) × 100 / (100 + defense)
              × damage passive

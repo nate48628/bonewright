@@ -103,7 +103,7 @@ function ripSamples(rate, seconds) {
   for (let i = 0; i < out.length; i++) out[i] /= peak;
   return out;
 }
-function rip(seconds, peak) {
+function rip(seconds, peak, at = 0) {
   const samples = ripSamples(ctx.sampleRate, seconds);
   const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
   buffer.copyToChannel(samples, 0);
@@ -122,7 +122,7 @@ function rip(seconds, peak) {
   s.buffer = buffer;
   g.gain.value = peak;
   s.connect(filter('highpass', 1200)).connect(filter('peaking', 4600, 0.6, 4)).connect(top).connect(g).connect(out);
-  s.start();
+  s.start(ctx.currentTime + at);
 }
 
 const bell = (f, at, peak, hold) => [1, 2.01, 2.76, 5.4].forEach((k, i) => tone(f * k, { at, peak: peak / (i + 1), hold: hold / (i * 0.6 + 1) }));
@@ -131,6 +131,10 @@ const SOUNDS = {
   tap: () => hiss({ hold: 0.03, peak: 0.12, from: 3000 }),
   tear: () => rip(0.25, 0.17),
   tearQuick: () => rip(0.15, 0.17),
+  tearAll: () => [0.17, 0.14, 0.11].forEach((peak, i) => rip(0.25, peak, i * 0.1)),
+  // Packs landing on a pile: higher with each, from 0 to 1, then the last one.
+  stack: (t) => { hiss({ hold: 0.05, peak: 0.32, from: 900 + 900 * t, to: 500 }); tone(196 * 2 ** (t * 1.3), { hold: 0.16, peak: 0.1, type: 'triangle' }); },
+  stacked: () => { tone(98, { hold: 0.5, peak: 0.45, to: 52 }); [523, 659, 784, 1047].forEach((f, i) => bell(f, 0.03 + i * 0.05, 0.1, 1.1)); },
   common: () => hiss({ hold: 0.07, peak: 0.6, from: 1500, to: 700 }),
   uncommon: () => { hiss({ hold: 0.07, peak: 0.26, from: 1800, to: 800 }); tone(660, { hold: 0.18, peak: 0.08, type: 'triangle' }); },
   rare: () => { hiss({ hold: 0.1, peak: 0.25, from: 2600, to: 900 }); [587, 880, 1175].forEach((f, i) => bell(f, i * 0.08, 0.13, 0.9)); },
@@ -176,9 +180,9 @@ const SOUNDS = {
   shards: () => [1318, 1760, 2093].forEach((f, i) => bell(f, i * 0.05, 0.08, 0.4)),
 };
 
-export function play(name) {
+export function play(name, ...how) {
   if (!settings.sound || ctx?.state !== 'running') return;
-  SOUNDS[name]();
+  SOUNDS[name](...how);
 }
 
 /** Extra feedback only. iPhones do not support it. */

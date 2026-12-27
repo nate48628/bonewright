@@ -8,7 +8,7 @@ import { PACK_TYPES } from '../data/odds.js';
 import { OPPONENTS } from '../data/opponents.js';
 import { RACES } from '../data/races.js';
 import { checkSave } from '../js/core/save.js';
-import { RARITY_ORDER } from '../js/core/packs.js';
+import { RARITY_ORDER, rollPack } from '../js/core/packs.js';
 import { seeded } from './helpers.js';
 
 const k = (id, race = 'knight') => keyFor(id, race);
@@ -84,6 +84,41 @@ test('opening adds all 10 cards at once, lowest rarity first', () => {
   assert.deepEqual(s.legends, [{ id: ids[0], pack: 1, date: '2026-12-27T10:00:00.000Z', type: 'standard' }]);
   const commons = reveal.cards.filter((c) => c.id === ids[1]).map((c) => c.level);
   assert.deepEqual(commons, [1, 2, 3, 4, 5]);
+});
+
+test('opening several packs is the same as opening them one by one, shown in one order', () => {
+  const rolls = (seed) => {
+    const random = seeded(seed);
+    return { roll: (t) => rollPack(t, random), now: new Date('2026-12-27T10:00:00Z') };
+  };
+  const rank = (c) => RARITY_ORDER.indexOf(cardOf(c.id).rarity);
+  for (let seed = 1; seed <= 20; seed++) {
+    const together = newGame(), single = newGame(), cards = [];
+    together.packs.gilded = single.packs.gilded = 40;
+    const all = openPack(together, 'gilded', { ...rolls(seed), count: 38 });
+    const options = rolls(seed);
+    for (let i = 0; i < 38; i++) {
+      cards.push(...openPack(single, 'gilded', options).cards);
+      single.reveal = null;
+    }
+    assert.deepEqual(all.cards, cards.sort((a, b) => rank(a) - rank(b)));
+    assert.deepEqual([all.pack, all.packs, all.next, all.cards.length], [1, 38, 0, 190]);
+    assert.deepEqual({ ...together, reveal: null }, single);
+    assert.equal(together.packs.gilded, 2);
+    for (const l of together.legends) assert.ok(all.cards.some((c) => c.id === l.id && c.pack === l.pack));
+  }
+});
+
+test('only packs that are owned open together', () => {
+  const s = newGame();
+  s.packs.gilded = 3;
+  s.shards = 10_000;
+  const before = structuredClone(s);
+  for (const count of [0, -1, 1.5, 4, NaN, '2']) assert.equal(openPack(s, 'gilded', { count }), null);
+  assert.equal(openPack(s, 'standard', { count: 2 }), null);
+  assert.deepEqual(s, before);
+  assert.ok(openPack(s, 'gilded', { count: 3 }));
+  assert.equal(s.packs.gilded, 0);
 });
 
 test('no pack opens without enough shards, or while another is being shown', () => {

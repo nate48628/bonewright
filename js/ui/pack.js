@@ -5,18 +5,19 @@ import { tilt } from '../tilt.js';
 import { el } from './card.js';
 import { quality } from './quality.js';
 
-const half = (name, art) => {
-  const layers = [art, `${art}-glint`].map((file, i) => {
+const half = (name, art, plain) => {
+  const layers = (plain ? [art] : [art, `${art}-glint`]).map((file, i) => {
     const node = el('div', i ? 'pack__glint' : 'pack__art');
     node.style.backgroundImage = `url("art/${file}.webp")`;
     return node;
   });
-  return el('div', `pack__${name}`, el('div', 'pack__sheet', ...layers, el('div', 'pack__sheen')));
+  return el('div', `pack__${name}`, el('div', 'pack__sheet', ...layers, ...(plain ? [] : [el('div', 'pack__sheen')])));
 };
 
-export function createPack(type) {
+/** A plain pack has no moving light, for those behind another. */
+export function createPack(type, plain = false) {
   const art = `pack-${PACK_TYPES[type].art}`;
-  return el('div', 'pack', half('rest', art), half('top', art));
+  return el('div', 'pack', half('rest', art, plain), half('top', art, plain));
 }
 
 /** Lets a drag, or tilting the phone, move the light. Without either, it drifts. */

@@ -27,7 +27,7 @@ export function newGame(race = 'knight') {
     loadout,
     passive: null, // the permanent passive in use, a Mythic card
     legends: [], // every Legendary and Mythic ever pulled: { id (a copy), pack, date, type (of the pack) }
-    reveal: null, // a pack whose cards are saved but not all shown yet
+    reveal: null, // packs opened together, whose cards are saved but not all shown yet
     battle: null, // a fight in progress, see battle.js
     wins: {}, // opponent id: times beaten
     level: 1, // see levels.js
@@ -114,23 +114,31 @@ export const packCount = (state) => Object.keys(PACK_TYPES).reduce((sum, t) => s
 
 export const RECORDED = ['legendary', 'mythic']; // every pull is remembered, and can be shared
 
-/** Pays for and opens one pack. The cards are owned as soon as this returns. */
-export function openPack(state, type = 'standard', { roll = rollPack, now = new Date() } = {}) {
+/**
+ * Pays for and opens one pack, or several of a type that are already owned. Each is
+ * rolled by itself, exactly as if they were opened one after the other. The cards are
+ * owned as soon as this returns.
+ */
+export function openPack(state, type = 'standard', { roll = rollPack, now = new Date(), count = 1 } = {}) {
   const paid = payment(state, type);
-  if (state.reveal || !paid) return null;
-  const ids = roll(type);
-  if (paid === 'owned') state.packs[type] -= 1;
+  if (state.reveal || !paid || !Number.isInteger(count) || count < 1) return null;
+  if (count > 1 && (paid !== 'owned' || state.packs[type] < count)) return null;
+  if (paid === 'owned') state.packs[type] -= count;
   if (paid === 'shards') state.shards -= PACK_TYPES[type].price;
-  state.opened += 1;
-  const results = ids.map((id) => addCard(state, id));
-  for (const id of ids) {
-    if (RECORDED.includes(cardOf(id).rarity)) state.legends.push({ id, pack: state.opened, date: now.toISOString(), type });
+  const first = state.opened + 1, results = [];
+  for (let i = 0; i < count; i++) {
+    const pack = ++state.opened;
+    for (const id of roll(type)) {
+      results.push({ ...addCard(state, id), pack });
+      if (RECORDED.includes(cardOf(id).rarity)) state.legends.push({ id, pack, date: now.toISOString(), type });
+    }
   }
-  // Shown lowest rarity first. The sort is stable, so copies of a card stay in
-  // the order they were added and their levels still count upwards.
+  // Shown lowest rarity first, over all the packs together. The sort is stable, so
+  // copies of a card stay in the order they were added and their levels still count
+  // upwards.
   const rank = (r) => RARITY_ORDER.indexOf(cardOf(r.id).rarity);
   results.sort((a, b) => rank(a) - rank(b));
-  state.reveal = { pack: state.opened, type, cards: results, next: 0 };
+  state.reveal = { pack: first, packs: count, type, cards: results, next: 0 };
   return state.reveal;
 }
 

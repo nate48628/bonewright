@@ -75,6 +75,8 @@
 .ware__name { font-weight: 600; font-size: 17px; }
 .ware__cost { font-size: 15px; color: var(--bone-dim); }
 .ware[aria-pressed="true"] .ware__name { color: #ffd98a; }
+.shop__open { display: flex; gap: 8px; }
+.shop__open .button--main { flex: 1.6; }
 .shop__actions { display: grid; gap: 8px; padding: 0 12px 12px; }
 
 /* Foil packs */
@@ -105,6 +107,9 @@
 .info { flex: none; min-height: 104px; padding: 4px 12px 10px; text-align: center; }
 .info__status { font-weight: 600; font-size: 19px; line-height: 1.2; }
 .info__pull { color: #ffc648; }
+.tally { display: flex; justify-content: center; gap: 14px; margin-top: 8px; font-weight: 600; font-size: 17px; }
+.tally span { display: inline-flex; align-items: center; gap: 5px; }
+.tally .rarity-icon { width: 20px; height: 20px; }
 .is-new { color: #ffd98a; }
 .compare__title { color: var(--bone-dim); font-size: 15px; }
 .changes { display: flex; justify-content: center; gap: 4px; margin-top: 4px; }
@@ -126,6 +131,15 @@
 .tear { position: absolute; inset: 0; display: grid; place-items: center; container-type: size; touch-action: none; cursor: grab; }
 .tear .pack { height: min(84cqh, 440px); }
 .tear .pack__top { will-change: transform; }
+.pile { position: relative; display: grid; justify-items: center; gap: 4cqh; }
+.pile__fan { position: relative; height: min(56cqh, 306px); aspect-ratio: 5 / 7; }
+.pile__pack { position: absolute; inset: 0; transform-origin: 50% 112%; transform: rotate(var(--turn)); }
+.pile__pack .pack { height: 100%; will-change: transform; }
+.pile__pack.is-waiting { opacity: 0; }
+.pile__pack:not(:last-child) .pack__art { filter: brightness(.66); }
+.pile__count { text-align: center; font-weight: 600; font-size: 19px; line-height: 1.1; color: var(--bone-dim); }
+.pile__count strong { display: block; font: 600 min(22cqh, 112px)/.88 var(--title); font-variant-numeric: tabular-nums; color: #ffd98a; text-shadow: 0 4px 0 #3a1d08; }
+.pile__count.is-full strong { color: #ffc648; text-shadow: 0 4px 0 #3a1d08, 0 0 30px rgb(255 180 60 / .6); }
 .tear__glow { position: absolute; inset: 0; background: radial-gradient(closest-side, rgb(217 112 90 / .38), transparent); }
 
 .back { position: absolute; inset: 0; }
@@ -146,7 +160,7 @@
 
 .summary { position: absolute; inset: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 10px; align-content: safe center; padding: 10px 14px; }
 .summary__cell { text-align: center; font-size: 14px; line-height: 1.15; font-weight: 600; --w: 100%; }
-.summary__cell .card { margin-bottom: 6px; }
+.summary__card { aspect-ratio: 5 / 7; margin-bottom: 6px; }
 .summary .card__name { display: none; }
 .summary .card--thumb .card__gem { top: 118cqw; width: 34cqw; height: 34cqw; }
 

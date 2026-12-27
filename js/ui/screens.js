@@ -56,12 +56,15 @@ export function packsScreen({ onOpen }) {
   const { state } = game;
   const types = Object.keys(PACK_TYPES);
   if (!types.includes(chosen)) chosen = 'standard';
-  const main = button('', () => onOpen(chosen), 'button button--main');
+  // Packs that are already owned can be opened together.
+  const together = () => (PACK_TYPES[chosen].price ? Math.max(1, state.packs[chosen]) : 1);
+  const one = button('Open one', () => onOpen(chosen, 1));
+  const main = button('', () => onOpen(chosen, together()), 'button button--main');
   const packs = types.map((type) => {
     const { name, size, price } = PACK_TYPES[type];
-    const cost = state.packs[type] && price !== 0 ? `${state.packs[type]} owned` : price ? `${price} shards` : 'free';
+    const cost = state.packs[type] && price !== 0 ? `${state.packs[type].toLocaleString()} owned` : price ? `${price} shards` : 'free';
     const node = button([createPack(type), el('span', 'ware__name', name), el('span', 'ware__cost', `${size} cards, ${cost}`)], () => {
-      if (chosen === type) return payment(state, type) && onOpen(type);
+      if (chosen === type) return payment(state, type) && onOpen(type, 1);
       chosen = type;
       show();
     }, 'ware');
@@ -74,10 +77,11 @@ export function packsScreen({ onOpen }) {
     const { name, price } = PACK_TYPES[chosen];
     const paid = payment(state, chosen);
     main.disabled = !paid;
-    main.textContent = paid === 'shards' ? `Open ${name.toLowerCase()} for ${price} shards` : paid ? `Open ${name.toLowerCase()}` : `You need ${price - state.shards} more shards`;
+    one.hidden = together() === 1;
+    main.textContent = !one.hidden ? `Open all ${together().toLocaleString()}` : paid === 'shards' ? `Open ${name.toLowerCase()} for ${price} shards` : paid ? `Open ${name.toLowerCase()}` : `You need ${price - state.shards} more shards`;
   };
   const screen = el('section', 'screen shop', shopScene(), topbar(shardCount()), el('p', 'shop__line', line), el('div', 'shop__space'), el('div', 'wares', ...packs),
-    el('div', 'shop__actions', main, button('See the odds', openOdds)));
+    el('div', 'shop__actions', el('div', 'shop__open', one, main), button('See the odds', openOdds)));
   show();
   return screen;
 }
