@@ -10,7 +10,7 @@ Start every prompt with the shared style, so new characters match the shopkeeper
 > teal rim light, rich color, dark atmospheric background, vertical composition,
 > no text, no watermark.
 
-## Opponents (Milestone 4)
+## Opponents
 
-Portraits from the waist up, facing the viewer, 860 x 1100. The five opponents and
-their prompts are added when they are designed.
+Head and shoulders, facing the viewer, at least 900 x 900, with the whole head in
+the picture and nothing written on it.

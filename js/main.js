@@ -79,7 +79,7 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 quality.apply();
-watchFrames(() => reveal.active || detailsOpen);
+watchFrames(() => reveal.active || detailsOpen || tab.id === 'battle');
 render(true);
 if (game.testMode) import('./dev/panel.js').then((m) => m.startTestMode());
 if (game.problem === 'blocked') toast('This browser is blocking storage, so progress cannot be saved here.');

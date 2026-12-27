@@ -52,7 +52,7 @@ export function checkSave(data) {
     need(whole(r.pack) && Object.hasOwn(PACK_TYPES, r.type) && Array.isArray(r.cards) && r.cards.length === PACK_TYPES[r.type].size && whole(r.next) && r.next <= r.cards.length, 'The pack being opened is damaged.');
     reveal = { pack: r.pack, type: r.type, next: r.next, cards: r.cards.map((c) => {
       need(isCard(c?.id) && whole(c.level) && whole(c.shards), 'The pack being opened is damaged.');
-      return { id: c.id, isNew: Boolean(c.isNew), level: c.level, shards: c.shards };
+      return { id: c.id, isNew: Boolean(c.isNew), raised: Boolean(c.raised ?? (!c.isNew && !c.shards)), level: c.level, shards: c.shards };
     }) };
   }
   return { version: SAVE_VERSION, shards: data.shards, packs, opened: data.opened, cards, loadout, legends, reveal };

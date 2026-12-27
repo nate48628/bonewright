@@ -15,7 +15,7 @@ export function newGame() {
   }
   return {
     version: SAVE_VERSION,
-    shards: 0,
+    shards: STARTER.shards,
     packs: Object.fromEntries(Object.keys(PACK_TYPES).map((t) => [t, 0])), // won, not yet opened
     opened: 0,
     cards, // id: level, 1 to 5
@@ -29,18 +29,22 @@ export function newGame() {
 export const levelScale = (level) => 1 + LEVEL_BONUS * (level - 1);
 const tidy = (n) => Math.round(n * 10) / 10;
 export const statsAt = (card, level) => Object.fromEntries(Object.entries(card.stats).map(([k, v]) => [k, tidy(v * levelScale(level))]));
+/** Adds up the stats of a set of body parts. */
+export function totalStats(parts, levelOf) {
+  const total = { health: 0, attack: 0, defense: 0, speed: 0 };
+  for (const id of parts) for (const [k, v] of Object.entries(statsAt(CARD_BY_ID.get(id), levelOf(id)))) total[k] = tidy(total[k] + v);
+  return total;
+}
 export const powerAt = (card, level) => tidy(card.power * levelScale(level));
 
-/** Adds one copy. Returns what it did: new, upgraded, or turned into shards. */
+/** Adds one copy. Every duplicate pays shards, and raises the level up to the limit. */
 export function addCard(state, id) {
   const level = state.cards[id] ?? 0;
-  if (level >= MAX_LEVEL) {
-    const shards = EXTRA_SHARDS[CARD_BY_ID.get(id).rarity];
-    state.shards += shards;
-    return { id, isNew: false, level, shards };
-  }
-  state.cards[id] = level + 1;
-  return { id, isNew: level === 0, level: level + 1, shards: 0 };
+  const isNew = level === 0, raised = !isNew && level < MAX_LEVEL;
+  const shards = isNew ? 0 : EXTRA_SHARDS[CARD_BY_ID.get(id).rarity];
+  if (isNew || raised) state.cards[id] = level + 1;
+  state.shards += shards;
+  return { id, isNew, raised, level: state.cards[id], shards };
 }
 
 // ---------- packs ----------
@@ -49,7 +53,7 @@ export function payment(state, type) {
   const { price } = PACK_TYPES[type];
   if (price === 0) return 'free';
   if (state.packs[type] > 0) return 'owned';
-  return price !== null && state.shards >= price ? 'shards' : null;
+  return state.shards >= price ? 'shards' : null;
 }
 
 /** Packs waiting to be opened. Free packs are endless, so they do not count. */

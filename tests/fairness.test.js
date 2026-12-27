@@ -26,11 +26,6 @@ test('published odds are exact', () => {
   assert.deepEqual(oddsFor('standard'), { common: 0.65, uncommon: 0.25, rare: 0.085, epic: 0.014, legendary: 0.001 });
   assert.deepEqual(oddsFor('gilded'), { common: 0.3, uncommon: 0.4, rare: 0.22, epic: 0.07, legendary: 0.01 });
   for (const t of Object.keys(PACK_TYPES)) assert.ok(Math.abs(Object.values(oddsFor(t)).reduce((a, b) => a + b) - 1) < 1e-12, t);
-  const table = { standard: [65, 8.5, 1.4], level3: [62.525, 10.625, 1.75], level4: [60.05, 12.75, 2.1], level5: [55.1, 17, 2.8] };
-  for (const [type, [common, rare, epic]] of Object.entries(table)) {
-    const o = oddsFor(type);
-    for (const [r, want] of Object.entries({ common, uncommon: 25, rare, epic, legendary: 0.1 })) assert.ok(Math.abs(o[r] * 100 - want) < 1e-9, `${type} ${r} ${o[r]}`);
-  }
 });
 
 for (const type of Object.keys(PACK_TYPES)) {

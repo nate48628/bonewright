@@ -2,12 +2,15 @@
 import { CARDS, CARD_BY_ID } from '../../data/cards.js';
 import { SLOTS } from '../../data/balance.js';
 import { PACK_TYPES } from '../../data/odds.js';
+import { OPPONENTS } from '../../data/opponents.js';
+import { RACES } from '../../data/races.js';
 import { RARITIES, SHOP_LINES, SLOT_NAMES } from '../../data/theme.js';
-import { payment, statsAt } from '../core/game.js';
+import { payment, powerAt, totalStats } from '../core/game.js';
 import { game } from '../store.js';
 import { createCard, describe, el, rarityIcon, rarityOf } from './card.js';
 import { openDetails } from './details.js';
-import { button } from './dom.js';
+import { button, openPanel } from './dom.js';
+import { showPortrait } from './portrait.js';
 import { createPack } from './pack.js';
 import { openOdds, openSettings } from './panels.js';
 
@@ -32,7 +35,7 @@ function shopScene() {
     img.draggable = false;
     return img;
   };
-  scene = el('div', 'scene', el('div', 'scene__keeper', layer('body'), el('div', 'keeper__turn', layer('lock'), layer('head'), layer('lids'))), el('div', 'scene__counter'), el('div', 'scene__glow scene__glow--left'), el('div', 'scene__glow scene__glow--right'));
+  scene = el('div', 'scene', el('div', 'scene__keeper', layer('body'), el('div', 'keeper__turn', layer('lock'), layer('head'), layer('lids'))), el('div', 'scene__counter'));
   scene.setAttribute('aria-hidden', 'true');
   // All her layers appear together.
   const parts = [...scene.querySelectorAll('img')];
@@ -42,7 +45,7 @@ function shopScene() {
 
 export function packsScreen({ onOpen }) {
   const { state } = game;
-  const types = Object.keys(PACK_TYPES).filter((t) => PACK_TYPES[t].price !== null || state.packs[t]);
+  const types = Object.keys(PACK_TYPES);
   if (!types.includes(chosen)) chosen = 'standard';
   const main = button('', () => onOpen(chosen), 'button button--main');
   const packs = types.map((type) => {
@@ -63,9 +66,8 @@ export function packsScreen({ onOpen }) {
     const paid = payment(state, chosen);
     main.disabled = !paid;
     main.textContent = paid === 'shards' ? `Open ${name.toLowerCase()} for ${price} shards` : paid ? `Open ${name.toLowerCase()}` : `You need ${price - state.shards} more shards`;
-    packs.find((p) => p.dataset.type === chosen).scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
-  const screen = el('section', 'screen shop', shopScene(), topbar(shardCount()), el('p', 'shop__line', line), el('div', 'shop__space'), el('div', `wares ${types.length > 2 ? 'wares--many' : ''}`, ...packs),
+  const screen = el('section', 'screen shop', shopScene(), topbar(shardCount()), el('p', 'shop__line', line), el('div', 'shop__space'), el('div', 'wares', ...packs),
     el('div', 'shop__actions', main, button('See the odds', openOdds)));
   show();
   return screen;
@@ -123,8 +125,7 @@ export function collectionScreen() {
 // ---------- character ----------
 export function characterScreen() {
   const { cards, loadout } = game.state;
-  const total = { health: 0, attack: 0, defense: 0, speed: 0 };
-  for (const slot of SLOTS) for (const [k, v] of Object.entries(statsAt(CARD_BY_ID.get(loadout[slot].part), cards[loadout[slot].part]))) total[k] += v;
+  const total = totalStats(SLOTS.map((slot) => loadout[slot].part), (id) => cards[id]);
   const tile = (id, empty) => {
     if (!id) return el('div', 'socket', empty);
     const card = CARD_BY_ID.get(id);
@@ -132,12 +133,54 @@ export function characterScreen() {
     b.setAttribute('aria-label', `${card.name}, ${rarityOf(card).name}, ${describe(card)}`);
     return b;
   };
-  const stats = el('dl', 'totals', ...Object.entries(total).map(([k, v]) => el('div', '', el('dt', '', k[0].toUpperCase() + k.slice(1)), el('dd', '', String(Math.round(v * 10) / 10)))));
+  const stats = el('dl', 'totals', ...Object.entries(total).map(([k, v]) => el('div', '', el('dt', '', k[0].toUpperCase() + k.slice(1)), el('dd', '', String(v)))));
   return el('section', 'screen', topbar(el('p', 'topbar__title', 'Your loadout')), stats,
     el('div', 'loadout', ...SLOTS.map((slot) => el('div', 'loadout__row', el('h2', '', SLOT_NAMES[slot]), tile(loadout[slot].part), ...loadout[slot].abilities.map((a) => tile(a, 'Free ability space'))))),
     el('p', 'note', 'Equip cards from a pack or the Collection. Races and the full builder come next.'));
 }
 
+// ---------- battle ----------
+let foe = OPPONENTS[0];
+
+function openLoadout() {
+  const row = (slot) => el('div', 'loadout__row', el('h2', '', SLOT_NAMES[slot]), ...foe.loadout[slot].map((id) => {
+    const card = CARD_BY_ID.get(id);
+    const node = el('div', 'thumb', createCard(card, 'thumb', { level: foe.cardLevel }));
+    node.append(el('span', 'thumb__level', card.kind === 'part' ? rarityOf(card).name : `Power ${powerAt(card, foe.cardLevel)}`));
+    return node;
+  }));
+  openPanel(`${foe.name}'s cards`, el('div', 'panel__scroll loadout--foe', ...SLOTS.map(row)));
+}
+
 export function battleScreen() {
-  return el('section', 'screen', topbar(shardCount()), el('div', 'soon', el('h1', '', 'The arena is closed'), el('p', '', 'Opponents arrive in a later update. Until then, build your collection.')));
+  const strongestAgainst = (race) => Object.keys(RACES).find((r) => RACES[r].beats === race);
+  const title = el('div', 'foe__title'), stage = el('div', 'foe__stage'), info = el('div', 'foe__info');
+  const faces = OPPONENTS.map((o) => {
+    const img = el('img');
+    img.src = `art/foe-${o.appearance.art}-face.webp`;
+    img.alt = '';
+    img.draggable = false;
+    const b = button([img, el('span', '', String(o.level))], () => {
+      foe = o;
+      show();
+    }, 'face');
+    b.setAttribute('aria-label', `${o.name}, level ${o.level}`);
+    return b;
+  });
+  const show = () => {
+    faces.forEach((b, i) => b.setAttribute('aria-pressed', OPPONENTS[i] === foe));
+    stage.replaceChildren(showPortrait(foe.appearance), title);
+    title.replaceChildren(el('h1', '', foe.name), el('p', '', `Level ${foe.level} ${RACES[foe.race].name}`));
+    const { shards, packs } = foe.reward;
+    const prizes = Object.entries(packs).map(([t, n]) => `${n} ${PACK_TYPES[t].name.toLowerCase()}${n > 1 ? 's' : ''}`);
+    info.replaceChildren(
+      el('dl', 'totals', ...Object.entries(totalStats(SLOTS.map((s) => foe.loadout[s][0]), () => foe.cardLevel)).map(([k, v]) => el('div', '', el('dt', '', k[0].toUpperCase() + k.slice(1)), el('dd', '', String(v))))),
+      el('p', '', `Strong against ${RACES[RACES[foe.race].beats].name}. Weak against ${RACES[strongestAgainst(foe.race)].name}.`),
+      el('p', 'foe__reward', `Win: ${prizes.join(', ')} and ${shards} shards`),
+    );
+  };
+  show();
+  const fight = button('Battles come soon', () => {}, 'button button--main');
+  fight.disabled = true;
+  return el('section', 'screen foe', stage, info, el('div', 'faces', ...faces), el('div', 'actions', button('See cards', openLoadout), fight));
 }

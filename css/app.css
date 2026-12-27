@@ -29,6 +29,7 @@
 /* Shop. The scene is 860 x 1520 and covers the screen from the top. Layer
    positions are printed by tools/make-keeper.py. */
 .shop { background: #0b0807; container-type: size; overflow: hidden; }
+.scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(8 11 16 / .82), rgb(8 11 16 / .3) 9%, transparent 16%, transparent 68%, rgb(8 11 16 / .88) 76%); }
 .shop > :not(.scene) { position: relative; z-index: 1; }
 .scene { position: absolute; top: 0; left: 50%; width: max(100cqw, 100cqh * 860 / 1520); aspect-ratio: 860 / 1520; translate: -50% 0; background: url("../art/shop.webp") 0 0 / 100% 100%; pointer-events: none; }
 .scene__keeper, .scene__counter, .keeper__turn { position: absolute; inset: 0; }
@@ -43,9 +44,6 @@
 .keeper__turn { transform-origin: 52.5% 54%; animation: turn 17s ease-in-out infinite; will-change: transform; }
 .keeper__lock { transform-origin: 62% 0; animation: sway 5.3s ease-in-out infinite alternate; will-change: transform; }
 .keeper__lids { opacity: 0; animation: blink 9.7s linear infinite; will-change: opacity; }
-.scene__glow { position: absolute; top: 34%; width: 62%; aspect-ratio: 1; background: radial-gradient(closest-side, rgb(255 160 74 / .3), rgb(255 150 60 / .1) 45%, transparent); animation: flicker 3.1s linear infinite; will-change: opacity; }
-.scene__glow--left { left: -24%; }
-.scene__glow--right { left: 60%; animation-duration: 3.9s; animation-delay: -1.3s; }
 @keyframes breathe { from { transform: translateY(.22%) scale(1); } to { transform: translateY(-.12%) scale(1.009, 1.012); } }
 @keyframes turn {
   0%, 12% { transform: none; }
@@ -59,13 +57,11 @@
   0%, 21%, 23.2%, 58%, 60.2%, 62%, 64.2%, 100% { opacity: 0; }
   21.7%, 22.4%, 58.7%, 59.4%, 62.7%, 63.4% { opacity: 1; }
 }
-@keyframes flicker { 0%, 100% { opacity: .8; } 13% { opacity: 1; } 27% { opacity: .72; } 41% { opacity: .95; } 58% { opacity: .66; } 76% { opacity: 1; } 88% { opacity: .78; } }
 .low-effects .scene *, .low-effects .ware .pack * { animation: none; }
 
 .shop__line { margin: 0 12px; padding: 8px 14px; align-self: center; max-width: 340px; text-align: center; background: rgb(12 8 6 / .78); border-radius: 6px; text-wrap: balance; }
 .shop__space { flex: 1; min-height: 0; }
 .wares { flex: none; display: flex; justify-content: center; align-items: end; gap: 10px; padding: 0 12px 10px; }
-.wares--many { justify-content: start; overflow-x: auto; touch-action: pan-x; overscroll-behavior: contain; }
 .ware { flex: none; width: 148px; padding: 0; display: grid; justify-items: center; line-height: 1.15; }
 .ware .pack { height: clamp(112px, 24cqh, 200px); margin-bottom: 8px; transform-origin: 50% 100%; transform: scale(.86); transition: transform .2s ease-out; }
 .ware .pack::before { content: ""; position: absolute; inset: auto -8% -5%; height: 12%; background: radial-gradient(closest-side, rgb(0 0 0 / .85), transparent); }
@@ -174,8 +170,24 @@
 .loadout__row h2 { grid-column: 1 / -1; font: 600 22px/1 var(--title); }
 .socket { aspect-ratio: 5 / 7; border: 2px dashed var(--edge); border-radius: 6px; display: grid; place-items: center; text-align: center; padding: 8px; font-size: 14px; color: var(--bone-dim); }
 .note { padding: 8px 16px 12px; text-align: center; font-size: 14px; color: var(--bone-dim); }
-.soon { flex: 1; display: grid; align-content: center; gap: 8px; text-align: center; padding: 24px; }
-.soon h1 { font: 600 32px/1 var(--title); }
+
+/* Opponents */
+.foe__stage { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #0b0d12; }
+.portrait { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.foe__title { position: absolute; inset: auto 0 0; padding: 70px 16px 8px; background: linear-gradient(transparent, rgb(11 16 19 / .8) 58%, var(--ground)); }
+.foe__title h1 { font: 600 36px/1 var(--title); text-shadow: 0 2px 8px #000; }
+.foe__title p { font-size: 18px; color: var(--bone-dim); }
+.foe__info { flex: none; text-align: center; line-height: 1.3; }
+.foe__info .totals { margin-bottom: 6px; }
+.foe__reward { color: #ffd98a; font-weight: 600; }
+.faces { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding: 8px 12px 10px; }
+.face { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; border: 2px solid var(--edge); }
+.face img { width: 100%; height: 100%; display: block; opacity: .6; }
+.face span { position: absolute; left: 0; bottom: 0; min-width: 22px; padding: 2px 5px; font-weight: 600; background: rgb(11 16 19 / .85); border-radius: 0 6px 0 0; }
+.face[aria-pressed="true"] { border-color: #d9705a; }
+.face[aria-pressed="true"] img { opacity: 1; }
+.loadout--foe { gap: 16px; padding: 2px; }
+.loadout--foe .thumb { text-align: center; }
 
 /* Panels */
 dialog::backdrop { background: rgb(4 6 8 / .82); }

@@ -6,7 +6,7 @@ import { memoryStorage } from './helpers.js';
 
 const played = () => {
   const s = newGame();
-  s.packs.level3 = 3;
+  s.packs.gilded = 3;
   openPack(s);
   s.reveal.next = 4;
   s.shards = 77;

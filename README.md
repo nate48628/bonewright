@@ -6,7 +6,7 @@ CSS and JavaScript modules, with no framework, build step, accounts or purchases
 and `manifest.webmanifest`.
 
 **Status: Milestone 2 of 5. Pack opening, 100 cards, collection, shop and saving.
-The character builder comes next, then battles.**
+The opponents can be viewed. The character builder comes next, then battles.**
 
 ## Run it on a computer
 
@@ -79,7 +79,9 @@ can choose a rarity.
 ## Packs
 
 Standard packs are free and hold 10 cards. Gilded packs cost 200 shards and hold 5,
-with better odds. Shards come from extra copies of cards already at level 5.
+with better odds. New players start with 200 shards. Every duplicate card pays
+shards at once and raises the card's level, up to 5. Winning a battle will pay
+Gilded packs and shards, more for stronger opponents.
 
 ## Test mode
 
@@ -93,10 +95,12 @@ never touches the real game. Its code is in `js/dev/`.
 | --- | --- |
 | `data/theme.js` | Title, rarity names, colours, icons |
 | `data/cards.js` | All 100 cards and the art they use |
+| `data/opponents.js` | The five opponents: race, cards, rewards, pictures and movement |
+| `data/races.js` | The four races and which beats which |
 | `data/effects.js` | What ability effects do, in words |
 | `data/odds.js` | Pack types: size, price, odds and art |
 | `data/balance.js` | Balance numbers |
-| `art/` | Card backgrounds and transparent subjects, `card-back.webp`, `shop.webp` (behind the shopkeeper), `shop-counter.webp` (in front), `keeper-*.webp` (her layers), `pack-*.webp` (foil packs and their highlights) |
+| `art/` | Card backgrounds and transparent subjects, `card-back.webp`, `shop.webp` (behind the shopkeeper), `shop-counter.webp` (in front), `keeper-*.webp` (her layers), `pack-*.webp` (foil packs and their highlights), `foe-*.webp` (opponents) |
 | `art/small/` | The same card art at 40% size, for grids |
 
 Replace a WebP file in `art/` with one of the same name and shape, and its copy in
@@ -104,16 +108,21 @@ Replace a WebP file in `art/` with one of the same name and shape, and its copy 
 or they will be missing offline: the tests check this.
 
 `node tools/make-art.mjs [name ...]` drew the card placeholders and
-`node tools/make-shop.mjs` the shop and packs. Both overwrite what is there, and
-need Playwright. The game itself does not.
+`node tools/make-packs.mjs` the packs. Both overwrite what is there, and need
+Playwright. The game itself does not.
+
+The shop is a 3D scene rendered with Blender: `tools/shop-products.mjs` prints the
+boxes and packs from the game's cards, `tools/make-shop-scene.py` renders them and
+`tools/pack-shop.py` saves the result. `tools/make-opponents.py` cuts opponent
+pictures into layers, and `js/ui/portrait.js` moves them.
 
 ## Art direction
 
 - **Cards:** hand-drawn gothic cartoon. Wobbly ink, cross-hatching, loose colour
   washes, crooked shapes and big hollow eyes.
 - **Outside the cards:** semi-realistic people in a painted, cinematic style with
-  clean linework. The shopkeeper was cut into moving layers by
-  `tools/make-keeper.py`, from a picture supplied by the game's owner.
+  clean linework. The shopkeeper and opponents were cut into moving
+  layers from pictures supplied by the game's owner.
   `docs/art-prompts.md` has the shared style for new characters.
 - **The player** is seen in first person and has no portrait.
 

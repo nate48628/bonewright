@@ -1,7 +1,7 @@
 // Names, colours and icons. Change the look of the game here.
 export const GAME = {
   title: 'Bonewright', // placeholder title
-  version: '0.2.1',
+  version: '0.2.2',
 };
 
 // Ordered lowest to highest. `icon` is SVG path data in a 24 x 24 box: every
@@ -28,5 +28,5 @@ export const SHOP_LINES = [
   'No refunds. No arguments. No ghosts, mostly.',
   'Some come back for the odds. Most just come back.',
   'Mind the edges. The last customer left a finger.',
-  'I print the odds on the wall. I have nothing to hide but the body parts.',
+  'The odds are printed right there. Read them.',
 ];

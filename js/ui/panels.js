@@ -20,14 +20,14 @@ function atLeastOne(odds, size) {
 }
 
 export function openOdds() {
-  const tables = Object.entries(PACK_TYPES).map(([type, { name, size, price, source }]) => {
+  const tables = Object.entries(PACK_TYPES).map(([type, { name, size, price }]) => {
     const odds = oddsFor(type);
     const rows = RARITIES.map((r) => {
       const row = el('tr', '', el('th', '', rarityIcon(r), r.name), el('td', '', percent(odds[r.id])), el('td', '', atLeastOne(odds[r.id], size)));
       row.style.setProperty('--rarity', r.color);
       return row;
     });
-    return el('section', 'odds', el('h2', '', name), el('p', '', `${size} cards. ${source ?? (price ? `${price} shards` : 'Free')}.`), el('table', '', el('thead', '', el('tr', '', el('th', '', 'Rarity'), el('td', '', 'Each card'), el('td', '', 'At least 1 in a pack'))), el('tbody', '', ...rows)));
+    return el('section', 'odds', el('h2', '', name), el('p', '', `${size} cards. ${price ? `${price} shards, or won in battle` : 'Free'}.`), el('table', '', el('thead', '', el('tr', '', el('th', '', 'Rarity'), el('td', '', 'Each card'), el('td', '', 'At least 1 in a pack'))), el('tbody', '', ...rows)));
   });
   openPanel('Pack odds', el('div', 'panel__scroll', el('p', '', `Every card is its own random roll. Past packs, your collection and time played change nothing, and no rarity is ever guaranteed. Within a rarity, every card is equally likely.`), ...tables));
 }

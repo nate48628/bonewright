@@ -120,4 +120,5 @@ def main():
     print(json.dumps(places))
 
 
-main()
+if __name__ == "__main__":
+    main()

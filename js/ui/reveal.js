@@ -303,14 +303,14 @@ export class Reveal {
   }
 
   outcome(result) {
-    if (result.shards) return `+${result.shards.toLocaleString()} shards`;
+    if (!result.isNew && !result.raised) return `+${result.shards.toLocaleString()} shards`;
     return result.isNew ? 'New' : `Level ${result.level}`;
   }
 
   showResult() {
     const { result, card } = this;
     const { id } = card;
-    const status = result.shards ? `Already level ${MAX_LEVEL}: +${result.shards.toLocaleString()} shards` : result.isNew ? 'New card' : `Upgraded to level ${result.level} (+5%)`;
+    const status = result.isNew ? 'New card' : `${result.raised ? `Now level ${result.level}` : `Already level ${MAX_LEVEL}`}, +${result.shards.toLocaleString()} shards`;
     if (result.shards) play('shards');
     const pull = card.rarity === 'legendary' ? game.state.legends.find((l) => l.id === id && l.pack === game.state.reveal.pack) : null;
     const { equipped, node } = comparison(game.state, id);
@@ -349,7 +349,7 @@ export class Reveal {
     this.body.replaceChildren(grid);
     const fresh = reveal.cards.filter((c) => c.isNew).length;
     const shards = reveal.cards.reduce((a, c) => a + c.shards, 0);
-    const ups = reveal.cards.filter((c) => !c.isNew && !c.shards).length;
+    const ups = reveal.cards.filter((c) => c.raised).length;
     this.info.replaceChildren(el('p', 'info__status', [fresh && `${fresh} new`, ups && `${ups} upgraded`, shards && `+${shards.toLocaleString()} shards`].filter(Boolean).join(', ')));
     const finish = () => game.commit((s) => void (s.reveal = null));
     // Another of the same if possible, or else a free one.

@@ -1,6 +1,5 @@
-// Paints the shop, its counter and the foil packs. The shopkeeper stands between
-// the first two and is made by make-keeper.py. Not a build step: to use your own
-// art, replace the files in art/ with others of the same name and shape.
+// Paints the foil packs. Not a build step: to use your own art, replace the
+// pack-*.webp files in art/ with others of the same name and shape.
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -19,51 +18,7 @@ const p = (d, fill, blur, o = 1, extra = '') => `<path d="${d}" fill="${fill}" o
 const e = (x, y, rx, ry, fill, blur, o = 1) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" opacity="${o}" ${blur ? `filter="url(#b${blur})"` : ''}/>`;
 const l = (d, c, w, blur, o = 1) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}" ${blur ? `filter="url(#b${blur})"` : ''}/>`;
 const clipTo = (d, inner) => { const id = `k${++ids}`; defs.push(`<clipPath id="${id}"><path d="${d}"/></clipPath>`); return `<g clip-path="url(#${id})">${inner}</g>`; };
-const warm = (x, y, r, o = 0.8, c = '#ffa04a') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${rad([[0, c, o], [0.35, c, o * 0.42], [1, c, 0]])}" style="mix-blend-mode:screen"/>`;
-
-function candle(x, y, h, w = 26) {
-  const wax = lin([[0, '#7a5430'], [0.3, '#f2d6a0'], [0.6, '#d9ae70'], [1, '#6a4526']], across);
-  return p(`M${x - w / 2} ${y}V${y - h}Q${x} ${y - h - 8} ${x + w / 2} ${y - h + 3}V${y}Q${x} ${y + 9} ${x - w / 2} ${y}Z`, wax) + p(`M${x - w / 2} ${y - h + 2}q-5 30 1 ${h * 0.5}q6 6 7-8v${-h * 0.4}Z`, '#f0d09a', 2, 0.8) + e(x, y - h + 6, w * 0.44, 20, '#ffdf9a', 4, 0.9) + l(`M${x} ${y - h + 2}v-9`, '#22120a', 3) + p(`M${x} ${y - h - 50}q15 25 8 38q-8 9-16 0q-7-13 8-38Z`, '#ffb347', 2) + p(`M${x} ${y - h - 38}q8 16 4 27q-4 5-8 0q-4-11 4-27Z`, '#fff6d6', 2) + warm(x, y - h - 24, 90, 0.16);
-}
-const bottle = (x, y, w, h, c) => p(`M${x} ${y}v${-h * 0.6}q0-${h * 0.12} ${w * 0.34}-${h * 0.16}v${-h * 0.2}h${w * 0.32}v${h * 0.2}q${w * 0.34} ${h * 0.04} ${w * 0.34} ${h * 0.16}v${h * 0.6}Z`, lin([[0, '#0c0b0a'], [0.25, c], [0.55, '#15110e'], [1, '#080706']], across)) + l(`M${x + w * 0.22} ${y - 10}v${-h * 0.42}`, '#e8c48a', 3, 2, 0.55);
-const tome = (x, y, w, h, c) => `<rect x="${x}" y="${y - h}" width="${w}" height="${h}" rx="3" fill="${lin([[0, '#0b0807'], [0.35, c], [1, '#0a0706']], across)}"/><rect x="${x}" y="${y - h * 0.82}" width="${w}" height="4" fill="#b88a4a" opacity=".5"/><rect x="${x}" y="${y - h * 0.24}" width="${w}" height="4" fill="#b88a4a" opacity=".5"/>`;
 const skull = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">` + p('M-34-8C-38-52-18-70 0-70S38-52 34-8C32 2 24 4 22 14L18 26H-18L-22 14C-24 4-32 2-34-8Z', rad([[0, '#e2cfa6'], [0.6, '#8f7852'], [1, '#2c2015']], 'cx=".32" cy=".3" r=".9"')) + e(-14, -16, 11, 12, '#0c0806', 2) + e(15, -16, 10, 12, '#0c0806', 2) + p('M0-4l6 13h-12Z', '#0c0806', 2) + l('M-13 14v11M-4 15v11M5 15v11M13 14v10', '#2a1d12', 3) + '</g>';
-
-function shop() {
-  reseed(77);
-  let s = `<rect width="860" height="1520" fill="${lin([[0, '#1a1210'], [0.5, '#2a1b14'], [1, '#0d0908']])}"/>`;
-  // Shelves
-  const wood = lin([[0, '#5a3a22'], [0.3, '#2f1d12'], [1, '#120b07']]);
-  for (const [i, y] of [190, 400, 610].entries()) {
-    s += `<rect y="${y - 180}" width="860" height="180" fill="#0c0807" opacity=".75"/>`;
-    for (let x = 14; x < 830;) {
-      const w = between(26, 54), k = rand();
-      if (x > 215 && x < 610 && i > 0) { x += 40; continue; }
-      if (k < 0.55) s += tome(x, y, w * 0.8, between(96, 150), ['#5d2420', '#28463c', '#5a4320', '#33304c'][Math.floor(rand() * 4)]);
-      else if (k < 0.86) s += bottle(x, y, w * 1.15, between(90, 140), ['#2f6b54', '#7a4a1e', '#45406e'][Math.floor(rand() * 3)]);
-      else { s += skull(x + 36, y - 22, 0.85); x += 34; }
-      x += w * 1.05 + 5;
-    }
-    s += `<rect y="${y}" width="860" height="26" fill="${wood}"/><rect y="${y + 26}" width="860" height="26" fill="#000" opacity=".5" filter="url(#b8)"/>`;
-  }
-  s += e(430, 480, 420, 470, '#0a0605', 34, 0.62) + warm(80, 560, 430, 0.5) + warm(790, 520, 430, 0.45);
-  // Hanging charms
-  for (const [x, y] of [[150, 90], [700, 120], [620, 60]]) s += l(`M${x} 0V${y}`, '#6a4a2c', 3) + skull(x, y + 40, 0.5);
-
-  const back = s;
-  s = '';
-
-  // Counter
-  s += `<rect y="1010" width="860" height="510" fill="${lin([[0, '#6e4526'], [0.12, '#452a18'], [0.5, '#22140c'], [1, '#0a0604']])}"/>`;
-  for (let i = 0; i < 26; i++) { const y = 1024 + i * i * 0.8; s += l(`M-10 ${y}C200 ${y + between(-8, 8)} 560 ${y + between(-8, 8)} 870 ${y + between(-4, 4)}`, i % 3 ? '#1a0e07' : '#9a6a3c', between(1.5, 4), 2, 0.42); }
-  s += `<rect y="1004" width="860" height="9" fill="#c98d52" opacity=".7" filter="url(#b2)"/>` + e(430, 1200, 330, 150, '#000', 34, 0.55);
-  // Fanned cards and candles on the counter
-  for (const [x, y, r] of [[118, 1078, -26], [142, 1070, -12], [170, 1070, 3]]) s += `<g transform="translate(${x} ${y}) rotate(${r}) skewX(-8)"><rect x="-36" y="-26" width="76" height="58" rx="5" fill="#000" opacity=".5" filter="url(#b4)"/><rect x="-38" y="-32" width="76" height="58" rx="5" fill="${lin([[0, '#6d2a26'], [1, '#2b0d0d']])}" stroke="#c79a55" stroke-width="2.5"/><circle r="11" cy="-3" fill="none" stroke="#c79a55" stroke-width="2.5"/></g>`;
-  s += candle(64, 1030, 128, 34) + candle(794, 1034, 160, 36) + candle(742, 1052, 82, 30) + skull(690, 1062, 0.95);
-  const shade = `<rect width="860" height="1520" fill="${rad([[0.45, '#000', 0], [1, '#050302', 0.85]], 'cx=".5" cy=".42" r=".8"')}"/>`;
-  const glow = `<ellipse cx="450" cy="560" rx="420" ry="430" fill="${rad([[0, '#2f5f7a', 0.55], [1, '#0f2433', 0]])}"/>`;
-  return { back: back + glow + shade, counter: s + `<rect y="1004" width="860" height="516" fill="${rad([[0.45, '#000', 0], [1, '#050302', 0.8]], 'cx=".5" cy=".1" r=".9"')}"/>` };
-}
 
 // Foil packs. The printed art is lit as crinkled foil by an SVG lighting filter.
 // A second picture holds only the highlights, lit from the other side: fading it
@@ -116,8 +71,7 @@ function pack(id, part) {
 const grain = '<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .8 0 0 0 .5 -.2"/></filter>';
 const browser = await chromium.launch();
 const page = await browser.newPage();
-const scene = shop();
-const jobs = [['shop', 860, 1520, scene.back, true], ['shop-counter', 860, 1520, scene.counter, false], ...Object.keys(FOILS).flatMap((id) => [[`pack-${id}`, 600, 840, pack(id, 'art'), false], [`pack-${id}-glint`, 600, 840, pack(id, 'glint'), false]])];
+const jobs = [...Object.keys(FOILS).flatMap((id) => [[`pack-${id}`, 600, 840, pack(id, 'art'), false], [`pack-${id}-glint`, 600, 840, pack(id, 'glint'), false]])];
 for (const [name, W, H, body, g] of jobs) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${defs.join('')}${grain}</defs>${body}${g ? `<rect width="${W}" height="${H}" filter="url(#grain)" opacity=".16"/>` : ''}</svg>`;
   const data = await page.evaluate(async ([svg, W, H]) => {
