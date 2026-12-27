@@ -196,6 +196,15 @@ pictures into layers, and `js/ui/portrait.js` moves them.
 
 Needs Node 20 or newer and installs nothing.
 
+## Ideas for later
+
+Not planned yet, and not in the game:
+
+- **A cost for giving up a fight.** It is free, and the opponent's race is drawn
+  again each time, so a patient player can quit until the match-up suits them. It
+  could count as a loss or cost a few shards.
+- **Combos and limited-use abilities.** On hold.
+
 ## Credits
 
 Fonts: Grenze and Grenze Gotisch by Omnibus-Type, SIL Open Font License (in `fonts/`).
