@@ -1,30 +1,33 @@
 // Game rules. Functions change the state they are given and return what
 // happened. They never touch the screen or storage.
-import { CARD_BY_ID } from '../../data/cards.js';
-import { ABILITIES_PER_PART, EXTRA_SHARDS, LEVEL_BONUS, MAX_LEVEL, PART_MULTIPLIER, SLOTS, STARTER } from '../../data/balance.js';
+import { ABILITIES_PER_PART, ATTUNED, EXTRA_SHARDS, LEVEL_BONUS, MAX_LEVEL, PART_MULTIPLIER, SLOTS, STARTER } from '../../data/balance.js';
 import { PACK_TYPES } from '../../data/odds.js';
 import { OPPONENTS } from '../../data/opponents.js';
 import { RACES, STRONG, WEAK } from '../../data/races.js';
-import { RARITY_ORDER, rollPack, secureRandom } from './packs.js';
+import { baseOf, cardOf, keyFor, raceOf } from './copies.js';
+import { randomRace, RARITY_ORDER, rollPack } from './packs.js';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
-export function newGame() {
-  const loadout = structuredClone(STARTER.loadout);
+export function newGame(race = 'knight') {
+  const loadout = {};
   const cards = {};
   for (const slot of SLOTS) {
-    for (const id of [loadout[slot].part, ...loadout[slot].abilities]) if (id) cards[id] = 1;
+    const { part, abilities } = STARTER.loadout[slot];
+    loadout[slot] = { part: keyFor(part, race), abilities: abilities.map((id) => id && keyFor(id, race)) };
+    for (const key of [loadout[slot].part, ...loadout[slot].abilities]) if (key) cards[key] = 1;
   }
   return {
     version: SAVE_VERSION,
     shards: STARTER.shards,
     packs: Object.fromEntries(Object.keys(PACK_TYPES).map((t) => [t, 0])), // won, not yet opened
     opened: 0,
-    race: null, // chosen once, on the first visit
+    race: null, // chosen on the first visit, and changed at any time
     foeRaces: {}, // opponent id: race
-    cards, // id: level, 1 to 5
+    cards, // copy (see copies.js): level, 1 to 5
+    found: Object.keys(cards).map(baseOf), // ids of every card ever owned, even if sold
     loadout,
-    legends: [], // every Legendary ever pulled: { id, pack, date }
+    legends: [], // every Legendary ever pulled: { id (a copy), pack, date }
     reveal: null, // a pack whose cards are saved but not all shown yet
   };
 }
@@ -36,10 +39,20 @@ export function matchup(attacker, defender) {
   return RACES[defender].beats === attacker ? WEAK : 1;
 }
 
+/** Changes the player's race. The starting cards take on the first one chosen. */
+export function setRace(state, race) {
+  if (!Object.hasOwn(RACES, race) || state.race === race) return false;
+  if (!state.race && !state.opened) {
+    const { cards, loadout } = newGame(race);
+    Object.assign(state, { cards, loadout });
+  }
+  state.race = race;
+  return true;
+}
+
 /** Gives an opponent a new race. Every race is equally likely. */
-export function drawRace(state, foeId, random = secureRandom) {
-  const races = Object.keys(RACES);
-  state.foeRaces[foeId] = races[Math.floor(random() * races.length)];
+export function drawRace(state, foeId, random) {
+  state.foeRaces[foeId] = randomRace(random);
 }
 /** Draws only the races still missing, so reopening the game rerolls nothing. */
 export function fillRaces(state, random) {
@@ -51,23 +64,45 @@ export function fillRaces(state, random) {
 // ---------- cards ----------
 export const levelScale = (level) => 1 + LEVEL_BONUS * (level - 1);
 const tidy = (n) => Math.round(n * 10) / 10;
-export const statsAt = (card, level) => Object.fromEntries(Object.entries(card.stats).map(([k, v]) => [k, tidy(v * levelScale(level))]));
-/** Adds up the stats of a set of body parts. */
-export function totalStats(parts, levelOf) {
+const scale = (level, matched) => levelScale(level) * (matched ? ATTUNED : 1);
+export const statsAt = (card, level, matched = false) => Object.fromEntries(Object.entries(card.stats).map(([k, v]) => [k, tidy(v * scale(level, matched))]));
+export const powerAt = (card, level, matched = false) => tidy(card.power * scale(level, matched));
+
+/** Whether a copy is attuned to the player's race, and so gets the bonus. */
+export const isMatched = (state, key) => raceOf(key) === state.race;
+/** The stats a body part gives this player. */
+export const partStats = (state, key) => statsAt(cardOf(key), state.cards[key] ?? 1, isMatched(state, key));
+
+/** Adds up the stats of several body parts. */
+export function totalStats(all) {
   const total = { health: 0, attack: 0, defense: 0, speed: 0 };
-  for (const id of parts) for (const [k, v] of Object.entries(statsAt(CARD_BY_ID.get(id), levelOf(id)))) total[k] = tidy(total[k] + v);
+  for (const stats of all) for (const [k, v] of Object.entries(stats)) total[k] = tidy(total[k] + v);
   return total;
 }
-export const powerAt = (card, level) => tidy(card.power * levelScale(level));
 
 /** Adds one copy. Every duplicate pays shards, and raises the level up to the limit. */
 export function addCard(state, id) {
   const level = state.cards[id] ?? 0;
   const isNew = level === 0, raised = !isNew && level < MAX_LEVEL;
-  const shards = isNew ? 0 : EXTRA_SHARDS[CARD_BY_ID.get(id).rarity];
+  const shards = isNew ? 0 : EXTRA_SHARDS[cardOf(id).rarity];
   if (isNew || raised) state.cards[id] = level + 1;
+  if (!state.found.includes(baseOf(id))) state.found.push(baseOf(id));
   state.shards += shards;
   return { id, isNew, raised, level: state.cards[id], shards };
+}
+
+// ---------- selling ----------
+export const sellPrice = (key) => EXTRA_SHARDS[cardOf(key).rarity];
+export const canSell = (state, key) => Boolean(state.cards[key]) && findEquipped(state, key)?.key !== key;
+
+/** Sells whole cards. Returns the shards paid, or false if any cannot be sold. */
+export function sell(state, keys) {
+  const all = [...new Set(keys)];
+  if (!all.length || state.reveal || !all.every((key) => canSell(state, key))) return false;
+  const paid = all.reduce((sum, key) => sum + sellPrice(key), 0);
+  for (const key of all) delete state.cards[key];
+  state.shards += paid;
+  return paid;
 }
 
 // ---------- packs ----------
@@ -92,40 +127,50 @@ export function openPack(state, type = 'standard', { roll = rollPack, now = new 
   state.opened += 1;
   const results = ids.map((id) => addCard(state, id));
   for (const id of ids) {
-    if (CARD_BY_ID.get(id).rarity === 'legendary') state.legends.push({ id, pack: state.opened, date: now.toISOString() });
+    if (cardOf(id).rarity === 'legendary') state.legends.push({ id, pack: state.opened, date: now.toISOString() });
   }
   // Shown lowest rarity first. The sort is stable, so copies of a card stay in
   // the order they were added and their levels still count upwards.
-  const rank = (r) => RARITY_ORDER.indexOf(CARD_BY_ID.get(r.id).rarity);
+  const rank = (r) => RARITY_ORDER.indexOf(cardOf(r.id).rarity);
   results.sort((a, b) => rank(a) - rank(b));
   state.reveal = { pack: state.opened, type, cards: results, next: 0 };
   return state.reveal;
 }
 
 // ---------- equipping ----------
+/**
+ * Where a card is in use, and which copy. Two copies of one card can never be
+ * equipped together, so this finds a copy for another race too.
+ */
 export function findEquipped(state, id) {
+  const same = (key) => key !== null && baseOf(key) === baseOf(id);
   for (const slot of SLOTS) {
     const { part, abilities } = state.loadout[slot];
-    if (part === id) return { slot, index: -1 };
-    const index = abilities.indexOf(id);
-    if (index >= 0) return { slot, index };
+    if (same(part)) return { slot, index: -1, key: part };
+    const index = abilities.findIndex(same);
+    if (index >= 0) return { slot, index, key: abilities[index] };
   }
   return null;
 }
 
 /** Power of an ability once the body part it sits on is counted. */
 export function abilityPowerIn(state, id, slot) {
-  const part = CARD_BY_ID.get(state.loadout[slot].part);
-  return tidy(CARD_BY_ID.get(id).power * levelScale(state.cards[id] ?? 1) * PART_MULTIPLIER[part.rarity]);
+  const part = cardOf(state.loadout[slot].part);
+  return tidy(cardOf(id).power * scale(state.cards[id] ?? 1, isMatched(state, id)) * PART_MULTIPLIER[part.rarity]);
 }
 
-/** Where "Equip now" would put a card: a free space first, else the weakest. */
+/**
+ * Where "Equip now" would put a card: in place of another copy of it, else in a
+ * free space, else over the weakest.
+ */
 export function equipTarget(state, id) {
-  const card = CARD_BY_ID.get(id);
+  const card = cardOf(id);
   if (card.kind === 'part') return { slot: card.slot, index: -1, replaces: state.loadout[card.slot].part };
+  const other = findEquipped(state, id);
+  if (other) return { slot: other.slot, index: other.index, replaces: other.key };
   const places = card.slots.flatMap((slot) => state.loadout[slot].abilities.map((replaces, index) => ({ slot, index, replaces })));
   const worth = (p) => (p.replaces ? abilityPowerIn(state, p.replaces, p.slot) : -1);
-  const bonus = (p) => PART_MULTIPLIER[CARD_BY_ID.get(state.loadout[p.slot].part).rarity];
+  const bonus = (p) => PART_MULTIPLIER[cardOf(state.loadout[p.slot].part).rarity];
   return places.sort((a, b) => worth(a) - worth(b) || bonus(b) - bonus(a))[0];
 }
 
@@ -134,17 +179,17 @@ export function equipTarget(state, id) {
  * and the one it replaces takes its old place if it fits.
  */
 export function equip(state, id, target) {
-  const card = CARD_BY_ID.get(id);
+  const card = cardOf(id);
   const from = findEquipped(state, id);
-  if (!state.cards[id] || (from && !target)) return false;
+  if (!state.cards[id] || (from?.key === id && !target)) return false;
   const { slot, index } = target ?? equipTarget(state, id);
   if (card.kind === 'part') {
-    if (from || index !== -1 || slot !== card.slot) return false;
+    if (from?.key === id || index !== -1 || slot !== card.slot) return false;
     state.loadout[slot].part = id;
     return true;
   }
   if (!(index >= 0 && index < ABILITIES_PER_PART) || !card.slots.includes(slot)) return false;
-  if (from && from.slot === slot && from.index === index) return false;
+  if (from?.key === id && from.slot === slot && from.index === index) return false;
   if (from) state.loadout[from.slot].abilities[from.index] = swapsBack(state, id, { slot, index });
   state.loadout[slot].abilities[index] = id;
   return true;
@@ -154,7 +199,7 @@ export function equip(state, id, target) {
 export function swapsBack(state, id, { slot, index }) {
   const from = findEquipped(state, id);
   const old = state.loadout[slot].abilities[index];
-  return from && old && CARD_BY_ID.get(old).slots.includes(from.slot) ? old : null;
+  return from && old && cardOf(old).slots.includes(from.slot) ? old : null;
 }
 
 /** Empties an ability space. Body parts can only be swapped. */

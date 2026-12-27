@@ -2,6 +2,8 @@
 // packs, the collection, or the other cards in the pack.
 import { PACK_TYPES } from '../../data/odds.js';
 import { CARDS } from '../../data/cards.js';
+import { RACES } from '../../data/races.js';
+import { keyFor } from './copies.js';
 
 export const RARITY_ORDER = Object.keys(PACK_TYPES.standard.odds);
 const POOLS = Object.fromEntries(RARITY_ORDER.map((r) => [r, CARDS.filter((c) => c.rarity === r)]));
@@ -21,6 +23,12 @@ export function secureRandom() {
   return (high * 2 ** 21 + (low >>> 11)) / 2 ** 53;
 }
 
+/** Every race is equally likely, whoever is playing. */
+export function randomRace(random = secureRandom) {
+  const races = Object.keys(RACES);
+  return races[Math.floor(random() * races.length)];
+}
+
 export const oddsFor = (type) => PACK_TYPES[type].odds;
 
 export function rollRarity(odds, random) {
@@ -34,7 +42,7 @@ export function rollRarity(odds, random) {
 
 export function rollCard(odds, random) {
   const pool = POOLS[rollRarity(odds, random)];
-  return pool[Math.floor(random() * pool.length)].id;
+  return keyFor(pool[Math.floor(random() * pool.length)].id, randomRace(random));
 }
 
 export function rollPack(type, random = secureRandom) {

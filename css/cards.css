@@ -90,3 +90,12 @@
    lite: chosen automatically when a phone cannot keep up. The card still
    turns and its foil still moves, but the extra motion around it stops. */
 .low-effects .card__mist, .lite .card__mist { animation: none !important; }
+
+/* The race a copy is attuned to. A gold ring means it matches the player. */
+.card__race { position: absolute; left: 3cqw; top: 3cqw; width: 13cqw; height: 13cqw; padding: 2.4cqw; border-radius: 50%; background: #0b1013; border: .6cqw solid #45525a; }
+.card__race.is-matched { border: 1cqw solid #ffd98a; }
+.card__match { color: #ffd98a; }
+.card--thumb .card__race { width: 27cqw; height: 27cqw; padding: 4.5cqw; border-width: 1px; }
+.card--thumb .card__race.is-matched { border-width: 2px; }
+/* Long names stay on one line on the large card. */
+.card--full .card__name--long { font-size: 8.4cqw; }

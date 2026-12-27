@@ -28,9 +28,9 @@ export class FocusCard {
     }
   }
 
-  show(card, level, { calm = false } = {}) {
+  show(card, look, { calm = false } = {}) {
     this.card = card;
-    const node = createCard(card, 'full', { level });
+    const node = createCard(card, 'full', look);
     this.holder.replaceChildren(node);
     this.node.style.setProperty('--rarity', rarityOf(card).color);
     this.motion.setCard(node, card, calm);

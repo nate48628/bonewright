@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { CARDS, CARD_BY_ID } from '../data/cards.js';
+import { CARDS } from '../data/cards.js';
+import { baseOf, cardOf, keyFor, raceOf } from '../js/core/copies.js';
+import { RACES } from '../data/races.js';
 import { PACK_TYPES } from '../data/odds.js';
 import { newGame, openPack } from '../js/core/game.js';
 import { oddsFor, RARITY_ORDER, rollPack, secureRandom } from '../js/core/packs.js';
@@ -10,14 +12,16 @@ const SIMULATED = 1_000_000;
 
 function simulate(type, cards, random) {
   const counts = Object.fromEntries(RARITY_ORDER.map((r) => [r, 0]));
+  const races = Object.fromEntries(Object.keys(RACES).map((r) => [r, 0]));
   const each = new Map(CARDS.map((c) => [c.id, 0]));
   for (let i = 0; i < cards / PACK_TYPES[type].size; i++) {
     for (const id of rollPack(type, random)) {
-      counts[CARD_BY_ID.get(id).rarity]++;
-      each.set(id, each.get(id) + 1);
+      counts[cardOf(id).rarity]++;
+      each.set(baseOf(id), each.get(baseOf(id)) + 1);
+      races[raceOf(id)]++;
     }
   }
-  return { counts, each };
+  return { counts, each, races };
 }
 // Five standard deviations: a fair roll fails about once in two million checks.
 const near = (count, total, p, what) => assert.ok(Math.abs(count - total * p) < 5 * Math.sqrt(total * p * (1 - p)), `${what}: ${count} of ${total}, expected ${total * p}`);
@@ -30,10 +34,11 @@ test('published odds are exact', () => {
 
 for (const type of Object.keys(PACK_TYPES)) {
   test(`1 million simulated cards match the odds: ${type}`, (t) => {
-    const { counts, each } = simulate(type, SIMULATED, secureRandom);
+    const { counts, each, races } = simulate(type, SIMULATED, secureRandom);
     const odds = oddsFor(type);
     for (const r of RARITY_ORDER) near(counts[r], SIMULATED, odds[r], r);
     for (const c of CARDS) near(each.get(c.id), SIMULATED, odds[c.rarity] / CARDS.filter((x) => x.rarity === c.rarity).length, c.id);
+    for (const r of Object.keys(RACES)) near(races[r], SIMULATED, 0.2, r);
     t.diagnostic(RARITY_ORDER.map((r) => `${r} ${((counts[r] / SIMULATED) * 100).toFixed(3)}%`).join(', '));
   });
 }
@@ -42,10 +47,10 @@ test('no hidden luck: long dry spells and collection size change nothing', () =>
   const after = { opened: 0, epics: 0 };
   let dry = 0;
   const s = newGame();
-  for (const c of CARDS) s.cards[c.id] = 5;
+  for (const c of CARDS) for (const r of Object.keys(RACES)) s.cards[keyFor(c.id, r)] = 5;
   for (let i = 0; i < 100_000; i++) {
     s.reveal = null;
-    const epics = openPack(s).cards.filter((c) => CARD_BY_ID.get(c.id).rarity === 'epic').length;
+    const epics = openPack(s).cards.filter((c) => cardOf(c.id).rarity === 'epic').length;
     s.legends = [];
     if (dry >= 15) {
       after.opened += 10;
@@ -58,8 +63,8 @@ test('no hidden luck: long dry spells and collection size change nothing', () =>
 });
 
 test('a pack can be all Commons, or hold several Legendaries', () => {
-  assert.ok(rollPack('standard', () => 0.9999).every((id) => CARD_BY_ID.get(id).rarity === 'common'));
-  assert.ok(rollPack('standard', () => 0).every((id) => CARD_BY_ID.get(id).rarity === 'legendary'));
+  assert.ok(rollPack('standard', () => 0.9999).every((id) => cardOf(id).rarity === 'common'));
+  assert.ok(rollPack('standard', () => 0).every((id) => cardOf(id).rarity === 'legendary'));
 });
 
 test('only test mode can choose rarities', () => {

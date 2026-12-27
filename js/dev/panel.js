@@ -3,6 +3,8 @@
 import { CARDS } from '../../data/cards.js';
 import { MAX_LEVEL } from '../../data/balance.js';
 import { OPPONENTS } from '../../data/opponents.js';
+import { RACES } from '../../data/races.js';
+import { keyFor } from '../core/copies.js';
 import { drawRace } from '../core/game.js';
 import { PACK_TYPES } from '../../data/odds.js';
 import { RARITIES } from '../../data/theme.js';
@@ -13,6 +15,7 @@ import { quality } from '../ui/quality.js';
 import { forcedRoll } from './forced.js';
 
 let forced = null;
+const every = () => CARDS.flatMap((c) => Object.keys(RACES).map((r) => keyFor(c.id, r)));
 
 export function startTestMode() {
   const fps = el('span');
@@ -41,9 +44,8 @@ function open() {
       button('10 of each pack', () => game.commit((s) => { for (const t of Object.keys(PACK_TYPES)) if (PACK_TYPES[t].price !== 0) s.packs[t] += 10; })),
       button('1,000 shards', () => game.commit((s) => void (s.shards += 1000)))),
     el('div', 'actions actions--flat',
-      button('Unlock all cards', () => game.commit((s) => { for (const c of CARDS) s.cards[c.id] ??= 1; })),
-      button('Max all cards', () => game.commit((s) => { for (const c of CARDS) s.cards[c.id] = MAX_LEVEL; }))),
-    button('Choose race again', () => game.commit((s) => void (s.race = null)) && location.reload(), 'button button--wide'),
+      button('Unlock all cards', () => game.commit((s) => { for (const k of every()) s.cards[k] ??= 1; })),
+      button('Max all cards', () => game.commit((s) => { for (const k of every()) s.cards[k] = MAX_LEVEL; }))),
     button('New opponent races', () => game.commit((s) => OPPONENTS.forEach((o) => drawRace(s, o.id)) ?? true), 'button button--wide'),
     button('Leave test mode', () => game.setTestMode(false), 'button button--wide')));
 }

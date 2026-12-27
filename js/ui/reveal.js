@@ -1,16 +1,17 @@
 // Opening a pack: tear, flip each card from lowest to highest, summary.
 // The cards are rolled and saved in one step before the first animation, and
 // the place in the pack is saved at every flip.
-import { CARD_BY_ID } from '../../data/cards.js';
+import { RACES } from '../../data/races.js';
 import { MAX_LEVEL } from '../../data/balance.js';
 import { PACK_TYPES } from '../../data/odds.js';
-import { equip, openPack, payment } from '../core/game.js';
+import { cardOf, raceOf } from '../core/copies.js';
+import { equip, isMatched, openPack, payment } from '../core/game.js';
 import { buzz, play } from '../audio.js';
 import { settings, setSetting } from '../settings.js';
 import { shareLegend } from '../share.js';
 import { game } from '../store.js';
 import { comparison } from './compare.js';
-import { createCard, el, rarityIcon, rarityOf } from './card.js';
+import { createCard, el, lookOf, rarityIcon, rarityOf } from './card.js';
 import { button, toast } from './dom.js';
 import { FocusCard } from './focus-card.js';
 import { paintRays } from './foil.js';
@@ -193,7 +194,7 @@ export class Reveal {
     if (reveal.next >= reveal.cards.length) return this.showSummary();
     this.index = reveal.next;
     this.result = reveal.cards[this.index];
-    this.card = CARD_BY_ID.get(this.result.id);
+    this.card = cardOf(this.result.id);
     const rarity = rarityOf(this.card);
     if (this.focus.node.parentElement !== this.body) this.body.replaceChildren(this.focus.node);
     this.count.textContent = `Card ${this.index + 1} of ${reveal.cards.length}`;
@@ -234,7 +235,7 @@ export class Reveal {
 
     const half = this.hurried ? 60 : (this.auto ? 160 : pace.flip) / 2;
     await holder.animate([{ transform: 'perspective(900px) rotateY(0)' }, { transform: 'perspective(900px) rotateY(90deg)' }], { duration: half, easing: 'ease-in' }).finished;
-    this.focus.show(this.card, this.result.level, { calm: true });
+    this.focus.show(this.card, lookOf(game.state, this.result.id, this.result.level), { calm: true });
     play(id);
     if (id === 'rare') buzz(30);
     if (id === 'epic') buzz([60, 40, 120]);
@@ -309,8 +310,8 @@ export class Reveal {
 
   showResult() {
     const { result, card } = this;
-    const { id } = card;
-    const status = result.isNew ? 'New card' : `${result.raised ? `Now level ${result.level}` : `Already level ${MAX_LEVEL}`}, +${result.shards.toLocaleString()} shards`;
+    const { id } = result;
+    const status = result.isNew ? `New ${RACES[raceOf(id)].name} card${isMatched(game.state, id) ? ', matches your race' : ''}` : `Duplicate: ${result.raised ? `now level ${result.level}` : `already level ${MAX_LEVEL}`}, sold for ${result.shards.toLocaleString()} shards`;
     if (result.shards) play('shards');
     const pull = card.rarity === 'legendary' ? game.state.legends.find((l) => l.id === id && l.pack === game.state.reveal.pack) : null;
     const { equipped, node } = comparison(game.state, id);
@@ -342,8 +343,8 @@ export class Reveal {
     this.count.textContent = `Pack ${reveal.pack}`;
     const best = [...reveal.cards].reverse();
     const grid = el('div', 'summary', ...best.map((r) => {
-      const card = CARD_BY_ID.get(r.id);
-      const cell = el('div', 'summary__cell', createCard(card, 'thumb', { level: r.level }), el('span', r.isNew ? 'is-new' : '', this.outcome(r)));
+      const card = cardOf(r.id);
+      const cell = el('div', 'summary__cell', createCard(card, 'thumb', lookOf(game.state, r.id, r.level)), el('span', r.isNew ? 'is-new' : '', this.outcome(r)));
       return cell;
     }));
     this.body.replaceChildren(grid);

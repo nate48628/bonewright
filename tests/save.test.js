@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, openPack } from '../js/core/game.js';
 import { checkSave, exportSave, importSave, load, SAVE_KEY, store, TEST_KEY } from '../js/core/save.js';
+import { baseOf, keyFor, raceOf } from '../js/core/copies.js';
 import { memoryStorage } from './helpers.js';
 
+const k = (id, race = 'knight') => keyFor(id, race);
 const played = () => {
   const s = newGame();
   s.packs.gilded = 3;
@@ -50,10 +52,14 @@ test('imports with bad values are refused', () => {
   const bad = [
     'hello', '[]', '{}', 'null', JSON.stringify({ game: 'other', state: played() }),
     spoil((s) => (s.version = 99)), spoil((s) => (s.shards = 1.5)), spoil((s) => (s.shards = '9')),
-    spoil((s) => (s.cards['ashen-hood'] = 6)), spoil((s) => (s.cards['<img src=x>'] = 1)),
-    spoil((s) => (s.loadout.head.part = 'worn-boots')), spoil((s) => (s.loadout.head.abilities = ['bone-club', null])),
+    spoil((s) => (s.cards[k('ashen-hood')] = 6)), spoil((s) => (s.cards['<img src=x>'] = 1)), spoil((s) => (s.cards['ashen' + '-hood'] = 1)), spoil((s) => (s.cards[k('ashen-hood', 'elf')] = 1)),
+    spoil((s) => {
+      s.cards[k('bone-club', 'orc')] = 1;
+      s.loadout.arms.abilities[1] = k('bone-club', 'orc');
+    }),
+    spoil((s) => (s.loadout.head.part = k('worn-boots'))), spoil((s) => (s.loadout.head.abilities = [k('bone-club'), null])),
     spoil((s) => (s.loadout.legs = null)), spoil((s) => s.reveal.cards.pop()), spoil((s) => (s.reveal.type = 'constructor')),
-    spoil((s) => (s.legends = [{ id: 'hollow-king', pack: 1, date: 'x' }])),
+    spoil((s) => (s.legends = [{ id: k('hollow-king'), pack: 1, date: 'x' }])),
   ];
   for (const text of bad) assert.throws(() => importSave(text), undefined, text.slice(0, 60));
 });
@@ -87,4 +93,29 @@ test('races are saved, and older or unknown ones are dropped', () => {
   assert.deepEqual(checkSave(old), newGame());
   const { race, foeRaces } = checkSave({ ...s, race: 'fae', foeRaces: { baker: 'human', demon: 'orc' } });
   assert.deepEqual([race, foeRaces], [null, { demon: 'orc' }]);
+});
+
+test('a game from before attuned cards keeps every card, level and place, and draws races once', () => {
+  const now = played();
+  now.race = 'orc';
+  now.cards[k('hollow-king')] = 4;
+  now.loadout.head.part = k('hollow-king');
+  now.legends.push({ id: k('hollow-king'), pack: 1, date: '2026-12-27T10:00:00.000Z' });
+  // Version 1 had one of each card, with plain ids.
+  const plain = (x) => JSON.parse(JSON.stringify(x).replace(/@[a-z]+/g, ''));
+  const old = plain(now);
+  old.version = 1;
+  delete old.found;
+  const storage = memoryStorage();
+  storage.setItem(SAVE_KEY, JSON.stringify(old));
+  const { state, problem } = load(storage, SAVE_KEY);
+  assert.equal(problem, null);
+  const { found, version, ...rest } = plain(state);
+  const { version: _, ...before } = old;
+  assert.deepEqual(rest, before);
+  assert.equal(version, 2);
+  assert.deepEqual([...found].sort(), Object.keys(old.cards).sort());
+  assert.ok(new Set(Object.keys(state.cards).map(raceOf)).size > 1);
+  assert.deepEqual(load(storage, SAVE_KEY).state, state, 'not drawn again');
+  assert.deepEqual(Object.keys(state.cards).map(baseOf), Object.keys(old.cards));
 });

@@ -1,7 +1,10 @@
 import { RARITIES, SLOT_NAMES } from '../../data/theme.js';
-import { PART_MULTIPLIER } from '../../data/balance.js';
+import { ATTUNED, PART_MULTIPLIER } from '../../data/balance.js';
 import { effectText } from '../../data/effects.js';
-import { powerAt, statsAt } from '../core/game.js';
+import { RACES } from '../../data/races.js';
+import { raceOf } from '../core/copies.js';
+import { isMatched, powerAt, statsAt } from '../core/game.js';
+import { icon } from './dom.js';
 import { FOILS } from './foil.js';
 
 export const rarityOf = (card) => RARITIES.find((r) => r.id === card.rarity);
@@ -12,6 +15,15 @@ export function el(tag, className, ...children) {
   node.append(...children.filter((c) => c !== null));
   return node;
 }
+
+export function emblem(race) {
+  const node = el('span', 'emblem', icon(RACES[race].icon));
+  node.style.color = RACES[race].color;
+  return node;
+}
+
+/** How createCard should show a copy the player has. */
+export const lookOf = (state, key, level = state.cards[key] ?? 1) => ({ level, race: raceOf(key), matched: isMatched(state, key) });
 
 export function rarityIcon(rarity) {
   const NS = 'http://www.w3.org/2000/svg';
@@ -49,19 +61,25 @@ export function describe(card) {
   return card.kind === 'part' ? `${SLOT_NAMES[card.slot]} part` : 'Ability';
 }
 
-function numbers(card, level) {
-  const stats = card.stats && statsAt(card, level);
+function numbers(card, level, matched) {
+  const stats = card.stats && statsAt(card, level, matched);
   const pairs = card.kind === 'part'
     ? [['Health', stats.health], ['Attack', stats.attack], ['Defense', stats.defense], ['Speed', stats.speed]]
-    : [['Power', powerAt(card, level)], ['Cooldown', card.cooldown ? `${card.cooldown} ${card.cooldown === 1 ? 'turn' : 'turns'}` : 'None']];
+    : [['Power', powerAt(card, level, matched)], ['Cooldown', card.cooldown ? `${card.cooldown} ${card.cooldown === 1 ? 'turn' : 'turns'}` : 'None']];
   const list = el('dl', 'card__numbers');
   for (const [label, value] of pairs) list.append(el('div', '', el('dt', '', label), el('dd', '', String(value))));
   return list;
 }
 
-function rules(card) {
-  if (card.kind === 'part') return [el('p', '', `Attached abilities deal ×${PART_MULTIPLIER[card.rarity]} damage.`)];
-  return [card.effect ? el('p', '', effectText(card.effect)) : null, el('p', 'card__fits', `Fits ${slotList(card)}.`)];
+function raceNote(race, matched) {
+  const bonus = `+${Math.round((ATTUNED - 1) * 100)}%`, { name } = RACES[race];
+  return matched ? el('span', 'card__match', `${name}: ${bonus} for you.`) : el('span', '', `${bonus} for ${/^[AO]/.test(name) ? 'an' : 'a'} ${name}.`);
+}
+
+function rules(card, race, matched) {
+  const note = race ? raceNote(race, matched) : null;
+  if (card.kind === 'part') return [el('p', '', `Attached abilities deal ×${PART_MULTIPLIER[card.rarity]} damage.`), note && el('p', 'card__fits', note)];
+  return [card.effect ? el('p', '', effectText(card.effect)) : null, el('p', 'card__fits', `Fits ${slotList(card)}. `, note)];
 }
 
 // Frame shapes are painted over the picture instead of clipping it, because a
@@ -90,7 +108,7 @@ function foil(name, full, amount) {
 }
 
 /** mode 'full' has every layer and the rules text. 'thumb' is static. */
-export function createCard(card, mode = 'full', { level = 1, known = true } = {}) {
+export function createCard(card, mode = 'full', { level = 1, known = true, race = null, matched = false } = {}) {
   const rarity = rarityOf(card);
   const full = mode === 'full';
   const is = (id) => card.rarity === id;
@@ -111,9 +129,15 @@ export function createCard(card, mode = 'full', { level = 1, known = true } = {}
     if (is('legendary')) body.append(el('div', 'card__filigree'));
   }
 
-  const info = el('div', 'card__info', el('h2', 'card__name', known ? card.name : 'Undiscovered'));
-  if (full) info.append(el('p', 'card__type', `${rarity.name} · ${describe(card)} · Level ${level}`), numbers(card, level), el('div', 'card__rules', ...rules(card).filter(Boolean)));
+  const info = el('div', 'card__info', el('h2', `card__name${card.name.length > 18 ? ' card__name--long' : ''}`, known ? card.name : 'Undiscovered'));
+  if (full) info.append(el('p', 'card__type', `${rarity.name} · ${describe(card)} · Level ${level}`), numbers(card, level, matched), el('div', 'card__rules', ...rules(card, race, matched).filter(Boolean)));
   body.append(info, el('div', 'card__gem', rarityIcon(rarity)));
+  if (race && known) {
+    const badge = emblem(race);
+    badge.classList.add('card__race');
+    if (matched) badge.classList.add('is-matched');
+    body.append(badge);
+  }
 
   const node = el('article', `card card--${mode} card--${card.rarity}${known ? '' : ' card--unknown'}`, body);
   node.style.setProperty('--rarity', rarity.color);

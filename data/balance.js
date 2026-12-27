@@ -4,8 +4,12 @@ export const PART_MULTIPLIER = { common: 1, uncommon: 1.15, rare: 1.35, epic: 1.
 export const MAX_LEVEL = 5;
 export const LEVEL_BONUS = 0.05; // per level above 1
 
-// Every copy of a card you already own pays this, as well as raising its level.
+// A duplicate (same card, same race) is sold for this at once, and also raises
+// the card's level. Selling a card by hand pays the same.
 export const EXTRA_SHARDS = { common: 5, uncommon: 10, rare: 25, epic: 100, legendary: 1000 };
+
+// A card attuned to the player's race: part stats and ability power are multiplied.
+export const ATTUNED = 1.2;
 
 export const SLOTS = ['head', 'torso', 'arms', 'legs'];
 export const ABILITIES_PER_PART = 2;

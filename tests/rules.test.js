@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CARDS, CARD_BY_ID } from '../data/cards.js';
-import { EXTRA_SHARDS } from '../data/balance.js';
-import { abilityPowerIn, addCard, equip, equipTarget, findEquipped, newGame, openPack, packCount, powerAt, statsAt, totalStats, matchup, drawRace, fillRaces, unequip } from '../js/core/game.js';
+import { CARDS } from '../data/cards.js';
+import { baseOf, cardOf, keyFor, raceOf } from '../js/core/copies.js';
+import { ATTUNED, EXTRA_SHARDS } from '../data/balance.js';
+import { abilityPowerIn, addCard, equip, equipTarget, findEquipped, newGame, openPack, packCount, powerAt, statsAt, totalStats, matchup, drawRace, fillRaces, unequip, setRace, sell, canSell, partStats } from '../js/core/game.js';
 import { PACK_TYPES } from '../data/odds.js';
 import { OPPONENTS } from '../data/opponents.js';
 import { RACES } from '../data/races.js';
@@ -10,7 +11,8 @@ import { checkSave } from '../js/core/save.js';
 import { RARITY_ORDER } from '../js/core/packs.js';
 import { seeded } from './helpers.js';
 
-const first = (rarity, kind) => CARDS.find((c) => c.rarity === rarity && (!kind || c.kind === kind)).id;
+const k = (id, race = 'knight') => keyFor(id, race);
+const first = (rarity, kind) => k(CARDS.find((c) => c.rarity === rarity && (!kind || c.kind === kind)).id);
 
 test('a new player has a Common part in every slot, 4 Common abilities and a free pack to open', () => {
   const s = newGame();
@@ -18,7 +20,7 @@ test('a new player has a Common part in every slot, 4 Common abilities and a fre
   assert.equal(slots.length, 4);
   const equipped = slots.flatMap((x) => [x.part, ...x.abilities]).filter(Boolean);
   assert.equal(equipped.length, 8);
-  assert.ok(equipped.every((id) => CARD_BY_ID.get(id).rarity === 'common' && s.cards[id] === 1));
+  assert.ok(equipped.every((id) => cardOf(id).rarity === 'common' && s.cards[id] === 1));
   assert.equal(slots.flatMap((x) => x.abilities).filter(Boolean).length, 4);
   assert.deepEqual([s.shards, s.opened, packCount(s)], [200, 0, 0]);
   assert.ok(openPack(structuredClone(s), 'gilded'), 'enough for a Gilded pack');
@@ -26,8 +28,8 @@ test('a new player has a Common part in every slot, 4 Common abilities and a fre
   assert.equal(cards.length, 10);
   assert.equal(s.shards, 200 + cards.reduce((a, c) => a + c.shards, 0), 'the pack itself was free');
   for (const [slot, x] of Object.entries(s.loadout)) {
-    assert.equal(CARD_BY_ID.get(x.part).slot, slot);
-    for (const id of x.abilities.filter(Boolean)) assert.ok(CARD_BY_ID.get(id).slots.includes(slot), `${id} in ${slot}`);
+    assert.equal(cardOf(x.part).slot, slot);
+    for (const id of x.abilities.filter(Boolean)) assert.ok(cardOf(id).slots.includes(slot), `${id} in ${slot}`);
   }
 });
 
@@ -35,7 +37,7 @@ test('every copy pays shards at once, and raises the level to 5', () => {
   for (const rarity of RARITY_ORDER) {
     const s = newGame();
     s.shards = 0;
-    const id = CARDS.find((c) => c.rarity === rarity && !s.cards[c.id]).id;
+    const id = k(CARDS.find((c) => c.rarity === rarity && !s.cards[k(c.id)]).id);
     const shards = EXTRA_SHARDS[rarity];
     assert.deepEqual(addCard(s, id), { id, isNew: true, raised: false, level: 1, shards: 0 });
     for (const level of [2, 3, 4, 5]) assert.deepEqual(addCard(s, id), { id, isNew: false, raised: true, level, shards });
@@ -75,7 +77,7 @@ test('opening adds all 10 cards at once, lowest rarity first', () => {
   const s = newGame();
   const ids = ['legendary', 'common', 'epic', 'common', 'rare', 'uncommon', 'common', 'common', 'uncommon', 'common'].map((r) => first(r));
   const reveal = openPack(s, 'standard', { roll: () => ids, now: new Date('2026-12-27T10:00:00Z') });
-  const ranks = reveal.cards.map((c) => RARITY_ORDER.indexOf(CARD_BY_ID.get(c.id).rarity));
+  const ranks = reveal.cards.map((c) => RARITY_ORDER.indexOf(cardOf(c.id).rarity));
   assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b));
   assert.deepEqual([s.opened, reveal.next], [1, 0]);
   for (const id of ids) assert.ok(s.cards[id]);
@@ -113,36 +115,36 @@ globalThis.packs = await import('../js/core/packs.js');
 test('equipping swaps parts and keeps their abilities', () => {
   const s = newGame();
   const before = [...s.loadout.head.abilities];
-  s.cards['hollow-king'] = 1;
-  assert.equal(equip(s, 'hollow-king'), true);
-  assert.equal(s.loadout.head.part, 'hollow-king');
+  s.cards[k('hollow-king')] = 1;
+  assert.equal(equip(s, k('hollow-king')), true);
+  assert.equal(s.loadout.head.part, k('hollow-king'));
   assert.deepEqual(s.loadout.head.abilities, before);
-  assert.equal(abilityPowerIn(s, 'crow-peck', 'head'), 28); // 14 x 2
+  assert.equal(abilityPowerIn(s, k('crow-peck'), 'head'), 28); // 14 x 2
 });
 
 test('abilities use a free space first, then replace the weakest, and never repeat', () => {
   const s = newGame();
-  for (const id of ['cold-stare', 'abyssal-eye', 'crow-peck']) s.cards[id] = 1;
-  assert.deepEqual(equipTarget(s, 'abyssal-eye'), { slot: 'head', index: 1, replaces: null });
-  equip(s, 'cold-stare');
-  assert.equal(equipTarget(s, 'abyssal-eye').replaces, 'cold-stare');
-  equip(s, 'abyssal-eye');
-  assert.equal(findEquipped(s, 'cold-stare'), null);
-  assert.equal(equip(s, 'abyssal-eye'), false);
-  assert.equal(equip(s, 'raven-eclipse'), false, 'not owned');
-  assert.equal(equip(s, 'cold-stare', { slot: 'legs', index: 0 }), false, 'wrong slot');
+  for (const id of [k('cold-stare'), k('abyssal-eye'), k('crow-peck')]) s.cards[id] = 1;
+  assert.deepEqual(equipTarget(s, k('abyssal-eye')), { slot: 'head', index: 1, replaces: null });
+  equip(s, k('cold-stare'));
+  assert.equal(equipTarget(s, k('abyssal-eye')).replaces, k('cold-stare'));
+  equip(s, k('abyssal-eye'));
+  assert.equal(findEquipped(s, k('cold-stare')), null);
+  assert.equal(equip(s, k('abyssal-eye')), false);
+  assert.equal(equip(s, k('raven-eclipse')), false, 'not owned');
+  assert.equal(equip(s, k('cold-stare'), { slot: 'legs', index: 0 }), false, 'wrong slot');
 });
 
 test('opponents are valid, get stronger, and pay more', () => {
-  const total = (o) => totalStats(Object.values(o.loadout).map((x) => x[0]), () => o.cardLevel);
+  const total = (o) => totalStats(Object.values(o.loadout).map((x) => statsAt(cardOf(x[0]), o.cardLevel)));
   assert.deepEqual(OPPONENTS.map((o) => o.level), [1, 2, 3, 4, 5]);
   for (const o of OPPONENTS) {
     const ids = Object.values(o.loadout).flat();
     assert.equal(new Set(ids).size, ids.length, `${o.id} uses a card twice`);
     for (const [slot, [part, ...abilities]] of Object.entries(o.loadout)) {
-      assert.equal(CARD_BY_ID.get(part)?.slot, slot, `${o.id} ${part}`);
+      assert.equal(cardOf(part)?.slot, slot, `${o.id} ${part}`);
       assert.ok(abilities.length <= 2);
-      for (const a of abilities) assert.ok(CARD_BY_ID.get(a)?.slots?.includes(slot), `${o.id} ${a} in ${slot}`);
+      for (const a of abilities) assert.ok(cardOf(a)?.slots?.includes(slot), `${o.id} ${a} in ${slot}`);
     }
     for (const t of Object.keys(o.reward.packs)) assert.equal(PACK_TYPES[t].size, 5);
   }
@@ -185,25 +187,80 @@ test('an ability moves between spaces and is never in two places', () => {
   const s = newGame();
   const count = (id) => Object.values(s.loadout).flatMap((x) => x.abilities).filter((a) => a === id).length;
   // bone-club fits arms and torso, and starts on the torso.
-  assert.equal(equip(s, 'bone-club'), false, 'already equipped');
-  assert.equal(equip(s, 'bone-club', { slot: 'torso', index: 0 }), false, 'already there');
-  assert.equal(equip(s, 'bone-club', { slot: 'head', index: 0 }), false, 'does not fit');
-  assert.equal(equip(s, 'bone-club', { slot: 'arms', index: 2 }), false, 'no such space');
-  s.cards['rusted-cleave'] = 1;
-  s.loadout.arms.abilities[0] = 'rusted-cleave';
-  assert.equal(equip(s, 'bone-club', { slot: 'arms', index: 0 }), true);
+  assert.equal(equip(s, k('bone-club')), false, 'already equipped');
+  assert.equal(equip(s, k('bone-club'), { slot: 'torso', index: 0 }), false, 'already there');
+  assert.equal(equip(s, k('bone-club'), { slot: 'head', index: 0 }), false, 'does not fit');
+  assert.equal(equip(s, k('bone-club'), { slot: 'arms', index: 2 }), false, 'no such space');
+  s.cards[k('rusted-cleave')] = 1;
+  s.loadout.arms.abilities[0] = k('rusted-cleave');
+  assert.equal(equip(s, k('bone-club'), { slot: 'arms', index: 0 }), true);
   // rusted-cleave, which was there, also fits the torso, so they swap.
-  assert.deepEqual([s.loadout.arms.abilities[0], s.loadout.torso.abilities[0]], ['bone-club', 'rusted-cleave']);
-  assert.equal(equip(s, 'bone-club', { slot: 'torso', index: 1 }), true);
-  assert.deepEqual([s.loadout.arms.abilities, s.loadout.torso.abilities], [[null, null], ['rusted-cleave', 'bone-club']]);
-  assert.equal(count('bone-club'), 1);
+  assert.deepEqual([s.loadout.arms.abilities[0], s.loadout.torso.abilities[0]], [k('bone-club'), k('rusted-cleave')]);
+  assert.equal(equip(s, k('bone-club'), { slot: 'torso', index: 1 }), true);
+  assert.deepEqual([s.loadout.arms.abilities, s.loadout.torso.abilities], [[null, null], [k('rusted-cleave'), k('bone-club')]]);
+  assert.equal(count(k('bone-club')), 1);
   // crow-peck only fits the head, so it cannot swap back.
-  s.cards['raven-eclipse'] = 1;
-  equip(s, 'raven-eclipse', { slot: 'torso', index: 0 });
-  equip(s, 'raven-eclipse', { slot: 'head', index: 0 });
-  assert.deepEqual([s.loadout.head.abilities[0], s.loadout.torso.abilities[0]], ['raven-eclipse', null]);
+  s.cards[k('raven-eclipse')] = 1;
+  equip(s, k('raven-eclipse'), { slot: 'torso', index: 0 });
+  equip(s, k('raven-eclipse'), { slot: 'head', index: 0 });
+  assert.deepEqual([s.loadout.head.abilities[0], s.loadout.torso.abilities[0]], [k('raven-eclipse'), null]);
   assert.equal(unequip(s, 'head', 0), true);
   assert.equal(unequip(s, 'head', 0), false);
-  assert.equal(equip(s, 'raven-eclipse', { slot: 'head', index: 1 }), true);
+  assert.equal(equip(s, k('raven-eclipse'), { slot: 'head', index: 1 }), true);
+  checkSave(s);
+});
+
+test('a card is 20% stronger for its own race only, and the bonus follows a race change', () => {
+  assert.equal(ATTUNED, 1.2);
+  const s = newGame();
+  assert.equal(setRace(s, 'orc'), true);
+  assert.ok(Object.keys(s.cards).every((key) => raceOf(key) === 'orc'), 'starting cards take the first race');
+  assert.equal(abilityPowerIn(s, k('crow-peck', 'orc'), 'head'), 16.8);
+  assert.equal(partStats(s, k('burlap-visage', 'orc')).health, 14.4);
+  const before = structuredClone(s.cards);
+  assert.equal(setRace(s, 'orc'), false);
+  assert.equal(setRace(s, 'elf'), false);
+  assert.equal(setRace(s, 'wizard'), true);
+  assert.deepEqual(s.cards, before, 'cards keep their own race');
+  assert.equal(abilityPowerIn(s, k('crow-peck', 'orc'), 'head'), 14);
+  assert.equal(partStats(s, k('burlap-visage', 'orc')).health, 12);
+  checkSave(s);
+});
+
+test('the same card for another race is a separate card, but both cannot be equipped', () => {
+  const s = newGame();
+  s.race = 'knight';
+  const orc = k('bone-club', 'orc'), knight = k('bone-club');
+  const { isNew, shards } = addCard(s, orc);
+  assert.deepEqual([isNew, shards, s.cards[knight]], [true, 0, 1]);
+  const worn = () => Object.values(s.loadout).flatMap((x) => x.abilities).filter((a) => a && baseOf(a) === 'bone-club');
+  assert.deepEqual(equipTarget(s, orc), { slot: 'torso', index: 0, replaces: knight });
+  assert.equal(equip(s, orc), true);
+  assert.deepEqual(worn(), [orc]);
+  assert.equal(equip(s, knight, { slot: 'arms', index: 1 }), true);
+  assert.deepEqual([worn(), s.loadout.arms.abilities[1], s.loadout.torso.abilities[0]], [[knight], knight, null]);
+  addCard(s, k('burlap-visage', 'orc'));
+  assert.equal(equip(s, k('burlap-visage', 'orc')), true);
+  assert.equal(s.loadout.head.part, k('burlap-visage', 'orc'));
+  checkSave(s);
+});
+
+test('selling pays the listed price, once, and never touches equipped cards', () => {
+  const s = newGame();
+  s.shards = 0;
+  const king = k('hollow-king', 'orc'), club = k('bone-club', 'orc');
+  addCard(s, king);
+  addCard(s, club);
+  assert.equal(canSell(s, k('bone-club')), false, 'equipped');
+  assert.equal(canSell(s, club), true, 'only the other copy is equipped');
+  const before = structuredClone(s);
+  for (const bad of [[], [k('bone-club')], [club, k('bone-club')], [k('ashen-hood')]]) {
+    assert.equal(sell(s, bad), false);
+    assert.deepEqual(s, before);
+  }
+  assert.equal(sell(s, [king, club, king]), 1005);
+  assert.deepEqual([s.shards, s.cards[king], s.cards[club]], [1005, undefined, undefined]);
+  assert.ok(s.found.includes('hollow-king'), 'still counts as found');
+  assert.equal(sell(s, [king]), false);
   checkSave(s);
 });

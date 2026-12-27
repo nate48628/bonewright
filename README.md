@@ -79,15 +79,21 @@ can choose a rarity.
 ## Packs
 
 Standard packs are free and hold 10 cards. Gilded packs cost 200 shards and hold 5,
-with better odds. New players start with 200 shards. Every duplicate card pays
-shards at once and raises the card's level, up to 5. Winning a battle will pay
+with better odds. New players start with 200 shards.
+
+Each card pulled is attuned to one of the five races at random. It is 20% stronger
+(part stats or ability power) while the player is that race. The same card for
+another race is a separate card, but only one of them can be equipped at a time.
+A duplicate, the same card for the same race, is sold for shards at once and raises
+the card's level, up to 5. Any card not equipped can be sold for the same price from
+its details, or several at a time from the Collection. Winning a battle will pay
 Gilded packs and shards, more for stronger opponents.
 
 ## Races
 
 Knight beats Archer, Archer beats Wizard, Wizard beats Orc, Orc beats Succubus and
 Succubus beats Knight: ×1.25 damage one way and ×0.8 the other. Other pairings are
-even. Players choose once per game. Opponents draw a race at random, which is saved
+even. Players can change race at any time. Opponents draw a race at random, which is saved
 and shown on the selection screen.
 
 ## Test mode

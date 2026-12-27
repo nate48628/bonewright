@@ -1,5 +1,6 @@
 // Draws a Legendary as a picture to share or save.
-import { CARD_BY_ID } from '../data/cards.js';
+import { RACES } from '../data/races.js';
+import { baseOf, cardOf, raceOf } from './core/copies.js';
 import { GAME } from '../data/theme.js';
 import { artUrl, describe } from './ui/card.js';
 
@@ -15,7 +16,7 @@ async function picture(src) {
 export const when = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 
 async function draw({ id, pack, date }) {
-  const card = CARD_BY_ID.get(id);
+  const card = cardOf(id);
   const [scene, subject] = await Promise.all([picture(artUrl(card.art.background)), picture(artUrl(card.art.subject)), document.fonts.load('600 90px "Grenze Gotisch"'), document.fonts.load('400 40px Grenze')]);
   const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
   const g = canvas.getContext('2d');
@@ -52,7 +53,7 @@ async function draw({ id, pack, date }) {
     g.fillText(words, W / 2, top);
   };
   text(card.name, 92, y + 850, '#ffe9ae', 600);
-  text(`Legendary ${describe(card).toLowerCase()}`, 42, y + 920, '#ffc648', 400);
+  text(`Legendary ${describe(card).toLowerCase()}, ${RACES[raceOf(id)].name}`, 42, y + 920, '#ffc648', 400);
   text('1 in 1,000', 42, y + 985, '#ebe2cd', 400);
   text(`Pack ${pack}, ${when(date)}`, 46, 1200, '#ebe2cd', 400);
   text(GAME.title, 58, 1284, '#ffc648', 600);
@@ -78,5 +79,5 @@ export async function giveFile(blob, name, title) {
 }
 
 export async function shareLegend(record) {
-  await giveFile(await draw(record), `${record.id}.png`, CARD_BY_ID.get(record.id).name);
+  await giveFile(await draw(record), `${baseOf(record.id)}.png`, cardOf(record.id).name);
 }
