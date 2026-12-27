@@ -12,5 +12,5 @@ Start every prompt with the shared style, so new characters match the shopkeeper
 
 ## Opponents
 
-Head and shoulders, facing the viewer, at least 900 x 900, with the whole head in
+From the waist up in a covered outfit, facing the viewer, at least 900 x 900, with the whole head in
 the picture and nothing written on it.

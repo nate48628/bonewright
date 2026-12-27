@@ -6,21 +6,23 @@ const VERTEX = 'attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4
 const FRAGMENT = `precision mediump float;
 varying vec2 v;
 uniform sampler2D bg,figure,lids;
-uniform vec2 crop,neck;
+uniform vec2 crop,neck,zoom;
 uniform vec4 glow;   // x, y, size, strength
 uniform vec3 tint;
 uniform vec4 pose;   // turn, breath, hair phase, blink
 void main(){
   // Fill the space from the top: crop is the visible share of the picture.
   vec2 p=vec2(.5+(v.x-.5)*crop.x,v.y*crop.y);
-  float head=1.-smoothstep(neck.y-.06,neck.y+.2,p.y);
+  // Measured as if the picture were head and shoulders, whatever it shows.
+  float n=neck.y*zoom.x+zoom.y,y=p.y*zoom.x+zoom.y;
+  float head=1.-smoothstep(n-.06,n+.2,y);
   float a=pose.x*.045*head;
   vec2 q=p-neck;
   vec2 s=neck+vec2(cos(a)*q.x+sin(a)*q.y,cos(a)*q.y-sin(a)*q.x);
-  s.x-=pose.x*.008*head;
-  float hair=smoothstep(.1,.34,abs(q.x))*smoothstep(.12,.7,p.y)*(1.-smoothstep(.86,1.05,p.y));
-  s.x+=sin(pose.z+p.y*6.)*.0055*hair;
-  s.y+=pose.y*.0045*(1.-smoothstep(.75,1.,p.y)*.6);
+  s.x-=pose.x*.008*head/zoom.x;
+  float hair=smoothstep(.1,.34,abs(q.x)*zoom.x)*smoothstep(.12,.7,y)*(1.-smoothstep(.86,1.05,y));
+  s.x+=sin(pose.z+y*6.)*.0055*hair/zoom.x;
+  s.y+=pose.y*.0045*(1.-smoothstep(.75,1.,y)*.6)/zoom.x;
   vec4 f=texture2D(figure,s),l=texture2D(lids,s)*pose.w;
   f=l+f*(1.-l.a);
   vec2 b=(p-.5)*.965+.5+vec2(pose.x*.006,0.);
@@ -72,7 +74,7 @@ class Portrait {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(gl.getAttribLocation(program, 'a'), 2, gl.FLOAT, false, 0, 0);
-    this.at = Object.fromEntries(['bg', 'figure', 'lids', 'crop', 'neck', 'glow', 'tint', 'pose'].map((n) => [n, gl.getUniformLocation(program, n)]));
+    this.at = Object.fromEntries(['bg', 'figure', 'lids', 'crop', 'neck', 'zoom', 'glow', 'tint', 'pose'].map((n) => [n, gl.getUniformLocation(program, n)]));
     ['bg', 'figure', 'lids'].forEach((n, i) => gl.uniform1i(this.at[n], i));
   }
 
@@ -97,6 +99,7 @@ class Portrait {
       gl.bindTexture(gl.TEXTURE_2D, t);
     });
     gl.uniform2fv(this.at.neck, look.neck);
+    gl.uniform2fv(this.at.zoom, look.zoom ?? [1, 0]);
     const hex = look.glow?.[3] ?? '#000000';
     gl.uniform3fv(this.at.tint, [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255));
     this.current = look;

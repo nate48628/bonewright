@@ -18,6 +18,9 @@
 .chip[aria-pressed="true"] { border-color: var(--bone-dim); background: #2b3a42; }
 .actions { flex: none; display: flex; gap: 8px; padding: 0 12px calc(12px + env(safe-area-inset-bottom)); min-height: calc(64px + env(safe-area-inset-bottom)); }
 .actions--flat { padding: 0; min-height: 52px; }
+.actions--places { display: grid; grid-template-columns: 1fr 1fr 1.35fr; }
+.actions--best { padding: 8px 12px; min-height: 66px; border-top: 1px solid var(--edge); }
+.actions--best .button--undo { flex: 0 0 92px; }
 
 /* Tabs */
 .tabs { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); background: #10181c; border-top: 1px solid var(--edge); padding: 0 4px env(safe-area-inset-bottom); }
@@ -36,12 +39,12 @@
 .scene:not(.is-ready) .scene__keeper { opacity: 0; }
 .scene__counter { background: url("../art/shop-counter.webp") 0 0 / 100% 100%; }
 .scene img { position: absolute; height: auto; }
-.keeper__body { left: -4.884%; top: 49.018%; width: 105.209%; }
-.keeper__head { left: 20.07%; top: 13.074%; width: 69.87%; }
-.keeper__lock { left: 27.084%; top: 45.05%; width: 12.949%; }
-.keeper__lids { left: 34.772%; top: 32.076%; width: 31.698%; }
+.keeper__body { left: .316%; top: 41.511%; width: 94.888%; }
+.keeper__head { left: 23.744%; top: 13.003%; width: 55.414%; }
+.keeper__lock { left: 29.307%; top: 38.363%; width: 10.27%; }
+.keeper__lids { left: 35.405%; top: 28.074%; width: 25.14%; }
 .scene__keeper { transform-origin: 50% 66%; animation: breathe 4.6s ease-in-out infinite alternate; will-change: transform; }
-.keeper__turn { transform-origin: 52.5% 54%; animation: turn 17s ease-in-out infinite; will-change: transform; }
+.keeper__turn { transform-origin: 49.4% 45.4%; animation: turn 17s ease-in-out infinite; will-change: transform; }
 .keeper__lock { transform-origin: 62% 0; animation: sway 5.3s ease-in-out infinite alternate; will-change: transform; }
 .keeper__lids { opacity: 0; animation: blink 9.7s linear infinite; will-change: opacity; }
 @keyframes breathe { from { transform: translateY(.22%) scale(1); } to { transform: translateY(-.12%) scale(1.009, 1.012); } }
@@ -345,3 +348,7 @@ dialog::backdrop { background: rgb(4 6 8 / .82); }
 .body.is-beaten .limb--arms .limb__strike { transform: rotate(-16deg); }
 .body.is-winner .limb--arms .limb__strike { transform: rotate(112deg); transition: transform .35s ease-out; }
 .body.is-winner .limb--wing .limb__strike { transform: rotate(-20deg); }
+/* Short phones: a smaller figure leaves more room for the cards. */
+@media (max-height: 700px) {
+  .hero { grid-template-columns: 122px 1fr; padding-block: 6px; }
+}

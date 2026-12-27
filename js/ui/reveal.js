@@ -114,6 +114,20 @@ export class Reveal {
     for (const node of [this.dark, this.rays, this.flash, this.focus.holder]) for (const a of node.getAnimations()) a.cancel();
   }
 
+  /**
+   * Three fixed places: Flip all or Share on the left, Equip now in the middle,
+   * and the next step on the right. Nothing else ever moves under a thumb that
+   * is tapping quickly.
+   */
+  place(left, middle, right) {
+    this.actions.classList.add('actions--places');
+    this.actions.replaceChildren(...[left, middle, right].map((b) => b ?? el('span')));
+  }
+  row(...buttons) {
+    this.actions.classList.remove('actions--places');
+    this.actions.replaceChildren(...buttons);
+  }
+
   // ---------- 1. tear ----------
   startTear(type) {
     this.open();
@@ -126,7 +140,7 @@ export class Reveal {
     this.body.replaceChildren(area);
     const light = lightPack(pack);
     this.info.replaceChildren(el('p', 'info__status', 'Swipe across the top to tear it open.'));
-    this.actions.replaceChildren(button('Back', () => this.close()), button('Tear open', () => this.finishTear(top, rest, 1), 'button button--main'));
+    this.row(button('Back', () => this.close()), button('Tear open', () => this.finishTear(top, rest, 1), 'button button--main'));
     let from = null, progress = 0, side = 1;
     const place = () => {
       top.style.transformOrigin = side > 0 ? '100% 100%' : '0% 100%';
@@ -173,7 +187,7 @@ export class Reveal {
     play(settings.skipAnimations ? 'tearQuick' : 'tear');
     buzz(settings.skipAnimations ? 40 : [30, 40, 40, 30, 90]);
     this.info.replaceChildren();
-    this.actions.replaceChildren();
+    this.row();
     const ms = settings.skipAnimations ? 120 : 420;
     await Promise.all([
       // The strip peels away with the sound, then comes off.
@@ -205,11 +219,12 @@ export class Reveal {
     this.focus.node.style.setProperty('--rarity', rarity.color);
     this.info.replaceChildren(el('p', 'info__status', isBig(rarity.id) ? 'Something stirs. Tap to reveal.' : 'Tap the card to flip it.'));
     if (isBig(rarity.id)) this.auto = false;
-    this.actions.replaceChildren(
+    this.place(
       button('Flip all', () => {
         this.auto = !isBig(rarity.id);
         this.flip();
       }),
+      null,
       button(isBig(rarity.id) ? 'Reveal' : 'Flip', () => this.flip(), 'button button--main'),
     );
     this.phase = 'back';
@@ -229,7 +244,7 @@ export class Reveal {
     const pace = PACE[id];
     const { holder } = this.focus;
     this.hurried = settings.skipAnimations;
-    this.actions.replaceChildren(button('Skip', () => this.hurry()));
+    this.place(null, null, button('Skip', () => this.hurry()));
     if (isBig(id)) this.info.replaceChildren(el('p', 'info__status', ''));
     if (id === 'rare') await this.buildRare(pace.build);
     if (id === 'epic') await this.buildEpic(pace.build);
@@ -321,14 +336,14 @@ export class Reveal {
     const { equipped, node } = comparison(game.state, id);
     this.info.replaceChildren(el('p', `info__status ${result.isNew ? 'is-new' : ''}`, status), node);
     const last = this.index + 1 === game.state.reveal.cards.length;
-    this.actions.replaceChildren(
+    this.place(
+      pull ? button('Share', () => shareLegend(pull).catch(() => toast('The picture could not be made.'))) : null,
       equipped ? Object.assign(button('Equipped', () => {}), { disabled: true }) : button('Equip now', () => {
         if (!game.commit((s) => equip(s, id))) return;
         this.auto = false;
         play('equip');
         this.showResult();
       }),
-      ...(pull ? [button('Share', () => shareLegend(pull).catch(() => toast('The picture could not be made.')))] : []),
       button(last ? `See all ${game.state.reveal.cards.length}` : 'Next card', () => this.tap(), 'button button--main'),
     );
   }
@@ -360,7 +375,7 @@ export class Reveal {
     // Another of the same if possible, or else a free one.
     const next = payment(game.state, reveal.type) ? reveal.type : 'standard';
     const paid = payment(game.state, next);
-    this.actions.replaceChildren(
+    this.row(
       button('Done', () => finish() && this.close()),
       button(next !== reveal.type ? 'Open a free pack' : paid === 'shards' ? `Another for ${PACK_TYPES[next].price} shards` : `Open another (${paid === 'free' ? 'free' : game.state.packs[next]})`, () => finish() && this.startTear(next), 'button button--main'),
     );

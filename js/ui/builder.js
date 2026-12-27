@@ -3,6 +3,7 @@
 import { PART_MULTIPLIER, SLOTS } from '../../data/balance.js';
 import { RACES } from '../../data/races.js';
 import { SLOT_NAMES } from '../../data/theme.js';
+import { bestLoadout, equipBest, sameLoadout } from '../core/best.js';
 import { cardOf, raceOf } from '../core/copies.js';
 import { abilityPowerIn, equip, findEquipped, isMatched, partStats, totalStats, unequip } from '../core/game.js';
 import { RARITY_ORDER } from '../core/packs.js';
@@ -42,6 +43,30 @@ function figure(loadout) {
   return body;
 }
 
+let undo = null; // the loadouts before and after "Equip best" was last used
+
+/** One tap for the best cards of the player's race, and one to go back. */
+function bestBar({ race, loadout, cards }) {
+  const isBest = sameLoadout(bestLoadout(game.state), loadout);
+  const apply = (change) => {
+    const done = game.commit(change);
+    if (done) play('equip');
+    return done;
+  };
+  const go = button(isBest ? `Best ${RACES[race].name} cards equipped` : `Equip best ${RACES[race].name} cards`, () => {
+    const before = loadout;
+    undo = null;
+    if (apply(equipBest)) {
+      undo = { before, after: game.state.loadout };
+      window.dispatchEvent(new Event('render')); // to show the way back
+    }
+  }, 'button button--main');
+  go.disabled = isBest;
+  // Only while nothing else has changed, and none of the old cards were sold.
+  const canUndo = undo && sameLoadout(undo.after, loadout) && SLOTS.every((s) => [undo.before[s].part, ...undo.before[s].abilities].every((key) => !key || cards[key]));
+  return el('div', 'actions actions--best', ...(canUndo ? [button('Undo', () => apply((s) => void (s.loadout = structuredClone(undo.before))), 'button button--undo')] : []), go);
+}
+
 export function builder() {
   const { cards, loadout, race } = game.state;
   const rows = SLOTS.map((slot) => {
@@ -61,6 +86,7 @@ export function builder() {
         el('p', 'hero__text', `${matched} of ${equipped.length} equipped cards match.`)] : []),
       statList(totalStats(SLOTS.map((s) => partStats(game.state, loadout[s].part)))))),
     el('div', 'loadout', ...rows),
+    ...(race ? [bestBar(game.state)] : []),
   ];
 }
 

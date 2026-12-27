@@ -1,6 +1,8 @@
 """Cuts the shopkeeper illustration into layers that can move on their own.
 
-    python tools/make-keeper.py picture.jpg isnet-anime.onnx
+    python tools/make-keeper.py keeper.png isnet-anime.onnx
+
+The picture comes from cover-outfits.py, which also widens it by PAD on both sides.
 
 Needs opencv-python-headless, onnxruntime and the isnet-anime model from the
 rembg project. The positions below fit the current picture only. Not a build step.
@@ -14,8 +16,8 @@ import numpy as np
 import onnxruntime as ort
 
 ART = os.path.join(os.path.dirname(__file__), '..', 'art')
-SCALE, LEFT, TOP = 1.16, -42, 150  # where the picture sits in the 860 x 1520 scene
-BOTTOM = 762  # everything lower is behind the counter
+SCALE, LEFT, TOP, PAD = 0.92, 34, 159, 90  # where the picture sits in the 860 x 1520 scene
+BOTTOM = 926  # everything lower is behind the counter
 
 
 def matte(im):
@@ -73,8 +75,10 @@ def closed_eye(im, cover, above, below, lashes):
 
 
 def main():
-    im = cv2.imread(sys.argv[1])
-    im[:8] = im[8]
+    wide = cv2.imread(sys.argv[1], cv2.IMREAD_UNCHANGED)
+    wide[:8] = wide[8]
+    wide, sleeves = wide[..., :3], wide[..., 3] / 255
+    im = wide[:, PAD:-PAD]  # the positions below are in the picture itself
     h, w = shape = im.shape[:2]
     a = matte(im)
     # The matte loses the dark shoulder against the dark background.
@@ -109,14 +113,17 @@ def main():
 
     places = {}
     for name, color, alpha in [('body', im, body), ('head', im, head), ('lock', im, lock_alpha), ('lids', lids, lid_alpha)]:
-        alpha = alpha.copy()
+        if name == 'body':  # with its sleeves, past the edges of the picture
+            color, alpha = wide, np.pad(alpha, ((0, 0), (PAD, PAD)), mode='edge') * sleeves
+        else:
+            color, alpha = (np.pad(v, ((0, 0), (PAD, PAD)) + ((0, 0),) * (v.ndim - 2)) for v in (color, alpha))
         alpha[BOTTOM:] = 0
         ys, xs = np.where(alpha > 0.01)
         x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
         out = np.dstack([np.clip(color, 0, 255), np.clip(alpha * 255, 0, 255)])[y0:y1, x0:x1].astype(np.uint8)
         cv2.imwrite(os.path.join(ART, f'keeper-{name}.webp'), out, [cv2.IMWRITE_WEBP_QUALITY, 90])
         # Percentages of the scene, for css/app.css.
-        places[name] = {'left': round((LEFT + x0 * SCALE) / 8.6, 3), 'top': round((TOP + y0 * SCALE) / 15.2, 3), 'width': round((x1 - x0) * SCALE / 8.6, 3)}
+        places[name] = {'left': round((LEFT + (x0 - PAD) * SCALE) / 8.6, 3), 'top': round((TOP + y0 * SCALE) / 15.2, 3), 'width': round((x1 - x0) * SCALE / 8.6, 3)}
     print(json.dumps(places))
 
 

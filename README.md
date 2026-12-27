@@ -100,6 +100,10 @@ Legendary. In battle, the limb that holds an ability does the striking.
 drawings. To use your own, replace the picture, trimmed to its edges. Arms are a
 single left arm with the hand at the top.
 
+**Equip best** fills every space with the strongest cards of the player's race, by
+rarity, level and effect (`js/core/best.js`). Cards of other races only fill what is
+left. **Undo** brings back the previous build until something else is changed.
+
 ## Races
 
 Knight beats Archer, Archer beats Wizard, Wizard beats Orc, Orc beats Succubus and
@@ -167,7 +171,8 @@ Playwright. The game itself does not.
 
 The shop is a 3D scene rendered with Blender: `tools/shop-products.mjs` prints the
 boxes and packs from the game's cards, `tools/make-shop-scene.py` renders them and
-`tools/pack-shop.py` saves the result. `tools/make-opponents.py` cuts opponent
+`tools/pack-shop.py` saves the result. `tools/cover-outfits.py` paints
+fuller outfits onto copies of four character pictures, and `tools/make-opponents.py` cuts opponent
 pictures into layers, and `js/ui/portrait.js` moves them.
 
 ## Art direction
