@@ -12,16 +12,19 @@ export function partWorth(state, key) {
   return PART_MULTIPLIER[cardOf(key).rarity] * 60 + health + attack * 1.5 + defense + speed * 0.5;
 }
 
+/** About how much extra damage an effect is worth, on a hit of this power. */
+export function effectWorth([type, amount, turns] = [], power) {
+  if (['poison', 'burn', 'bleed'].includes(type)) return amount * 0.7;
+  if (type === 'heal') return (power * amount) / 100;
+  if (['weaken', 'sunder', 'guard'].includes(type)) return (power * turns * amount) / 130;
+  return 0;
+}
+
 /** About how much damage an ability is worth each time, with its effect. */
 export function abilityWorth(state, key) {
   const { cooldown, effect } = cardOf(key);
   const power = powerAt(cardOf(key), state.cards[key] ?? 1, isMatched(state, key));
-  const [type, amount, turns] = effect ?? [];
-  let extra = 0;
-  if (['poison', 'burn', 'bleed'].includes(type)) extra = amount * 0.7;
-  if (type === 'heal') extra = (power * amount) / 100;
-  if (['weaken', 'sunder', 'guard'].includes(type)) extra = (power * turns * amount) / 130;
-  return (power + extra) / (1 + cooldown * 0.1);
+  return (power + effectWorth(effect ?? undefined, power)) / (1 + cooldown * 0.1);
 }
 
 /**

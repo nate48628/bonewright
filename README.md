@@ -102,7 +102,10 @@ single left arm with the hand at the top.
 
 **Equip best** fills every space with the strongest cards of the player's race, by
 rarity, level and effect (`js/core/best.js`). Cards of other races only fill what is
-left. **Equip strongest overall** picks from every race. **Undo** brings back the previous build until something else is changed.
+left. **Equip strongest overall** picks from every race. The race screen shows the
+strength of the **Equip best** build as each race: damage per turn combined with
+toughness, where a new player has 100 (`js/core/strength.js`). **Undo** brings back
+the previous build until something else is changed.
 
 ## Races
 

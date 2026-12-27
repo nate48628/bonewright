@@ -3,6 +3,7 @@ import { RACES } from '../../data/races.js';
 import { ATTUNED } from '../../data/balance.js';
 import { raceOf } from '../core/copies.js';
 import { matchup, setRace } from '../core/game.js';
+import { bestStrength } from '../core/strength.js';
 import { play } from '../audio.js';
 import { game } from '../store.js';
 import { el, emblem } from './card.js';
@@ -33,16 +34,20 @@ export function chooseRace() {
     confirm.disabled = picked === now;
     if (picked) confirm.textContent = picked === now ? 'Your race' : `Play as ${a(RACES[picked].name)}`;
   };
+  // On the first visit every race would show the same number.
+  const strength = now ? Object.fromEntries(Object.keys(RACES).map((id) => [id, bestStrength(game.state, id)])) : null;
+  const top = strength && Math.max(...Object.values(strength));
   const rows = Object.entries(RACES).map(([id, race]) => {
     const mine = Object.keys(cards).filter((key) => raceOf(key) === id).length;
-    const row = button([emblem(id), el('span', 'race__text', el('strong', '', race.name), el('span', '', now ? `You have ${mine} ${race.name} ${mine === 1 ? 'card' : 'cards'}.` : race.text), el('span', 'race__match', `Beats ${RACES[race.beats].name}. Loses to ${RACES[losesTo(id)].name}.`))], () => {
+    const row = button([emblem(id), el('span', 'race__text', el('span', 'race__name', el('strong', '', race.name), ...(strength ? [el('span', `race__strength ${strength[id] === top ? 'is-top' : ''}`, 'Strength ', el('b', '', String(strength[id])))] : [])), el('span', '', now ? `You have ${mine} ${race.name} ${mine === 1 ? 'card' : 'cards'}.` : race.text), el('span', 'race__match', `Beats ${RACES[race.beats].name}. Loses to ${RACES[losesTo(id)].name}.`))], () => {
       picked = id;
       show();
     }, 'race');
     row.dataset.race = id;
     return row;
   });
-  const dialog = el('dialog', 'full races', el('h1', '', now ? 'Change race' : 'Who are you?'), el('p', 'races__intro', `Cards attuned to your race are ${Math.round((ATTUNED - 1) * 100)}% stronger for you. You can change race whenever you like.`), el('div', 'races__list', ...rows), el('div', 'actions', ...(now ? [button('Back', () => dialog.close())] : []), confirm));
+  const bonus = Math.round((ATTUNED - 1) * 100);
+  const dialog = el('dialog', 'full races', el('h1', '', now ? 'Change race' : 'Who are you?'), el('p', 'races__intro', now ? `Attuned cards are ${bonus}% stronger. Strength is what “Equip best” gives you as each race.` : `Cards attuned to your race are ${bonus}% stronger for you. You can change race whenever you like.`), el('div', 'races__list', ...rows), el('div', 'actions', ...(now ? [button('Back', () => dialog.close())] : []), confirm));
   show();
   dialog.setAttribute('aria-label', 'Choose your race');
   // The first choice has to be made, so Escape does not close it.

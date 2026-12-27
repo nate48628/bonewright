@@ -196,10 +196,17 @@
 .races h1, .picker h1 { flex: none; padding: 14px 16px 10px; font: 600 30px/1 var(--title); }
 .races h1 { font-size: 38px; padding-top: 22px; }
 .races__intro { padding: 0 16px 14px; color: var(--bone-dim); }
-.races__list { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; display: grid; gap: 8px; align-content: end; padding: 2px 12px 12px; }
+.races__list { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 8px; padding: 2px 12px 12px; }
+/* At the bottom if there is room, and still scrollable to the top if not. */
+.races__list .race { flex: none; }
+.races__list .race:first-child { margin-top: auto; }
 .race { min-height: 78px; display: flex; align-items: center; gap: 14px; padding: 8px 14px; text-align: left; border: 2px solid var(--edge); border-radius: 8px; background: #131c21; line-height: 1.2; }
 .race .emblem { flex: none; width: 44px; height: 44px; }
-.race__text { display: grid; }
+.race__text { flex: 1; min-width: 0; display: grid; }
+.race__name { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.race__strength { font-size: 15px; color: var(--bone-dim); }
+.race__strength b { font: 600 21px/1.1 var(--title); color: var(--bone, #ebe2cd); }
+.race__strength.is-top b { color: #ffc648; }
 .race__text strong { font: 600 22px/1.1 var(--title); }
 .race__match { font-size: 15px; color: var(--bone-dim); }
 .race[aria-pressed="true"] { border-color: #d9705a; background: #22303a; }
