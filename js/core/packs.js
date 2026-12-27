@@ -31,6 +31,9 @@ export function randomRace(random = secureRandom) {
 
 export const oddsFor = (type) => PACK_TYPES[type].odds;
 
+/** The chance of a rarity on each card of a pack, as in "1 in 1,000". */
+export const oneIn = (type, rarity) => `1 in ${Math.round(1 / oddsFor(type)[rarity]).toLocaleString('en-US')}`;
+
 export function rollRarity(odds, random) {
   let at = random(), likely = null;
   for (const rarity of [...RARITY_ORDER].reverse()) {

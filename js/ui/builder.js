@@ -43,28 +43,33 @@ function figure(loadout) {
   return body;
 }
 
-let undo = null; // the loadouts before and after "Equip best" was last used
+let undo = null; // the loadouts before and after a best button was last used
 
-/** One tap for the best cards of the player's race, and one to go back. */
+/** One tap for the best cards of the player's race or of any, and one to go back. */
 function bestBar({ race, loadout, cards }) {
-  const isBest = sameLoadout(bestLoadout(game.state), loadout);
   const apply = (change) => {
     const done = game.commit(change);
     if (done) play('equip');
     return done;
   };
-  const go = button(isBest ? `Best ${RACES[race].name} cards equipped` : `Equip best ${RACES[race].name} cards`, () => {
-    const before = loadout;
-    undo = null;
-    if (apply(equipBest)) {
-      undo = { before, after: game.state.loadout };
-      window.dispatchEvent(new Event('render')); // to show the way back
-    }
-  }, 'button button--main');
-  go.disabled = isBest;
+  const best = (raceFirst, label, done, kind) => {
+    const isBest = sameLoadout(bestLoadout(game.state, raceFirst), loadout);
+    const b = button(isBest ? done : label, () => {
+      undo = null;
+      if (apply((s) => equipBest(s, raceFirst))) {
+        undo = { before: loadout, after: game.state.loadout };
+        window.dispatchEvent(new Event('render')); // to show the way back
+      }
+    }, `button ${kind}`);
+    b.disabled = isBest;
+    return b;
+  };
   // Only while nothing else has changed, and none of the old cards were sold.
   const canUndo = undo && sameLoadout(undo.after, loadout) && SLOTS.every((s) => [undo.before[s].part, ...undo.before[s].abilities].every((key) => !key || cards[key]));
-  return el('div', 'actions actions--best', ...(canUndo ? [button('Undo', () => apply((s) => void (s.loadout = structuredClone(undo.before))), 'button button--undo')] : []), go);
+  return el('div', 'actions actions--best',
+    ...(canUndo ? [button('Undo', () => apply((s) => void (s.loadout = structuredClone(undo.before))), 'button button--undo')] : []),
+    best(true, `Equip best ${RACES[race].name}`, `Best ${RACES[race].name} equipped`, 'button--main'),
+    best(false, 'Equip strongest overall', 'Strongest equipped', 'button--any'));
 }
 
 export function builder() {

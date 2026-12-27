@@ -2,7 +2,7 @@
 // Code and data: newest version when online, saved copy when offline or slow.
 // Art, fonts and icons: saved copy at once, refreshed in the background, so a
 // replaced picture appears the second time the game is opened.
-const CACHE = 'bonewright-v14';
+const CACHE = 'bonewright-v15';
 const SLOW_MS = 4000;
 
 const CORE = [

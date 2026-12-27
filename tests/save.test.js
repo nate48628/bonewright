@@ -100,7 +100,7 @@ test('a game from before attuned cards keeps every card, level and place, and dr
   now.race = 'orc';
   now.cards[k('hollow-king')] = 4;
   now.loadout.head.part = k('hollow-king');
-  now.legends.push({ id: k('hollow-king'), pack: 1, date: '2026-12-27T10:00:00.000Z' });
+  now.legends.push({ id: k('hollow-king'), pack: 1, date: '2026-12-27T10:00:00.000Z', type: 'standard' });
   // Version 1 had one of each card, with plain ids.
   const plain = (x) => JSON.parse(JSON.stringify(x).replace(/@[a-z]+/g, ''));
   const old = plain(now);

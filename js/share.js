@@ -1,6 +1,8 @@
 // Draws a Legendary as a picture to share or save.
 import { RACES } from '../data/races.js';
+import { PACK_TYPES } from '../data/odds.js';
 import { baseOf, cardOf, raceOf } from './core/copies.js';
+import { oneIn } from './core/packs.js';
 import { GAME } from '../data/theme.js';
 import { artUrl, describe } from './ui/card.js';
 
@@ -15,7 +17,10 @@ async function picture(src) {
 
 export const when = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 
-async function draw({ id, pack, date }) {
+/** The odds on the picture, or nothing for old pulls whose pack type is unknown. */
+export const oddsText = ({ type }) => (type ? `${oneIn(type, 'legendary')} per card, ${PACK_TYPES[type].name}` : '');
+
+async function draw({ id, pack, date, type }) {
   const card = cardOf(id);
   const [scene, subject] = await Promise.all([picture(artUrl(card.art.background)), picture(artUrl(card.art.subject)), document.fonts.load('600 90px "Grenze Gotisch"'), document.fonts.load('400 40px Grenze')]);
   const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
@@ -54,7 +59,7 @@ async function draw({ id, pack, date }) {
   };
   text(card.name, 92, y + 850, '#ffe9ae', 600);
   text(`Legendary ${describe(card).toLowerCase()}, ${RACES[raceOf(id)].name}`, 42, y + 920, '#ffc648', 400);
-  text('1 in 1,000', 42, y + 985, '#ebe2cd', 400);
+  text(oddsText({ type }), 42, y + 985, '#ebe2cd', 400);
   text(`Pack ${pack}, ${when(date)}`, 46, 1200, '#ebe2cd', 400);
   text(GAME.title, 58, 1284, '#ffc648', 600);
   return new Promise((done) => canvas.toBlob(done, 'image/png'));

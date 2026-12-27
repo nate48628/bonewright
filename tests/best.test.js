@@ -5,6 +5,7 @@ import { RACES } from '../data/races.js';
 import { abilityWorth, bestLoadout, equipBest, sameLoadout } from '../js/core/best.js';
 import { baseOf, cardOf, raceOf } from '../js/core/copies.js';
 import { newGame, openPack, setRace } from '../js/core/game.js';
+import { rollPack } from '../js/core/packs.js';
 import { checkSave } from '../js/core/save.js';
 import { seeded } from './helpers.js';
 
@@ -42,7 +43,7 @@ test('every loadout it makes is legal, and no swap of two cards improves it', ()
     const s = newGame();
     setRace(s, races[game % 5]);
     for (let i = 0; i < 1 + (game % 12); i++) {
-      openPack(s, 'standard', { random });
+      openPack(s, 'standard', { roll: (type) => rollPack(type, random) });
       s.reveal = null;
     }
     const best = bestLoadout(s), used = all(best);
@@ -64,4 +65,17 @@ test('every loadout it makes is legal, and no swap of two cards improves it', ()
     }
     assert.ok(sameLoadout(best, bestLoadout(s)));
   }
+});
+
+test('strongest overall takes better cards of any race, and matching ones when they are stronger', () => {
+  const s = orc(k('hollow-king', 'knight'), k('raven-eclipse', 'knight'), 'cold-stare', 'crow-peck');
+  assert.equal(equipBest(s, false), true);
+  assert.equal(s.loadout.head.part, k('hollow-king', 'knight'));
+  assert.ok(all(s.loadout).includes(k('raven-eclipse', 'knight')));
+  assert.equal(equipBest(s, false), false, 'nothing left to improve');
+  // The same card in both races: the matching copy is 20% stronger.
+  s.cards[k('hollow-king')] = 1;
+  equipBest(s, false);
+  assert.equal(s.loadout.head.part, k('hollow-king'));
+  checkSave(structuredClone(s));
 });

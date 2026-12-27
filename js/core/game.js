@@ -27,7 +27,7 @@ export function newGame(race = 'knight') {
     cards, // copy (see copies.js): level, 1 to 5
     found: Object.keys(cards).map(baseOf), // ids of every card ever owned, even if sold
     loadout,
-    legends: [], // every Legendary ever pulled: { id (a copy), pack, date }
+    legends: [], // every Legendary ever pulled: { id (a copy), pack, date, type (of the pack) }
     reveal: null, // a pack whose cards are saved but not all shown yet
     battle: null, // a fight in progress, see battle.js
     wins: {}, // opponent id: times beaten
@@ -129,7 +129,7 @@ export function openPack(state, type = 'standard', { roll = rollPack, now = new 
   state.opened += 1;
   const results = ids.map((id) => addCard(state, id));
   for (const id of ids) {
-    if (cardOf(id).rarity === 'legendary') state.legends.push({ id, pack: state.opened, date: now.toISOString() });
+    if (cardOf(id).rarity === 'legendary') state.legends.push({ id, pack: state.opened, date: now.toISOString(), type });
   }
   // Shown lowest rarity first. The sort is stable, so copies of a card stay in
   // the order they were added and their levels still count upwards.

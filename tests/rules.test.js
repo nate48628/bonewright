@@ -81,7 +81,7 @@ test('opening adds all 10 cards at once, lowest rarity first', () => {
   assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b));
   assert.deepEqual([s.opened, reveal.next], [1, 0]);
   for (const id of ids) assert.ok(s.cards[id]);
-  assert.deepEqual(s.legends, [{ id: ids[0], pack: 1, date: '2026-12-27T10:00:00.000Z' }]);
+  assert.deepEqual(s.legends, [{ id: ids[0], pack: 1, date: '2026-12-27T10:00:00.000Z', type: 'standard' }]);
   const commons = reveal.cards.filter((c) => c.id === ids[1]).map((c) => c.level);
   assert.deepEqual(commons, [1, 2, 3, 4, 5]);
 });

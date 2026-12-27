@@ -98,7 +98,10 @@ export function checkSave(data) {
   need(Array.isArray(data.legends), 'The Legendary record is damaged.');
   const legends = data.legends.map((l) => {
     need(isCard(l?.id) && whole(l.pack) && typeof l.date === 'string' && !Number.isNaN(Date.parse(l.date)), 'The Legendary record is damaged.');
-    return { id: l.id, pack: l.pack, date: l.date };
+    // Before version 0.5.3 the type was not recorded. It is only known for a pack
+    // that is still being opened.
+    const type = l.type ?? (data.reveal?.pack === l.pack ? data.reveal.type : undefined);
+    return { id: l.id, pack: l.pack, date: l.date, ...(Object.hasOwn(PACK_TYPES, type) ? { type } : {}) };
   });
   for (const l of legends) known.add(baseOf(l.id));
   let reveal = null;

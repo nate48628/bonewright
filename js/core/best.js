@@ -1,5 +1,5 @@
-// Fills every space with the best cards for the player's race. Used by the button
-// on the Character screen.
+// Fills every space with the best cards owned, either of the player's race first or
+// of any race. Used by the two buttons on the Character screen.
 import { ABILITIES_PER_PART, PART_MULTIPLIER, SLOTS } from '../../data/balance.js';
 import { baseOf, cardOf } from './copies.js';
 import { isMatched, partStats, powerAt } from './game.js';
@@ -60,12 +60,13 @@ function assign(worth) {
 }
 
 /**
- * The best loadout from the cards owned. Cards attuned to the player's race come
- * first, and others only fill what is left.
+ * The best loadout from the cards owned. With raceFirst, cards attuned to the
+ * player's race come first and others only fill what is left. Without it, only
+ * strength counts, and that already includes the bonus for a matching race.
  */
-export function bestLoadout(state) {
+export function bestLoadout(state, raceFirst = true) {
   const keys = Object.keys(state.cards);
-  const rank = (key, worth) => worth + (isMatched(state, key) ? MATCHED : 0);
+  const rank = (key, worth) => worth + (raceFirst && isMatched(state, key) ? MATCHED : 0);
   const parts = Object.fromEntries(SLOTS.map((slot) => {
     const all = keys.filter((key) => cardOf(key).slot === slot);
     return [slot, all.sort((a, b) => rank(b, partWorth(state, b)) - rank(a, partWorth(state, a)) || a.localeCompare(b))[0] ?? state.loadout[slot].part];
@@ -94,8 +95,8 @@ export function bestLoadout(state) {
 export const sameLoadout = (a, b) => SLOTS.every((slot) => a[slot].part === b[slot].part && [...a[slot].abilities].sort().join() === [...b[slot].abilities].sort().join());
 
 /** Equips the best cards. Returns false if they already are. */
-export function equipBest(state) {
-  const best = bestLoadout(state);
+export function equipBest(state, raceFirst = true) {
+  const best = bestLoadout(state, raceFirst);
   if (sameLoadout(best, state.loadout)) return false;
   state.loadout = best;
   return true;
