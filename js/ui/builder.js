@@ -8,11 +8,12 @@ import { abilityPowerIn, equip, findEquipped, isMatched, partStats, totalStats, 
 import { RARITY_ORDER } from '../core/packs.js';
 import { play } from '../audio.js';
 import { game } from '../store.js';
-import { bodyOf } from './body.js';
+import { bodyOf, pop } from './body.js';
 import { createCard, describe, el, emblem, lookOf, rarityOf } from './card.js';
 import { comparison } from './compare.js';
 import { openDetails } from './details.js';
 import { button } from './dom.js';
+import { quality } from './quality.js';
 import { chooseRace, losesTo } from './race.js';
 
 export function statList(total) {
@@ -24,6 +25,21 @@ function cardButton(id, label, onClick) {
   const b = button([createCard(card, 'thumb', lookOf(game.state, id)), el('span', 'thumb__level', label)], onClick, 'thumb');
   b.setAttribute('aria-label', `${card.name}, ${RACES[raceOf(id)].name}, ${rarityOf(card).name}, ${describe(card)}, ${label}`);
   return b;
+}
+
+let lastParts = null; // what the figure wore when it was last shown
+
+/** The player's figure. Tapping a limb opens the cards for it. */
+function figure(loadout) {
+  const body = bodyOf(loadout);
+  body.addEventListener('click', (e) => {
+    const slot = e.target.closest('.limb')?.dataset.slot;
+    if (slot) openPicker(slot, -1);
+  });
+  const parts = Object.fromEntries(SLOTS.map((slot) => [slot, cardOf(loadout[slot].part).id]));
+  if (lastParts && !quality.still) for (const slot of SLOTS) if (parts[slot] !== lastParts[slot]) pop(body, slot);
+  lastParts = parts;
+  return body;
 }
 
 export function builder() {
@@ -39,7 +55,7 @@ export function builder() {
   const equipped = SLOTS.flatMap((s) => [loadout[s].part, ...loadout[s].abilities]).filter(Boolean);
   const matched = equipped.filter((key) => isMatched(game.state, key)).length;
   return [
-    el('div', 'hero', bodyOf(loadout), el('div', 'hero__side',
+    el('div', 'hero', figure(loadout), el('div', 'hero__side',
       ...(race ? [el('div', 'you', emblem(race), el('p', '', el('strong', '', RACES[race].name)), button('Change', chooseRace, 'chip')),
         el('p', 'hero__text', `Beats ${RACES[RACES[race].beats].name}. Loses to ${RACES[losesTo(race)].name}.`),
         el('p', 'hero__text', `${matched} of ${equipped.length} equipped cards match.`)] : []),

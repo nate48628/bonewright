@@ -6,7 +6,7 @@ import { MAX_LEVEL } from '../../data/balance.js';
 import { PACK_TYPES } from '../../data/odds.js';
 import { cardOf, raceOf } from '../core/copies.js';
 import { equip, isMatched, openPack, payment } from '../core/game.js';
-import { buzz, play } from '../audio.js';
+import { buzz, hush, play, playMusic } from '../audio.js';
 import { settings, setSetting } from '../settings.js';
 import { shareLegend } from '../share.js';
 import { game } from '../store.js';
@@ -46,6 +46,7 @@ export class Reveal {
     }, 'chip');
     this.soundButton = button('', () => {
       setSetting('sound', !settings.sound);
+      playMusic();
       this.renderTop();
     }, 'chip');
     this.info = el('div', 'info');
@@ -267,6 +268,7 @@ export class Reveal {
 
   async buildEpic(ms) {
     if (settings.lowEffects) ms = 700;
+    hush(ms / 1000 + 3);
     play('epicRise');
     this.animate(this.dark, [{ opacity: 0 }, { opacity: 0.85 }], { duration: ms * 0.4 });
     this.startRays(ms);
@@ -277,6 +279,7 @@ export class Reveal {
 
   async buildLegendary(ms) {
     if (settings.lowEffects) ms = 1200;
+    hush(ms / 1000 + 6);
     const beat = ms * 0.17;
     this.animate(this.dark, [{ opacity: 0 }, { opacity: 0.97 }], { duration: beat });
     // Three heartbeats in the dark, then the light breaks through.

@@ -5,6 +5,7 @@ import { PACK_TYPES } from '../../data/odds.js';
 import { oddsFor } from '../core/packs.js';
 import { newGame } from '../core/game.js';
 import { exportSave, importSave } from '../core/save.js';
+import { playMusic } from '../audio.js';
 import { settings, setSetting } from '../settings.js';
 import { giveFile } from '../share.js';
 import { game } from '../store.js';
@@ -46,13 +47,14 @@ export function openSettings() {
     const state = el('span', 'toggle__state');
     const b = button([el('span', '', label), state], async () => {
       await change();
-      show();
+      list.dispatchEvent(new Event('settings')); // some switches change another
     }, 'toggle');
     const show = () => {
       state.textContent = isOn() ? 'On' : 'Off';
       b.setAttribute('aria-pressed', isOn());
     };
     show();
+    list.addEventListener('settings', show);
     return b;
   };
   const flip = (key) => () => setSetting(key, !settings[key]);
@@ -77,7 +79,17 @@ export function openSettings() {
     game.setTestMode(!game.testMode);
   }, 'version');
   list.append(
-    toggle('Sound', () => settings.sound, flip('sound')),
+    toggle('Sound', () => settings.sound, () => {
+      flip('sound')();
+      playMusic();
+    }),
+    toggle('Music', () => settings.sound && settings.music, () => {
+      // Asking for music with the sound off means wanting both.
+      const on = !(settings.sound && settings.music);
+      setSetting('music', on);
+      if (on) setSetting('sound', true);
+      playMusic();
+    }),
     toggle('Vibration', () => settings.vibration, flip('vibration')),
     toggle('Pack animations', () => !settings.skipAnimations, flip('skipAnimations')),
     toggle('Full effects', () => !settings.lowEffects, () => {

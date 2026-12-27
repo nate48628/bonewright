@@ -187,7 +187,9 @@ export function chooseMove(battle, all, side = 'foe') {
         if (type === 'sunder') worth += best(side) * share * turns;
         if (type === 'slow') {
           const mine = statsNow(battle, all, side).speed, theirs = statsNow(battle, all, to).speed;
-          if (theirs >= mine && theirs - amount < mine) worth += best(to) * 0.4;
+          // Moving first only pays once somebody is about to fall.
+          const closing = battle.hp[to] <= 2 * best(side) || battle.hp[side] <= 2 * best(to);
+          if (theirs >= mine && theirs - amount < mine) worth += best(to) * (closing ? 0.5 : 0.1);
         }
       }
     }

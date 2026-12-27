@@ -4,11 +4,12 @@ import { effectShort } from '../../data/effects.js';
 import { RACES } from '../../data/races.js';
 import { act, chooseMove, damageOf, fighters, foeById, foeLoadout, leaveBattle, startBattle } from '../core/battle.js';
 import { cardOf } from '../core/copies.js';
+import { matchup } from '../core/game.js';
 import { LOSS_SHARDS } from '../../data/balance.js';
-import { buzz, play } from '../audio.js';
+import { buzz, hush, play, playMusic } from '../audio.js';
 import { settings } from '../settings.js';
 import { game } from '../store.js';
-import { bodyOf, flinch, strike } from './body.js';
+import { bodyOf, flinch, strike, walkIn } from './body.js';
 import { artUrl, el, emblem, rarityOf } from './card.js';
 import { button } from './dom.js';
 import { confirmFirst } from './panels.js';
@@ -63,8 +64,18 @@ export class Fight {
     });
     document.querySelector('.app').append(this.node);
     this.node.showModal();
+    playMusic('fight');
+    if (!battle.result) {
+      play('fight');
+      if (!quality.still) {
+        walkIn(this.bodies.foe, -1);
+        walkIn(this.bodies.you, 1);
+      }
+    }
     this.render();
-    this.next();
+    if (battle.result || battle.turn === 'you' || quality.still) return this.next();
+    // An opponent that goes first waits until both have walked in.
+    setTimeout(() => this.active && this.next(), 700);
   }
 
   bar(label) {
@@ -163,6 +174,8 @@ export class Fight {
           await wait(330);
         } else await wait(120);
         play(side === 'you' ? 'strike' : 'hurt');
+        // Healing has its own sound, once the health comes back.
+        if (move.effect && move.effect[0] !== 'heal' && events.some((x) => x.type === 'effect')) play(move.effect[0]);
         if (side === 'foe') buzz(35);
         if (!quality.still) this.shake(side === 'you' ? this.stage.querySelector('.portrait') : this.node);
         if (side === 'foe') this.flash();
@@ -170,7 +183,7 @@ export class Fight {
       } else {
         await wait(380);
         if (OVER_TIME[e.type]) this.say(`${OVER_TIME[e.type]}: ${e.to === 'you' ? 'you lose' : `${this.foe.name} loses`} ${e.amount} health`);
-        play(e.type === 'heal' ? 'heal' : 'tap');
+        play(e.type === 'heal' ? 'heal' : 'tick');
       }
       this.setHealth(e.to, this.hp[e.to] + (e.type === 'heal' ? e.amount : -e.amount));
       this.number(this.bodies[e.to], e);
@@ -211,11 +224,16 @@ export class Fight {
     this.stage.classList.toggle('is-down', won);
     this.bodies.you.classList.add(won ? 'is-winner' : 'is-beaten');
     this.bodies.foe.classList.add(won ? 'is-beaten' : 'is-winner');
-    play(won ? 'win' : 'lose');
+    hush(3);
+    play('fell');
+    setTimeout(() => play(won ? 'win' : 'lose'), 320);
     this.say(won ? `${this.foe.name} is beaten` : 'You were beaten');
+    const mine = this.all.you.race, theirs = this.all.foe.race, name = (race) => `${/^[AO]/.test(RACES[race].name) ? 'an' : 'a'} ${RACES[race].name}`;
+    const weak = !won && matchup(mine, theirs) < 1;
     this.bottom.replaceChildren(
       el('div', 'fight__result', el('h2', '', won ? 'You win' : 'You lose'), el('p', '', won ? prizeText(this.foe.reward) : `${LOSS_SHARDS} shards`),
-        el('p', 'fight__hint', `Next time, ${this.foe.name} is ${/^[AO]/.test(RACES[game.state.foeRaces[this.foe.id]].name) ? 'an' : 'a'} ${RACES[game.state.foeRaces[this.foe.id]].name}.`)),
+        ...(weak ? [el('p', 'fight__hint', `${RACES[mine].name} is weak against ${RACES[theirs].name}. You can change race on the Character screen.`)] : []),
+        el('p', 'fight__hint', `Next time, ${this.foe.name} is ${name(game.state.foeRaces[this.foe.id])}.`)),
       el('div', 'actions', button('Opponents', () => this.leave('battle')), button(won ? 'Open packs' : 'Change cards', () => this.leave(won ? 'packs' : 'character'), 'button button--main')),
     );
   }

@@ -75,7 +75,10 @@ test('only test mode can choose rarities', () => {
     assert.ok(!/forced/i.test(code), `js/${f} mentions forced rolls`);
     // The one way in from normal play is the lazily loaded test panel.
     if (f !== 'main.js') assert.ok(!code.includes('dev/'), `js/${f} loads developer code`);
-    if (f !== 'core/packs.js') assert.ok(!code.includes('Math.random() <') && !/rollRarity|rollCard/.test(code), `js/${f} rolls cards itself`);
+    if (f === 'core/packs.js') continue;
+    assert.ok(!/rollRarity|rollCard/.test(code), `js/${f} rolls cards itself`);
+    // The music picks its notes by chance, and nothing else.
+    if (f !== 'music.js') assert.ok(!code.includes('Math.random() <'), `js/${f} leaves something to chance`);
   }
 });
 

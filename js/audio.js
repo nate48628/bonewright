@@ -1,8 +1,9 @@
 // Every sound is made from tones and noise, so there are no audio files.
 // Phones only allow sound after a tap: the first one calls wake().
+import { startMusic, stopMusic } from './music.js';
 import { settings } from './settings.js';
 
-let ctx = null, out = null, noise = null;
+let ctx = null, out = null, noise = null, music = null, mood = 'shop';
 
 export function wake() {
   if (!ctx) {
@@ -13,11 +14,36 @@ export function wake() {
     const volume = ctx.createGain();
     volume.gain.value = 0.55;
     out.connect(volume).connect(ctx.destination);
+    music = ctx.createGain();
+    music.connect(volume);
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
-  if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  if (ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => {});
+  playMusic();
+}
+
+// Music would otherwise go on after the game is put away.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) ctx?.suspend().catch(() => {});
+  else ctx?.resume().catch(() => {});
+});
+
+/** Starts, changes or stops the music to fit the settings and the screen. */
+export function playMusic(next = mood) {
+  mood = next;
+  if (!ctx) return;
+  if (settings.sound && settings.music) startMusic(ctx, music, mood);
+  else stopMusic();
+}
+/** Turns the music down for a moment, so a big sound has the room to itself. */
+export function hush(seconds) {
+  if (!ctx) return;
+  const t = ctx.currentTime, { gain } = music;
+  gain.cancelScheduledValues(t);
+  gain.setTargetAtTime(0.0001, t, 0.15);
+  gain.setTargetAtTime(1, t + seconds, 1.2);
 }
 
 function envelope(at, attack, hold, peak) {
@@ -105,7 +131,7 @@ const SOUNDS = {
   tap: () => hiss({ hold: 0.03, peak: 0.12, from: 3000 }),
   tear: () => rip(1.25, 0.8),
   tearQuick: () => rip(0.35, 0.7),
-  common: () => hiss({ hold: 0.07, peak: 0.28, from: 1500, to: 700 }),
+  common: () => hiss({ hold: 0.07, peak: 0.6, from: 1500, to: 700 }),
   uncommon: () => { hiss({ hold: 0.07, peak: 0.26, from: 1800, to: 800 }); tone(660, { hold: 0.18, peak: 0.08, type: 'triangle' }); },
   rare: () => { hiss({ hold: 0.1, peak: 0.25, from: 2600, to: 900 }); [587, 880, 1175].forEach((f, i) => bell(f, i * 0.08, 0.13, 0.9)); },
   epicRise: () => { tone(82, { hold: 1.7, attack: 0.3, peak: 0.28, type: 'sawtooth', to: 246 }); hiss({ hold: 1.4, attack: 0.5, peak: 0.16, from: 300, to: 4200 }); },
@@ -118,12 +144,24 @@ const SOUNDS = {
     [146.8, 220, 293.7, 370, 440].forEach((f) => tone(f, { at: 0.05, hold: 3.6, attack: 0.25, peak: 0.09, type: 'sawtooth' }));
     [587, 740, 880, 1175, 1480, 1760].forEach((f, i) => bell(f, 0.2 + i * 0.16, 0.18, 2.8));
   },
-  equip: () => { hiss({ hold: 0.05, peak: 0.3, from: 1200 }); tone(196, { hold: 0.14, peak: 0.2, type: 'square', to: 147 }); },
-  strike: () => { hiss({ hold: 0.12, peak: 0.45, from: 2400, to: 300 }); tone(140, { hold: 0.16, peak: 0.45, to: 55 }); },
-  hurt: () => { hiss({ hold: 0.16, peak: 0.4, from: 900, to: 160 }); tone(90, { hold: 0.24, peak: 0.6, to: 40 }); },
+  equip: () => { hiss({ hold: 0.06, peak: 0.6, from: 1400 }); tone(294, { hold: 0.16, peak: 0.26, type: 'square', to: 220 }); },
+  strike: () => { hiss({ hold: 0.14, peak: 0.95, from: 2400, to: 400 }); tone(380, { hold: 0.09, peak: 0.3, to: 120 }); tone(140, { hold: 0.16, peak: 0.45, to: 55 }); },
+  hurt: () => { hiss({ hold: 0.18, peak: 0.85, from: 1300, to: 260 }); tone(260, { hold: 0.14, peak: 0.35, to: 90 }); tone(90, { hold: 0.24, peak: 0.6, to: 40 }); },
+  // Added to a hit, for what the ability does.
+  poison: () => [310, 260, 350, 220].forEach((f, i) => tone(f, { at: 0.04 + i * 0.07, hold: 0.09, peak: 0.13, to: f * 1.7 })),
+  burn: () => { hiss({ hold: 0.55, attack: 0.05, peak: 0.42, from: 700, to: 2600, q: 0.6 }); [0.1, 0.19, 0.24, 0.36].forEach((at) => hiss({ at, hold: 0.02, peak: 0.24, from: 4200 })); },
+  bleed: () => { hiss({ hold: 0.09, peak: 0.8, from: 5200, to: 2400, q: 2 }); hiss({ at: 0.09, hold: 0.12, peak: 0.6, from: 3800, to: 1300, q: 2 }); },
+  slow: () => tone(420, { hold: 0.6, attack: 0.03, peak: 0.16, type: 'triangle', to: 96 }),
+  weaken: () => [330, 311, 247].forEach((f, i) => tone(f, { at: i * 0.1, hold: 0.24, attack: 0.02, peak: 0.13, type: 'triangle' })),
+  sunder: () => { hiss({ hold: 0.05, peak: 0.8, from: 3400, q: 3 }); [1870, 2630, 3310].forEach((f, i) => tone(f, { at: i * 0.018, hold: 0.26 - i * 0.05, peak: 0.13 })); },
+  guard: () => { tone(294, { hold: 0.3, peak: 0.2, type: 'square', to: 288 }); bell(588, 0.01, 0.16, 0.6); },
+  tick: () => { hiss({ hold: 0.1, peak: 0.5, from: 1300, to: 520 }); tone(330, { hold: 0.12, peak: 0.18, to: 180 }); },
+  fight: () => { tone(65, { hold: 0.9, peak: 0.5, to: 41 }); hiss({ hold: 0.4, peak: 0.6, from: 1100, to: 260 }); bell(392, 0.12, 0.17, 1.8); },
+  fell: () => { tone(82, { at: 0.05, hold: 0.5, peak: 0.5, to: 32 }); tone(420, { at: 0.03, hold: 0.22, peak: 0.3, to: 110 }); [0, 0.09, 0.15, 0.24].forEach((at) => hiss({ at, hold: 0.05, peak: 0.9, from: 1700, to: 800, q: 2 })); },
+  sell: () => [988, 1319].forEach((f, i) => bell(f, i * 0.09, 0.12, 0.35)),
   heal: () => [523, 659, 784].forEach((f, i) => tone(f, { at: i * 0.07, hold: 0.3, attack: 0.03, peak: 0.1 })),
   win: () => [392, 523, 659, 784, 1047].forEach((f, i) => bell(f, i * 0.12, 0.16, 1.4)),
-  lose: () => [220, 196, 165, 110].forEach((f, i) => tone(f, { at: i * 0.22, hold: 0.7, attack: 0.03, peak: 0.2, type: 'triangle' })),
+  lose: () => [440, 392, 330, 220].forEach((f, i) => { tone(f, { at: i * 0.22, hold: 0.8, attack: 0.03, peak: 0.17, type: 'triangle' }); tone(f / 2, { at: i * 0.22, hold: 0.7, attack: 0.03, peak: 0.12, type: 'triangle' }); }),
   shards: () => [1318, 1760, 2093].forEach((f, i) => bell(f, i * 0.05, 0.08, 0.4)),
 };
 

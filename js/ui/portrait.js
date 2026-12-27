@@ -141,6 +141,9 @@ class Portrait {
       }
       requestAnimationFrame(frame);
       if (!this.current || !this.crop || (quality.still && !this.dirty)) return;
+      // The movement is slow, so 30 pictures a second look the same as 60.
+      if (!this.dirty && ms - this.drawn < 30) return;
+      this.drawn = ms;
       this.dirty = false;
       this.start ??= ms;
       this.draw(quality.still ? 0 : (ms - this.start) / 1000);

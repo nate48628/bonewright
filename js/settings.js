@@ -3,6 +3,7 @@ const KEY = 'bonewright.settings';
 const defaults = {
   lowEffects: matchMedia('(prefers-reduced-motion: reduce)').matches,
   sound: true,
+  music: true,
   vibration: true,
   skipAnimations: false,
 };

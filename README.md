@@ -5,8 +5,8 @@ CSS and JavaScript modules, with no framework, build step, accounts or purchases
 "Bonewright" is a placeholder title: change it in `data/theme.js`, `index.html`
 and `manifest.webmanifest`.
 
-**Status: Milestone 4 of 5. Packs, 100 cards, collection, shop, saving, races, the
-character builder and battles. Balance, sound and polish come next.**
+**Status: all five milestones are built. Packs, 100 cards, collection, shop, saving,
+races, the character builder, battles, music and a balance pass.**
 
 ## Run it on a computer
 
@@ -118,6 +118,22 @@ The buttons show exactly the damage that will be dealt. The same effect does not
 stack: the stronger one stays. Every turn is saved before it is shown. A win pays
 the listed prizes and a loss pays 10 shards. After either, the opponent draws a new
 race. Giving up pays nothing and the race stays.
+
+## Balance
+
+`node tools/balance.mjs [fights]` plays thousands of automatic battles in under a
+minute and prints three things: the win rate of every card against others of its
+rarity (45 to 57% is healthy), how often thoughtful play beats always tapping the
+biggest number, and how many free packs it takes to beat each opponent without
+Legendaries. Run it after changing `data/cards.js`, `data/opponents.js` or
+`data/balance.js`. With few cards in a rarity, one that only fits a single slot can
+read high because decks holding it simply have more abilities: Abyssal Eye does.
+
+## Sound
+
+Every sound in `js/audio.js` is made from tones and noise, and `js/music.js`
+composes the music as it plays, so there are no audio files. Settings has a switch
+for all sound and one for music alone. Both stop when the game is in the background.
 
 ## Test mode
 

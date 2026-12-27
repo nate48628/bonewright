@@ -2,14 +2,14 @@
 // Code and data: newest version when online, saved copy when offline or slow.
 // Art, fonts and icons: saved copy at once, refreshed in the background, so a
 // replaced picture appears the second time the game is opened.
-const CACHE = 'bonewright-v11';
+const CACHE = 'bonewright-v12';
 const SLOW_MS = 4000;
 
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'art/list.json',
   'css/base.css', 'css/cards.css', 'css/app.css',
   'data/theme.js', 'data/balance.js', 'data/body.js', 'data/cards.js', 'data/effects.js', 'data/odds.js', 'data/opponents.js', 'data/races.js',
-  'js/main.js', 'js/store.js', 'js/settings.js', 'js/tilt.js', 'js/audio.js', 'js/share.js',
+  'js/main.js', 'js/music.js', 'js/store.js', 'js/settings.js', 'js/tilt.js', 'js/audio.js', 'js/share.js',
   'js/core/battle.js', 'js/core/copies.js', 'js/core/game.js', 'js/core/packs.js', 'js/core/save.js',
   'js/dev/panel.js', 'js/dev/forced.js',
   'js/ui/body.js', 'js/ui/builder.js', 'js/ui/card.js', 'js/ui/compare.js', 'js/ui/details.js', 'js/ui/dom.js', 'js/ui/fight.js', 'js/ui/focus-card.js', 'js/ui/foil.js',

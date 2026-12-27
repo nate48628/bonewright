@@ -21,6 +21,7 @@ function limb(slot, card, mirrored) {
   const turn = slot === 'arms' ? fit.turn ?? -157 : fit.turn ?? 0;
   node.style.transform = `${mirrored ? 'scaleX(-1) ' : ''}translate(${fit.x ?? 0}%, ${fit.y ?? 0}%) rotate(${turn}deg) scale(${fit.scale ?? 1})`;
   node.style.setProperty('--rarity', rarity.color);
+  node.dataset.slot = slot;
   return node;
 }
 
@@ -66,6 +67,18 @@ export function strike(body, slot, toward) {
 }
 export function flinch(body, away) {
   figureOf(body).animate([0, 16, 11, -3, 0].map((x) => ({ transform: `translateX(${x * away}%) rotate(${(x * away) / 1.5}deg)` })), { duration: 420, easing: 'ease-out' });
+}
+
+/** Walks in from its own side of the screen: -1 for left, 1 for right. */
+export function walkIn(body, from) {
+  const step = (x, turn) => ({ transform: `translateX(${x * from}%) rotate(${turn}deg)` });
+  figureOf(body).animate([step(170, 0), step(126, 4), step(84, -4), step(42, 4), step(0, 0)], { duration: 620, easing: 'ease-out', fill: 'backwards' });
+}
+/** A limb that was just swapped springs into place. */
+export function pop(body, slot) {
+  for (const node of body.querySelectorAll(`.limb--${slot} .limb__strike`)) {
+    node.animate([{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1.25)', opacity: 1, offset: 0.45 }, { transform: 'scale(.94)', offset: 0.7 }, { transform: 'none' }], { duration: 480, easing: 'ease-out' });
+  }
 }
 
 export const bodyOf = (loadout, whose) => createBody(Object.fromEntries(SLOTS.map((slot) => [slot, loadout[slot].part])), whose);

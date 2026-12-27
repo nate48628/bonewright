@@ -124,15 +124,15 @@ test('equipping swaps parts and keeps their abilities', () => {
 
 test('abilities use a free space first, then replace the weakest, and never repeat', () => {
   const s = newGame();
-  for (const id of [k('cold-stare'), k('abyssal-eye'), k('crow-peck')]) s.cards[id] = 1;
+  for (const id of [k('old-curse'), k('abyssal-eye'), k('crow-peck')]) s.cards[id] = 1;
   assert.deepEqual(equipTarget(s, k('abyssal-eye')), { slot: 'head', index: 1, replaces: null });
-  equip(s, k('cold-stare'));
-  assert.equal(equipTarget(s, k('abyssal-eye')).replaces, k('cold-stare'));
+  equip(s, k('old-curse'));
+  assert.equal(equipTarget(s, k('abyssal-eye')).replaces, k('old-curse'));
   equip(s, k('abyssal-eye'));
-  assert.equal(findEquipped(s, k('cold-stare')), null);
+  assert.equal(findEquipped(s, k('old-curse')), null);
   assert.equal(equip(s, k('abyssal-eye')), false);
   assert.equal(equip(s, k('raven-eclipse')), false, 'not owned');
-  assert.equal(equip(s, k('cold-stare'), { slot: 'legs', index: 0 }), false, 'wrong slot');
+  assert.equal(equip(s, k('old-curse'), { slot: 'legs', index: 0 }), false, 'wrong slot');
 });
 
 test('opponents are valid, get stronger, and pay more', () => {

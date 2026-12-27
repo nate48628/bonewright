@@ -1,5 +1,5 @@
 import { game } from './store.js';
-import { wake } from './audio.js';
+import { playMusic, wake } from './audio.js';
 import { fillRaces, packCount } from './core/game.js';
 import { button, icon, toast } from './ui/dom.js';
 import { chooseRace } from './ui/race.js';
@@ -44,6 +44,7 @@ function render(fresh = false) {
 const reveal = new Reveal({ onDone: () => render() });
 const fight = new Fight({
   onDone: (id) => {
+    playMusic('shop');
     tab = TABS.find((t) => t.id === id);
     render(true);
   },

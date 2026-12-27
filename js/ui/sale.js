@@ -16,7 +16,7 @@ export function askToSell(keys, done) {
   const counts = RARITIES.map((r) => [keys.filter((k) => cardOf(k).rarity === r.id).length, r.name]).filter(([n]) => n).map(([n, name]) => `${n} ${name}`);
   confirmFirst(`Sell ${cardsText(keys.length)}?`, `${counts.join(', ')}. You get ${total}. This cannot be undone.`, `Sell for ${total}`, () => {
     if (!game.commit((s) => sell(s, keys))) return;
-    play('shards');
+    play('sell');
     toast(`Sold ${cardsText(keys.length)} for ${total}.`);
     done?.();
   });

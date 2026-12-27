@@ -191,6 +191,21 @@ test('new players can beat the first opponent', () => {
   assert.equal(finish(begin('baker', 'orc', 'orc')).battle.result, 'won');
 });
 
+test('a new player who only taps the biggest number beats the first opponent', () => {
+  for (const [you, foe] of [['knight', 'knight'], ['knight', 'archer'], ['orc', 'knight']]) {
+    const s = newGame();
+    setRace(s, you);
+    s.foeRaces.baker = foe;
+    startBattle(s, 'baker');
+    while (!s.battle.result) {
+      const all = fighters(s), side = s.battle.turn;
+      const damage = all[side].moves.map((m, i) => (s.battle.wait[side][i] ? -1 : damageOf(s.battle, all, side, m)));
+      act(s, side === 'you' ? damage.indexOf(Math.max(...damage)) : chooseMove(s.battle, all));
+    }
+    assert.equal(s.battle.result, 'won', `${you} against ${foe}`);
+  }
+});
+
 test('a strong build with no Legendaries beats the last opponent', () => {
   const s = newGame();
   setRace(s, 'orc');

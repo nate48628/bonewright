@@ -332,6 +332,7 @@ dialog::backdrop { background: rgb(4 6 8 / .82); }
 .hero .you .emblem { width: 30px; height: 30px; }
 .hero__text { font-size: 15px; line-height: 1.25; color: var(--bone-dim); }
 .hero .totals { grid-template-columns: 1fr 1fr; margin: 8px 0 0; padding: 6px 0 0; border-bottom: 0; }
+.hero .limb { cursor: pointer; }
 .fight .body, .foe__stage .body { position: absolute; bottom: 4px; height: min(50%, 226px); transition: transform .5s ease-in, opacity .5s; transform-origin: 50% 100%; }
 .body--you { right: 20px; }
 .body--foe { left: 20px; }
