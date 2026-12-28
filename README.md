@@ -211,6 +211,47 @@ In simulated fights 13% have a critical hit with starting cards and 28% with eve
 owned, counting both sides. Up to 3% of fights are decided by one. The numbers are in
 `data/balance.js`.
 
+## Multiplayer
+
+The Multiplayer tab is for fights against a friend, by invite only. One player sends a
+link or a code of 8 letters and numbers, the other opens it or enters it, and the fight
+starts once both have the game open. There is no list of players and no searching: without
+the code nobody can find or join a fight, and only one friend can use it. An invite works
+for 24 hours.
+
+- Both fight with the character they have equipped. The rules are those of any battle, and
+  equal speeds are settled by lot. Health is scaled to the average strength of the two.
+- It is friendly: no shards, packs or levels are won or lost.
+- Every move is stored before it is shown. A phone that locks, loses its connection or
+  closes the game picks the fight up where it was.
+- The other phone gets a name you choose, your race, your equipped cards and their levels,
+  and your celebration. Nothing else leaves the phone.
+- Both phones work out the whole fight from the same list of moves, and check that the
+  other's character and moves are possible. They cannot tell whether a friend changed
+  their own save, so this is for people who trust each other, not for strangers.
+
+### Switch it on
+
+Two phones cannot find each other by themselves, so the moves pass through a small
+database of your own. Google's Firebase has a free plan (Spark) that needs no payment card.
+
+1. Go to <https://console.firebase.google.com>, sign in and create a project. It needs no
+   Google Analytics.
+2. In the menu, open **Realtime Database** and choose **Create database**. Pick the
+   location closest to you and start in **locked mode**.
+3. On its **Rules** tab, replace everything with the contents of
+   [`docs/online-rules.json`](docs/online-rules.json) and choose **Publish**.
+4. On its **Data** tab, copy the address, which starts with `https://` and ends with
+   `firebaseio.com` or `firebasedatabase.app`. Put it in `RELAY_URL` in `data/online.js`.
+
+The address is not a secret. The rules decide what can be done with it: a fight can only be
+read by someone who has its code, and what is written in it can never be changed. A finished
+fight takes a few kilobytes, and is removed when whoever made it sends their next invite.
+Both players need the same version of the game.
+
+`js/core/versus.js` has the rules, `js/online/match.js` one fight, `js/online/lobby.js` the
+invites, and `js/online/relay.js` is the only file that knows about Firebase.
+
 ## Balance
 
 `node tools/balance.mjs [fights]` plays thousands of automatic battles in under a
@@ -261,9 +302,10 @@ Playwright. The game itself does not.
 
 The shop is a 3D scene rendered with Blender: `tools/shop-products.mjs` prints the
 boxes and packs from the game's cards, `tools/make-shop-scene.py` renders them and
-`tools/pack-shop.py` saves the result. `tools/cover-outfits.py` paints
-fuller outfits onto copies of four character pictures, and `tools/make-opponents.py` cuts opponent
-pictures into layers, and `js/ui/portrait.js` moves them.
+`tools/pack-shop.py` saves the result. `tools/make-packs.mjs` paints the foil
+packs with their emblem, the banana sabre. `tools/cover-outfits.py` paints fuller
+outfits onto copies of four character pictures, `tools/make-opponents.py` cuts
+opponent pictures into layers, and `js/ui/portrait.js` moves them.
 
 ## Art direction
 
@@ -290,6 +332,8 @@ Not planned yet, and not in the game:
   again each time, so a patient player can quit until the match-up suits them. It
   could count as a loss or cost a few shards.
 - **Combos and limited-use abilities.** On hold.
+- **Fights against strangers.** Moves and cards would have to be checked by a server,
+  because anyone can change the save on their own phone.
 
 ## Credits
 

@@ -24,7 +24,7 @@
 .actions--best .button--undo { flex: 0 0 68px; }
 
 /* Tabs */
-.tabs { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); background: #10181c; border-top: 1px solid var(--edge); padding: 0 4px env(safe-area-inset-bottom); }
+.tabs { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); background: #10181c; border-top: 1px solid var(--edge); padding: 0 2px env(safe-area-inset-bottom); }
 .tab { height: 60px; display: grid; justify-items: center; align-content: center; gap: 4px; font-size: 14px; line-height: 1; color: var(--bone-dim); position: relative; }
 .tab svg { width: 22px; height: 22px; fill: currentColor; }
 .tab[aria-current="page"] { color: var(--bone); box-shadow: inset 0 3px #d9705a; }
@@ -348,6 +348,30 @@
 .cast--you { --way: -1; }
 .cast--foe { --way: 1; }
 @keyframes cast { 0% { transform: translateX(calc(var(--way) * -26cqw)) scale(.35); opacity: 0; } 25% { opacity: 1; } 58% { transform: translateX(calc(var(--way) * 24cqw)) scale(1); opacity: 1; } 100% { transform: translateX(calc(var(--way) * 27cqw)) scale(1.35); opacity: 0; } }
+
+/* Fights between players */
+.fight__arena, .arena { background: radial-gradient(70% 34% at 50% 92%, #5a3a2a, transparent), radial-gradient(90% 70% at 50% 30%, #2b2740, #12141d 70%, #0b0d12); }
+.fight__arena { position: absolute; inset: -12px; }
+.fight.fight--versus .body { height: min(70%, 74vw, 300px); }
+.fight.fight--versus .body--you { right: 12px; }
+.fight.fight--versus .body--foe { left: 12px; }
+.fight__net { position: absolute; left: 0; right: 0; bottom: 6px; z-index: 3; text-align: center; font-weight: 600; color: #ffd98a; text-shadow: 0 1px 3px #000; }
+.moves.is-waiting { opacity: .55; }
+.arena { flex: 1; min-height: 0; position: relative; overflow: hidden; container-type: size; }
+.arena .body { position: absolute; left: 50%; bottom: 7cqh; height: min(80cqh, 400px); translate: -50% 0; }
+.versus__text { flex: none; padding: 14px 18px 12px; text-align: center; display: grid; gap: 6px; line-height: 1.3; }
+.versus__text h1 { font: 600 32px/1.05 var(--title); }
+.versus__text p { color: var(--bone-dim); text-wrap: balance; }
+.versus__text .versus__error { color: #ff9c8a; font-weight: 600; }
+.versus__text .versus__code { font: 600 46px/1.1 var(--title); letter-spacing: .04em; color: #ffd98a; user-select: text; -webkit-user-select: text; }
+.versus__text .versus__wait { color: var(--bone); font-weight: 600; font-size: 18px; }
+.versus__strengths b { font: 600 21px/1.1 var(--title); color: var(--bone); }
+.versus__name { flex: none; margin: 0 12px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+input[type="text"] { font: 600 18px/1.2 var(--text); color: var(--bone); background: #131c21; border: 1px solid var(--edge); border-radius: 6px; min-height: 48px; padding: 0 12px; min-width: 0; user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; }
+.name { flex: 0 1 190px; }
+.joining[open] { gap: 14px; padding: calc(18px + env(safe-area-inset-top)) 16px 0; }
+.joining h1 { font: 600 30px/1 var(--title); }
+input.code { font: 600 34px/1.2 var(--title); letter-spacing: .06em; text-align: center; text-transform: uppercase; min-height: 68px; }
 
 /* Panels */
 dialog::backdrop { background: rgb(4 6 8 / .82); }

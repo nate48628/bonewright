@@ -49,20 +49,29 @@ export function damageOf(battle, all, side, move) {
 /** How much a critical hit of this damage deals. */
 export const critOf = (damage) => Math.round(damage * CRIT_DAMAGE);
 
-/** The faster side goes first each round. The player wins ties. */
-const faster = (battle, all) => (statsNow(battle, all, 'foe').speed > statsNow(battle, all, 'you').speed ? 'foe' : 'you');
+/** The faster side goes first each round. The player wins ties, unless ties says otherwise. */
+function faster(battle, all) {
+  const lead = statsNow(battle, all, 'you').speed - statsNow(battle, all, 'foe').speed;
+  return lead > 0 || (lead === 0 && battle.ties !== 'foe') ? 'you' : 'foe';
+}
 
-/** The opponent's race is drawn here, so nobody can know it before the fight. */
-export function startBattle(state, foeId, race = randomRace()) {
-  const foe = foeById(foeId);
-  if (!foe || state.battle || state.reveal || !state.race) return false;
-  state.battle = { foe: foeId, race, level: state.level, rival: state.rival, round: 1, turn: 'you', second: false, hp: {}, wait: {}, effects: { you: [], foe: [] }, result: null };
-  const { battle } = state, all = fighters(state);
+/** What changes in a fight, as it is before the first turn. */
+export function begin(battle, all) {
+  Object.assign(battle, { round: 1, turn: 'you', second: false, hp: {}, wait: {}, effects: { you: [], foe: [] }, result: null });
   for (const side of SIDES) {
     battle.hp[side] = all[side].maxHp;
     battle.wait[side] = all[side].moves.map(() => 0);
   }
   battle.turn = faster(battle, all);
+  return battle;
+}
+
+/** The opponent's race is drawn here, so nobody can know it before the fight. */
+export function startBattle(state, foeId, race = randomRace()) {
+  const foe = foeById(foeId);
+  if (!foe || state.battle || state.reveal || !state.race) return false;
+  state.battle = { foe: foeId, race, level: state.level, rival: state.rival };
+  begin(state.battle, fighters(state));
   return true;
 }
 
@@ -76,13 +85,12 @@ function addEffect(battle, side, [type, amount, turns]) {
 
 /**
  * One turn: the side to move uses a move. Returns what happened, in order, or
- * false if the move cannot be used. Whether it is a critical hit is rolled here, so
- * it is saved with the turn before anything is shown.
+ * false if the move cannot be used. Used as it is when two players fight, and through
+ * act() against the game's own opponents.
  */
-export function act(state, index, random = secureRandom) {
-  const { battle } = state;
-  if (!battle || battle.result) return false;
-  const all = fighters(state), side = battle.turn, to = otherSide(side), move = all[side].moves[index];
+export function takeTurn(battle, all, index, random) {
+  if (battle.result) return false;
+  const side = battle.turn, to = otherSide(side), move = all[side].moves[index];
   if (!move || battle.wait[side][index] > 0) return false;
   const events = [];
   const critical = random() < move.crit, full = damageOf(battle, all, side, move);
@@ -128,7 +136,8 @@ export function act(state, index, random = secureRandom) {
   for (const s of SIDES) for (const e of battle.effects[s]) delete e.fresh;
   battle.wait[side] = battle.wait[side].map((n, i) => (i === index ? move.cooldown : Math.max(0, n - 1)));
 
-  if (battle.hp.you === 0 || battle.hp.foe === 0) finish(state, battle.hp.foe === 0);
+  if (battle.hp.foe === 0) battle.result = 'won';
+  else if (battle.hp.you === 0) battle.result = 'lost';
   else if (battle.second) {
     battle.round += 1;
     battle.second = false;
@@ -140,11 +149,21 @@ export function act(state, index, random = secureRandom) {
   return events;
 }
 
+/**
+ * One turn against an opponent of the game. Whether it is a critical hit is rolled here,
+ * so it is saved with the turn before anything is shown.
+ */
+export function act(state, index, random = secureRandom) {
+  if (!state.battle) return false;
+  const events = takeTurn(state.battle, fighters(state), index, random);
+  if (events && state.battle.result) finish(state);
+  return events;
+}
+
 /** Pays at once, so closing the game on the last hit loses nothing. */
-function finish(state, won) {
+function finish(state) {
   const { battle } = state;
-  battle.result = won ? 'won' : 'lost';
-  if (!won) {
+  if (battle.result === 'lost') {
     state.shards += LOSS_SHARDS;
     return;
   }

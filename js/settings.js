@@ -6,6 +6,7 @@ const defaults = {
   music: true,
   vibration: true,
   skipAnimations: false,
+  name: '', // shown to a friend in multiplayer
 };
 
 function read() {
