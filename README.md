@@ -7,9 +7,8 @@ saved data in the browser. To change the title, edit `data/theme.js`, `index.htm
 and `manifest.webmanifest`.
 
 **Status: all five milestones are built, plus Mythic passives, game levels, critical
-hits and the shards shop. Packs,
-102 cards, collection, shop, saving, races, the character builder, battles, music and
-a balance pass.**
+hits, the shards shop and multiplayer by invite. Packs, 102 cards, collection, shop,
+saving, races, the character builder, battles, music and a balance pass.**
 
 ## Run it on a computer
 
@@ -21,14 +20,14 @@ Then open http://localhost:8000. Any other static file server works too.
 
 | Key | Action |
 | --- | --- |
-| 1 to 4 | Switch tab |
+| 1 to 5 | Switch tab |
 | Space, Enter or Right | Tear the pack, flip, skip an animation, next card |
 | Escape | Close a panel |
 
 ## Test it on a phone
 
-Tilt, installation and offline play need an `https://` address. (`localhost`
-is exempt, but only on the same device.)
+Tilt, installation, offline play and multiplayer need an `https://` address.
+(`localhost` is exempt, but only on the same device.)
 
 ### GitHub Pages (recommended)
 
@@ -45,7 +44,8 @@ game once online and leave it open for a minute while it saves the art (about 9 
 ### Same Wi-Fi (quick look only)
 
 Run the server as above and open `http://<computer-ip>:8000` on the phone. Cards
-and dragging work. Tilt, installation and offline play do not, as this is not HTTPS.
+and dragging work. Tilt, installation, offline play and multiplayer do not, as this is
+not HTTPS.
 
 ### Install it
 
@@ -54,6 +54,10 @@ and dragging work. Tilt, installation and offline play do not, as this is not HT
 
 On iPhone the installed app keeps its own storage, separate from Safari. Play in
 one place, or move your game with Export and Import in Settings.
+
+An app that is already installed keeps the icon it was installed with. For a new one,
+remove the app and install it again. On iPhone that also deletes the saved game, so use
+Export first and Import afterwards.
 
 ### Tilt
 
@@ -222,35 +226,41 @@ for 24 hours.
 - Both fight with the character they have equipped. The rules are those of any battle, and
   equal speeds are settled by lot. Health is scaled to the average strength of the two.
 - It is friendly: no shards, packs or levels are won or lost.
-- Every move is stored before it is shown. A phone that locks, loses its connection or
+- Every move is saved before it is shown. A phone that locks, loses its connection or
   closes the game picks the fight up where it was.
 - The other phone gets a name you choose, your race, your equipped cards and their levels,
-  and your celebration. Nothing else leaves the phone.
-- Both phones work out the whole fight from the same list of moves, and check that the
-  other's character and moves are possible. They cannot tell whether a friend changed
-  their own save, so this is for people who trust each other, not for strangers.
+  and your celebration.
+- Both phones work out the whole fight from the same moves, and check that the other's
+  character and moves are possible. They cannot tell whether a friend changed their own
+  save, so this is for people who trust each other, not for strangers.
+- Both need the same version of the game, and an `https://` address.
 
-### Switch it on
+There is nothing to set up. To try it alone, use two devices or two different browsers:
+two windows of one browser share a save, and count as the same player.
 
-Two phones cannot find each other by themselves, so the moves pass through a small
-database of your own. Google's Firebase has a free plan (Spark) that needs no payment card.
+### How two phones find each other
 
-1. Go to <https://console.firebase.google.com>, sign in and create a project. It needs no
-   Google Analytics.
-2. In the menu, open **Realtime Database** and choose **Create database**. Pick the
-   location closest to you and start in **locked mode**.
-3. On its **Rules** tab, replace everything with the contents of
-   [`docs/online-rules.json`](docs/online-rules.json) and choose **Publish**.
-4. On its **Data** tab, copy the address, which starts with `https://` and ends with
-   `firebaseio.com` or `firebasedatabase.app`. Put it in `RELAY_URL` in `data/online.js`.
+They pass notes through public message servers that anyone may use without an account:
+four for MQTT, which is made for small devices, and six of a dozen for
+[Nostr](https://nostr.com), which is made for social networks. The invite code decides
+which. Each phone sends its notes to all of them, and one that works is enough.
 
-The address is not a secret. The rules decide what can be done with it: a fight can only be
-read by someone who has its code, and what is written in it can never be changed. A finished
-fight takes a few kilobytes, and is removed when whoever made it sends their next invite.
-Both players need the same version of the game.
+- **What the servers see:** noise. Every note is encrypted (AES-GCM) with a key made from
+  the invite code, under a name made from it too. Like any web server they do see the
+  internet addresses of both phones. Notes are marked to be deleted after two days.
+- **What nobody promises:** that these servers stay. Volunteers and companies run them, and
+  the MQTT ones are meant for tests. For friends that is fine. A game with many players
+  should run a server of its own, and list only that one in `data/online.js`.
+- **If friends cannot connect:** Settings > Check multiplayer sends a test note through
+  every server and lists the ones that work. Some Wi-Fi networks block them, and mobile
+  data often helps. Servers that are gone for good can be replaced in `data/online.js`. The
+  addresses come from [Trystero](https://github.com/dmotz/trystero) (MIT licence), which
+  keeps its lists up to date.
 
-`js/core/versus.js` has the rules, `js/online/match.js` one fight, `js/online/lobby.js` the
-invites, and `js/online/relay.js` is the only file that knows about Firebase.
+`js/core/versus.js` has the rules of a fight between players, and `js/online/` the rest:
+`match.js` is one fight, `lobby.js` remembers it, `room.js` sends and collects the notes, and
+`mqtt.js` and `nostr.js` speak the languages of the servers. The tests run against
+stand-ins for them, in `tests/servers.js`.
 
 ## Balance
 

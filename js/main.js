@@ -72,7 +72,7 @@ lobby.onChange = () => tab.id === 'multiplayer' && !fight.active && render();
 lobby.onMatch = () => fight.changed();
 lobby.onReady = (match) => {
   ready = match;
-  if (reveal.active || fight.active) toast(`${match.name} has joined your fight. It starts when you are done here.`);
+  if (reveal.active || (fight.active && fight.match !== match)) toast(`${match.name} has joined your fight. It starts when you are done here.`);
   startReady();
 };
 game.onChange(() => {

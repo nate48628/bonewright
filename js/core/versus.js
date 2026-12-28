@@ -1,5 +1,5 @@
 // The rules of a fight between two players. Both phones hold the same two characters and
-// the same list of moves, and work out the rest by themselves, so they always agree.
+// the same moves, and work out the rest by themselves, so they always agree.
 //
 // The one who made the invite is the host. The fight is kept as the host sees it: "you"
 // is the host and "foe" the guest. viewOf turns it around for the guest.
@@ -44,6 +44,19 @@ export function readPlayer(text) {
   if (!race || !/^[0-9a-f]{16}$/.test(data.seed)) throw new Error('This player is damaged.');
   const player = { name: tidyName(data.name), race, loadout, passive, cards, seed: data.seed, cheer: Object.hasOwn(CELEBRATIONS, data.cheer ?? '') ? data.cheer : null };
   return { ...player, strength: strengthOf(yourFighter(player)) };
+}
+
+// ---------- what a phone says to the other ----------
+const isId = (id) => /^[0-9a-f]{16}$/.test(id);
+const whole = (n, most) => Number.isInteger(n) && n >= 0 && n <= most;
+const isGame = (g) => whole(g.n, 9999) && typeof g.player === 'string' && g.player.length <= 3000 && typeof g.end === 'boolean' && Array.isArray(g.moves) && g.moves.length <= 999 && g.moves.every((m) => whole(m, 99));
+
+/** A page, see js/online/match.js, with nothing in it the game does not expect. Throws if it is not one. */
+export function readPage({ id, seq, side, v, at, guest, gone, games, seen }) {
+  const good = isId(id) && whole(seq, 1e9) && ['host', 'guest'].includes(side) && typeof v === 'string' && v.length <= 12 && whole(at, 1e14) &&
+    (guest === null || isId(guest)) && typeof gone === 'boolean' && Array.isArray(games) && games.length <= 2 && games.every(isGame);
+  if (!good) throw new Error('This message is damaged.');
+  return { id, seq, side, v, at, guest, gone, games: games.map(({ n, player, moves, end }) => ({ n, player, moves, end })), seen: Object.fromEntries(Object.entries(seen ?? {}).filter(([k, n]) => isId(k) && whole(n, 1e9)).slice(0, 12)) };
 }
 
 // ---------- the fight ----------

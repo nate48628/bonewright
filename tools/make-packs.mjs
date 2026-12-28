@@ -1,12 +1,13 @@
-// Paints the foil packs. Not a build step: to use your own art, replace the
-// pack-*.webp files in art/ with others of the same name and shape.
+// Paints the foil packs and the app icon. Not a build step: to use your own art, replace
+// the pack-*.webp files in art/, or the pictures in icons/, with others of the same name
+// and shape.
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { writeList } from './art-list.mjs';
 import { form, pen, points, reseed, scratch, stitches } from './ink.mjs';
 
-const OUT = fileURLToPath(new URL('../art/', import.meta.url));
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const { chromium } = createRequire(import.meta.url)('playwright');
 let ids = 0;
 const defs = [];
@@ -120,21 +121,45 @@ function pack(id, part) {
   return clipTo(zig, body);
 }
 
-const grain = '<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .8 0 0 0 .5 -.2"/></filter>';
+// The app icon: the sabre on the same red foil, with calmer creases and a darker middle so
+// it can be read at the size of a fingertip. Phones cut a maskable icon to any shape
+// inside a circle, so there the sabre is smaller.
+function appIcon(size) {
+  const at = `translate(512 512) rotate(-14) scale(${size}) translate(-694 -640)`, f = FOILS.standard, id = `icon-${ids++}`;
+  const table = '.34 .42 .5 .45 .38 .46 .5 .68 .5 .38 .44 .52 .46 .63 .45 .34';
+  defs.push(`<filter id="${id}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".0044 .0014" numOctaves="2" seed="11"/><feColorMatrix values="1.5 0 0 0 -.25 1.5 0 0 0 -.25 1.5 0 0 0 -.25 0 0 0 0 1"/><feComponentTransfer>${['R', 'G', 'B'].map((c) => `<feFunc${c} type="table" tableValues="${table}"/>`).join('')}</feComponentTransfer><feGaussianBlur stdDeviation="5" result="bands"/><feBlend in="bands" in2="SourceGraphic" mode="hard-light"/></filter>`);
+  defs.push(`<filter id="${id}-dent" x="0" y="0" width="100%" height="100%"><feMorphology in="SourceAlpha" operator="dilate" radius="10"/><feGaussianBlur stdDeviation="14"/><feOffset dx="9" dy="13"/></filter>`);
+  defs.push(`<filter id="${id}-rim" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="9" result="h"/><feSpecularLighting in="h" surfaceScale="12" specularConstant=".9" specularExponent="22" lighting-color="${f.glint}"><feDistantLight azimuth="225" elevation="42"/></feSpecularLighting><feComposite in2="SourceAlpha" operator="in"/></filter>`);
+  const all = `<rect width="1024" height="1024" fill="#000" opacity="0"/><g transform="${at}">${sabre()}</g>`;
+  return `<g filter="url(#${id})"><rect width="1024" height="1024" fill="${lin(f.base.map((c, i) => [i / 4, c]), 'x1="0" y1="0" x2="1" y2=".6"')}"/><rect width="1024" height="1024" fill="${rad([[0, '#2a0206', 0.72], [0.55, '#2a0206', 0.42], [1, '#2a0206', 0]], 'r=".62"')}"/><g filter="url(#${id}-dent)">${all}</g>${all}</g>` +
+    `<g opacity=".85" transform="${at}">${sabre(true)}</g><g filter="url(#${id}-rim)">${all}</g>`;
+}
+
 const browser = await chromium.launch();
 const page = await browser.newPage();
-const jobs = [...Object.keys(FOILS).flatMap((id) => [[`pack-${id}`, 600, 840, pack(id, 'art'), false], [`pack-${id}-glint`, 600, 840, pack(id, 'glint'), false]])];
-for (const [name, W, H, body, g] of jobs) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${defs.join('')}${grain}</defs>${body}${g ? `<rect width="${W}" height="${H}" filter="url(#grain)" opacity=".16"/>` : ''}</svg>`;
-  const data = await page.evaluate(async ([svg, W, H]) => {
+/** Draws an SVG at each size wanted, and saves the pictures. */
+async function paint(body, W, H, files, type, quality) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${defs.join('')}</defs>${body}</svg>`;
+  const all = await page.evaluate(async ([svg, W, H, sizes, type, quality]) => {
     const img = new Image();
     img.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
     await img.decode();
-    const c = Object.assign(document.createElement('canvas'), { width: W, height: H });
-    c.getContext('2d').drawImage(img, 0, 0);
-    return c.toDataURL('image/webp', 0.84).split(',')[1];
-  }, [svg, W, H]);
-  writeFileSync(`${OUT}${name}.webp`, Buffer.from(data, 'base64'));
+    const full = Object.assign(document.createElement('canvas'), { width: W, height: H });
+    full.getContext('2d').drawImage(img, 0, 0);
+    return Promise.all(sizes.map(async (width) => {
+      if (width === W) return full.toDataURL(type, quality).split(',')[1];
+      const c = Object.assign(document.createElement('canvas'), { width, height: Math.round((H * width) / W) });
+      c.getContext('2d').drawImage(await createImageBitmap(full, { resizeWidth: c.width, resizeHeight: c.height, resizeQuality: 'high' }), 0, 0);
+      return c.toDataURL(type, quality).split(',')[1];
+    }));
+  }, [svg, W, H, files.map(([, width]) => width), type, quality]);
+  files.forEach(([name], i) => writeFileSync(ROOT + name, Buffer.from(all[i], 'base64')));
 }
+for (const id of Object.keys(FOILS)) {
+  await paint(pack(id, 'art'), 600, 840, [[`art/pack-${id}.webp`, 600]], 'image/webp', 0.84);
+  await paint(pack(id, 'glint'), 600, 840, [[`art/pack-${id}-glint.webp`, 600]], 'image/webp', 0.84);
+}
+await paint(appIcon(0.8), 1024, 1024, [['icons/sabre-512.png', 512], ['icons/sabre-192.png', 192], ['icons/sabre-180.png', 180]], 'image/png');
+await paint(appIcon(0.55), 1024, 1024, [['icons/sabre-maskable-512.png', 512]], 'image/png');
 await browser.close();
 writeList();

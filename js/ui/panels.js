@@ -15,6 +15,7 @@ import { startTilt, stopTilt, tilt } from '../tilt.js';
 import { el, rarityIcon } from './card.js';
 import { button, openPanel, toast } from './dom.js';
 import { quality } from './quality.js';
+import { openServers } from './servers.js';
 
 const percent = (n) => `${Number((n * 100).toFixed(4))}%`;
 
@@ -114,6 +115,8 @@ export function openSettings() {
     el('div', 'actions actions--flat', button('Export', () => giveFile(new Blob([exportSave(game.state)], { type: 'application/json' }), 'bone-er-battles-save.json', `${GAME.title} save`)), button('Import', () => file.click())),
     file,
     button('Reset game', () => confirmFirst('Reset the game?', 'This deletes every card, pack and shard on this device. It cannot be undone, unless you export a copy first.', 'Delete everything', () => game.replace(newGame()) && location.reload()), 'button button--wide button--danger'),
+    el('h2', '', 'Multiplayer'),
+    button('Check multiplayer', openServers, 'button button--wide'),
     ...(navigator.vibrate ? [] : [el('p', 'note', 'This device does not support vibration.')]),
     version,
   );

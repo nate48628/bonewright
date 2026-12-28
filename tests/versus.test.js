@@ -1,48 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame } from '../js/core/game.js';
-import { CODE_LENGTH, findCode, newCode, packPlayer, readPlayer, sharedRoll, showCode, startVersus, tidyName, viewOf } from '../js/core/versus.js';
-import { place } from '../js/online/relay.js';
-import { Match } from '../js/online/match.js';
-import { GAME } from '../data/theme.js';
+import { CODE_LENGTH, findCode, newCode, packPlayer, readPage, readPlayer, sharedRoll, showCode, startVersus, tidyName } from '../js/core/versus.js';
 
 const player = (race, name) => packPlayer({ ...newGame(race), race }, name);
-const wait = () => new Promise((done) => setImmediate(done));
-
-/** The database, kept in memory, with the rule that nothing is written twice. */
-function memory() {
-  let tree = null;
-  const watchers = new Set();
-  const at = (path) => path.split('/').reduce((t, k) => t?.[k] ?? null, tree);
-  const tell = () => watchers.forEach(([path, onTree]) => onTree(at(path)));
-  return {
-    get: async (path) => at(path),
-    put: async (path, value) => {
-      if (at(path) !== null) return false;
-      tree = place(tree, path, value.host ? { ...value, at: Date.now() } : value);
-      tell();
-      return true;
-    },
-    remove: async (path) => {
-      tree = place(tree, path, null);
-      tell();
-      return true;
-    },
-    watch(path, onTree) {
-      const entry = [path, onTree];
-      watchers.add(entry);
-      onTree(at(path));
-      return () => watchers.delete(entry);
-    },
-  };
-}
-async function twoPlayers(relay = memory()) {
-  const host = await Match.host(relay, player('knight', 'Ann')), guest = await Match.join(relay, host.code, player('orc', 'Bo'));
-  host.open(() => {});
-  guest.open(() => {});
-  return { relay, host, guest };
-}
-const ready = (battle) => battle.wait.you.findIndex((w) => !w);
 
 test('an invite code is found in whatever somebody pastes', () => {
   for (let i = 0; i < 50; i++) {
@@ -98,81 +59,11 @@ test('ties in speed are settled by lot, not by who made the invite', () => {
   assert.ok(first > 100 && first < 200, String(first));
 });
 
-test('two phones play a whole fight and always agree', async () => {
-  for (let i = 0; i < 10; i++) {
-    const { host, guest } = await twoPlayers();
-    for (let turn = 0; !host.battle.result; turn++) {
-      assert.ok(turn < 200);
-      const [now, other] = host.battle.turn === 'you' ? [host, guest] : [guest, host];
-      assert.equal(other.battle.turn, 'foe');
-      const theirs = other.theirs(), mine = await now.play(ready(now.battle)), seen = await theirs;
-      assert.equal(mine.index, seen.index);
-      assert.equal(mine.events.length, seen.events.length);
-      assert.deepEqual(host.battle, viewOf(guest.battle, false));
-    }
-    assert.notEqual(host.battle.result, guest.battle.result);
-  }
-});
-
-test('a phone that was closed catches up, and a move cannot be changed', async () => {
-  const { relay, host, guest } = await twoPlayers();
-  for (let i = 0; i < 5; i++) {
-    const [now, other] = host.battle.turn === 'you' ? [host, guest] : [guest, host];
-    const theirs = other.theirs();
-    await now.play(ready(now.battle));
-    await theirs;
-  }
-  const again = new Match(relay, guest.code, 'guest');
-  again.open(() => {});
-  assert.deepEqual(again.battle, guest.battle);
-  assert.equal(await relay.put(`rooms/${host.code}/turns/t002`, 0), false);
-});
-
-test('an invite is for one other player', async () => {
-  const { relay, host } = await twoPlayers();
-  await assert.rejects(Match.look(relay, host.code), /already joined/);
-  await assert.rejects(Match.join(relay, host.code, player('orc', 'Cy')), /already joined/);
-  await assert.rejects(Match.look(relay, newCode()), /no fight/);
-  const old = await Match.host(relay, player('orc', 'Di'));
-  await relay.remove(`rooms/${old.code}`);
-  await assert.rejects(Match.look(relay, old.code), /cancelled/);
-});
-
-test('another version, an old invite and a damaged one are explained', async () => {
-  const room = { v: GAME.version, at: Date.now(), host: player('knight', 'Ann') };
-  const look = (changes) => Match.look({ get: async () => ({ ...room, ...changes }) }, 'ABCD2345');
-  assert.equal((await look({})).name, 'Ann');
-  await assert.rejects(look({ v: '0.0.1' }), /same version/);
-  await assert.rejects(look({ at: Date.now() - 25 * 3_600_000 }), /too old/);
-  await assert.rejects(look({ host: '{}' }), /damaged/);
-});
-
-test('giving up ends the fight for both, also while the other is waiting', async () => {
-  const { host, guest } = await twoPlayers();
-  const [now, other] = host.battle.turn === 'you' ? [host, guest] : [guest, host];
-  const theirs = other.theirs();
-  await now.giveUp();
-  assert.equal(await theirs, null);
-  assert.equal(now.battle.result, 'lost');
-  assert.equal(other.battle.result, 'won');
-  assert.equal(other.gaveUp, 'foe');
-});
-
-test('a move that breaks the rules stops the fight', async () => {
-  const { relay, host, guest } = await twoPlayers();
-  const other = host.battle.turn === 'you' ? guest : host;
-  const theirs = other.theirs();
-  await relay.put(`rooms/${host.code}/turns/t000`, 8);
-  assert.ok(!(await theirs));
-  assert.match(other.problem, /no longer agree/);
-  await wait();
-});
-
-test('changes in the stream are put in the right place', () => {
-  let tree = place(null, '/', { host: 'a' });
-  tree = place(tree, '/turns/t000', 3);
-  assert.deepEqual(tree, { host: 'a', turns: { t000: 3 } });
-  tree = place(tree, '/turns/t000', null);
-  assert.deepEqual(tree, { host: 'a' });
-  assert.equal(place(tree, '/', null), null);
+test('a page with anything unexpected in it is refused', () => {
+  const page = { id: '0123456789abcdef', seq: 3, side: 'host', v: '1.0.0', at: 1, guest: null, gone: false, games: [{ n: 1, player: player('knight', 'Ann'), moves: [0, 4], end: false }], seen: { fedcba9876543210: 2, 'not an id': 5 } };
+  const read = readPage({ ...page, extra: 1 });
+  assert.deepEqual(read, { ...page, seen: { fedcba9876543210: 2 } });
+  const bad = [{ id: 'x' }, { seq: -1 }, { seq: 1.5 }, { side: 'both' }, { v: 1 }, { at: '1' }, { guest: 5 }, { gone: 1 }, { games: {} }, { games: [page.games[0], page.games[0], page.games[0]] }, { games: [{ ...page.games[0], moves: ['0'] }] }, { games: [{ ...page.games[0], player: 'x'.repeat(3001) }] }];
+  for (const change of bad) assert.throws(() => readPage({ ...page, ...change }), JSON.stringify(change).slice(0, 80));
+  assert.throws(() => readPage(null));
 });

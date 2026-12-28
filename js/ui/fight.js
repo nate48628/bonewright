@@ -72,11 +72,12 @@ export class Fight {
     this.active = true;
     this.busy = false;
     this.over = false;
+    this.again = null;
     this.all = match.all;
     this.reopened = Boolean(battle.result);
     this.bars = { you: this.bar('Your health'), foe: this.bar(`${this.name}, health`) };
     this.round = el('span', 'fight__round');
-    this.quit = button('Give up', () => confirmFirst('Give up?', match.solo ? `You get nothing, and ${this.name}’s race will be drawn again.` : `${this.name} wins this fight.`, 'Give up', () => (match.solo ? this.leave('battle') : this.giveUp())), 'chip');
+    this.quit = button('Give up', () => confirmFirst('Give up?', match.solo ? `You get nothing, and ${this.name}’s race will be drawn again.` : `${this.name} wins this fight.`, 'Give up', () => (match.solo ? this.leave('battle') : match.giveUp())), 'chip');
     this.log = el('div', 'fight__log', matchupLine(this.all.you.race, this.all.foe.race));
     this.log.setAttribute('aria-live', 'polite');
     this.bodies = { foe: bodyOf(match.foe.loadout, `${this.name}’s`, match.foe.passive), you: bodyOf(match.you.loadout, 'Your', match.you.passive) };
@@ -332,13 +333,7 @@ export class Fight {
     this.bottom.replaceChildren(el('div', 'fight__result', el('p', 'fight__hint', this.match.problem)), el('div', 'actions', button('Leave', () => this.leave('multiplayer'), 'button button--main')));
   }
 
-  async giveUp() {
-    const { match } = this;
-    // Without a connection the other player cannot be told, but leaving is always possible.
-    await match.giveUp().catch(() => this.match === match && this.active && this.leave('multiplayer'));
-  }
-
-  /** The other player joined, gave up, left or wants a rematch, or the connection changed. */
+  /** The other player gave up, left or wants a rematch, or the connection changed. */
   changed() {
     const { match } = this;
     if (!this.active || match.solo) return;
@@ -349,7 +344,9 @@ export class Fight {
     }
     if (!this.again?.isConnected) return;
     this.again.textContent = match.rematch ? 'Accept rematch' : 'Rematch';
-    if (match.rematch) this.say(`${this.name} wants a rematch`);
+    this.again.hidden = match.left;
+    if (match.left) this.say(`${this.name} has left`);
+    else if (match.rematch) this.say(`${this.name} wants a rematch`);
   }
 
   leave(tab, rematch = false) {
