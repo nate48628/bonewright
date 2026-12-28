@@ -75,9 +75,31 @@
 .ware__name { font-weight: 600; font-size: 17px; }
 .ware__cost { font-size: 15px; color: var(--bone-dim); }
 .ware[aria-pressed="true"] .ware__name { color: #ffd98a; }
+/* Keeps the prices readable wherever the scene ends. */
+.shop::after { content: ""; position: absolute; inset: auto 0 0; height: 246px; background: linear-gradient(transparent, rgb(8 11 16 / .84) 54px); pointer-events: none; }
+@container (max-height: 560px) { .ware .pack { height: 88px; } }
 .shop__open { display: flex; gap: 8px; }
 .shop__open .button--main { flex: 1.6; }
 .shop__actions { display: grid; gap: 8px; padding: 0 12px 12px; }
+.shop__note { height: 48px; display: grid; place-items: center; }
+.amounts { display: grid; grid-template-columns: repeat(3, 1fr) 1.4fr; gap: 8px; }
+.amount { height: 48px; border-radius: 6px; border: 1px solid var(--edge); background: rgb(24 33 38 / .86); font-weight: 600; font-size: 17px; font-variant-numeric: tabular-nums; }
+.amount[aria-pressed="true"] { border-color: #ffd98a; color: #ffd98a; background: #2b3a42; }
+.amount:disabled { opacity: .45; cursor: default; }
+
+/* Shards shop */
+.boutique h1 { font: 600 28px/1 var(--title); }
+.boutique__stage { flex: 1; min-height: 0; position: relative; overflow: hidden; container-type: size; background: radial-gradient(60% 46% at 50% 88%, #4a3560, #1d1a2b 62%, var(--ground)); }
+.boutique__stage .body { position: absolute; left: 50%; bottom: 7cqh; height: min(66cqh, 420px); translate: -50% 0; }
+.boutique__kind { flex: none; padding: 12px 16px 8px; font: 600 21px/1.1 var(--title); }
+.items { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 12px; }
+.item { min-height: 78px; padding: 8px 6px; display: grid; align-content: center; justify-items: center; gap: 6px; text-align: center; border: 2px solid var(--edge); border-radius: 8px; background: #131c21; line-height: 1.1; }
+.item strong { font: 600 19px/1 var(--title); }
+.item[aria-pressed="true"] { border-color: #ffd98a; background: #22303a; }
+.item__owned { color: #8fe0a8; }
+.price { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.price .shards__icon { width: 10px; height: 15px; }
+.boutique .info { padding-top: 12px; }
 
 /* Foil packs */
 .pack { aspect-ratio: 5 / 7; position: relative; }
@@ -104,7 +126,7 @@
 .full[open] { display: flex; flex-direction: column; }
 .full .stage { position: relative; flex: 1; inset: auto; min-height: 0; }
 
-.info { flex: none; min-height: 104px; padding: 4px 12px 10px; text-align: center; }
+.info { flex: none; min-height: 116px; padding: 4px 12px 10px; text-align: center; }
 .info__status { font-weight: 600; font-size: 19px; line-height: 1.2; }
 .info__pull { color: #ffc648; }
 .tally { display: flex; justify-content: center; gap: 14px; margin-top: 8px; font-weight: 600; font-size: 17px; }
@@ -318,6 +340,9 @@
 .fight__hurt { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 24px #a5180f; }
 .pop { position: absolute; left: 50%; top: -4%; z-index: 2; margin-left: -60px; width: 120px; text-align: center; font: 600 54px/1 var(--title); color: #fff0e0; text-shadow: 0 3px 0 #3a0d08, 0 0 14px #000; pointer-events: none; animation: pop .9s ease-out both; }
 @keyframes pop { 0% { transform: scale(.4); opacity: 0; } 18% { transform: scale(1.2); opacity: 1; } 32% { transform: none; } 70% { opacity: 1; } 100% { transform: translateY(-34px); opacity: 0; } }
+/* A critical hit: gold, larger, and it stays a little longer. */
+.pop.is-critical { font-size: 74px; color: #ffc648; text-shadow: 0 4px 0 #5c1408, 0 0 22px #ff5a1e; animation-duration: 1.35s; }
+.pop__critical { position: absolute; left: 0; right: 0; bottom: 92%; font-size: 30px; white-space: nowrap; }
 /* The ability's picture flies from one figure to the other. */
 .cast { position: absolute; left: 50%; bottom: min(12%, 60px); width: min(38cqh, 170px); margin-left: calc(min(38cqh, 170px) / -2); z-index: 2; pointer-events: none; animation: cast .6s ease-in both; }
 .cast--you { --way: -1; }
@@ -400,6 +425,7 @@ dialog::backdrop { background: rgb(4 6 8 / .82); }
 .body.is-beaten .limb--arms .limb__strike { transform: rotate(-16deg); }
 .body.is-winner .limb--arms .limb__strike { transform: rotate(112deg); transition: transform .35s ease-out; }
 .body.is-winner .limb--wing .limb__strike { transform: rotate(-20deg); }
+.fight .body.is-celebrating { transform: translateX(-9%) scale(1.22); }
 /* Short phones: a smaller figure leaves more room for the cards. */
 @media (max-height: 700px) {
   .hero { grid-template-columns: 122px 1fr; padding-block: 6px; }

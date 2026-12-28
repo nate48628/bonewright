@@ -6,7 +6,7 @@ import { RACES } from '../../data/races.js';
 import { MAX_LEVEL } from '../../data/balance.js';
 import { PACK_TYPES } from '../../data/odds.js';
 import { cardOf, raceOf } from '../core/copies.js';
-import { equip, isMatched, openPack, payment, RECORDED } from '../core/game.js';
+import { canBuy, costOf, equip, isMatched, openPack, RECORDED } from '../core/game.js';
 import { buzz, hush, play, playMusic } from '../audio.js';
 import { RARITIES } from '../../data/theme.js';
 import { settings, setSetting } from '../settings.js';
@@ -475,18 +475,22 @@ export class Reveal {
       for (const b of buttons) b.disabled = true;
       setTimeout(() => buttons.forEach((b) => (b.disabled = false)), 700);
     };
-    // Another of the same if possible, or else a free one.
-    const next = payment(game.state, reveal.type) ? reveal.type : 'standard';
-    const paid = payment(game.state, next), left = game.state.packs[next];
-    const done = button('Done', () => finish() && this.close());
-    if (paid === 'owned' && left > 1) {
-      show(done, button('Open one', () => finish() && this.startTear(next)), button(`Open all ${left.toLocaleString()}`, () => finish() && this.startTear(next, left), 'button button--main'));
-      return;
+    const { type } = reveal, { packs } = game.state;
+    const done = button('Done', () => finish() && this.close(), 'button');
+    const more = (label, next, count = 1) => button(label, () => finish() && this.startTear(next, count), 'button button--main');
+    // Another of the same if there is one, or as many as were just opened. If none can
+    // be paid for, a pack of the other type that is waiting.
+    const other = Object.keys(PACK_TYPES).find((t) => packs[t]), most = canBuy(game.state, type);
+    if (packs[type] > 1) show(done, button('Open one', () => finish() && this.startTear(type)), more(`Open all ${packs[type].toLocaleString()}`, type, packs[type]));
+    else if (packs[type]) show(done, more('Open another (1)', type));
+    else if (most) {
+      const count = most >= reveal.packs ? reveal.packs : 1, cost = costOf(game.state, type, count).toLocaleString();
+      show(done, more(count > 1 ? `Buy ${count} more for ${cost} shards` : `Another for ${cost} shards`, type, count));
+    } else if (other) show(done, more(`Open a ${PACK_TYPES[other].name}`, other));
+    else {
+      done.classList.add('button--main');
+      show(done);
     }
-    show(
-      done,
-      button(next !== reveal.type ? 'Open a free pack' : paid === 'shards' ? `Another for ${PACK_TYPES[next].price} shards` : `Open another (${paid === 'free' ? 'free' : game.state.packs[next]})`, () => finish() && this.startTear(next), 'button button--main'),
-    );
   }
 
   key(e) {

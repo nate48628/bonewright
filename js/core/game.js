@@ -1,9 +1,10 @@
 // Game rules. Functions change the state they are given and return what
 // happened. They never touch the screen or storage.
 import { ABILITIES_PER_PART, ATTUNED, BASE_HEALTH, EXTRA_SHARDS, LEVEL_BONUS, MAX_LEVEL, PART_MULTIPLIER, SELL_SHARDS, SLOTS, STARTER } from '../../data/balance.js';
-import { PACK_TYPES } from '../../data/odds.js';
+import { MOST_BOUGHT, PACK_TYPES } from '../../data/odds.js';
 import { RACES, STRONG, WEAK } from '../../data/races.js';
 import { baseOf, cardOf, keyFor, raceOf } from './copies.js';
+import { nothingWorn } from './items.js';
 import { RARITY_ORDER, rollPack } from './packs.js';
 
 export const SAVE_VERSION = 2;
@@ -33,6 +34,8 @@ export function newGame(race = 'knight') {
     level: 1, // see levels.js
     beaten: {}, // race: ids of the opponents beaten with it on this level
     rival: 0, // the strength opponents are matched to. 0 on level 1
+    items: [], // ids of the cosmetic items owned, see data/items.js
+    wearing: nothingWorn(), // the one in use of each kind, or null
   };
 }
 
@@ -101,30 +104,33 @@ export function sell(state, keys) {
 }
 
 // ---------- packs ----------
-/** How a pack would be paid for: 'free', 'owned', 'shards', or null if it cannot. */
-export function payment(state, type) {
-  const { price } = PACK_TYPES[type];
-  if (price === 0) return 'free';
-  if (state.packs[type] > 0) return 'owned';
-  return state.shards >= price ? 'shards' : null;
+/** What this many packs cost in shards. Those already owned are used first. */
+export const costOf = (state, type, count = 1) => Math.max(0, count - state.packs[type]) * PACK_TYPES[type].price;
+
+/** How they would be paid for: 'owned', 'shards', or null if they cannot. */
+export function payment(state, type, count = 1) {
+  const cost = costOf(state, type, count);
+  if (!cost) return 'owned';
+  return state.shards >= cost ? 'shards' : null;
 }
 
-/** Packs waiting to be opened. Free packs are endless, so they do not count. */
-export const packCount = (state) => Object.keys(PACK_TYPES).reduce((sum, t) => sum + (PACK_TYPES[t].price === 0 ? 0 : state.packs[t]), 0);
+/** Packs that shards alone would buy, up to the most sold at once. */
+export const canBuy = (state, type) => Math.min(MOST_BOUGHT, Math.floor(state.shards / PACK_TYPES[type].price));
+
+/** Packs waiting to be opened. */
+export const packCount = (state) => Object.keys(PACK_TYPES).reduce((sum, t) => sum + state.packs[t], 0);
 
 export const RECORDED = ['legendary', 'mythic']; // every pull is remembered, and can be shared
 
 /**
- * Pays for and opens one pack, or several of a type that are already owned. Each is
+ * Pays for and opens one pack, or several of a type together. Each is
  * rolled by itself, exactly as if they were opened one after the other. The cards are
  * owned as soon as this returns.
  */
 export function openPack(state, type = 'standard', { roll = rollPack, now = new Date(), count = 1 } = {}) {
-  const paid = payment(state, type);
-  if (state.reveal || !paid || !Number.isInteger(count) || count < 1) return null;
-  if (count > 1 && (paid !== 'owned' || state.packs[type] < count)) return null;
-  if (paid === 'owned') state.packs[type] -= count;
-  if (paid === 'shards') state.shards -= PACK_TYPES[type].price;
+  if (state.reveal || !Number.isSafeInteger(count) || count < 1 || !payment(state, type, count)) return null;
+  state.shards -= costOf(state, type, count);
+  state.packs[type] = Math.max(0, state.packs[type] - count);
   const first = state.opened + 1, results = [];
   for (let i = 0; i < count; i++) {
     const pack = ++state.opened;

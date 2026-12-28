@@ -5,20 +5,19 @@ import { OPPONENTS } from '../data/opponents.js';
 import { RACES } from '../data/races.js';
 import { act, chooseMove, fighters, leaveBattle, startBattle } from '../js/core/battle.js';
 import { equipBest } from '../js/core/best.js';
-import { newGame, openPack, setRace } from '../js/core/game.js';
+import { newGame, setRace } from '../js/core/game.js';
 import { allRaceStrength, beatenWith, foeBuild, healthScale, recordWin, rewardOf, WINS_PER_LEVEL, winsThisLevel } from '../js/core/levels.js';
 import { rollPack } from '../js/core/packs.js';
 import { checkSave } from '../js/core/save.js';
 import { foeStrength } from '../js/core/strength.js';
-import { seeded } from './helpers.js';
+import { gift, seeded } from './helpers.js';
 
 const races = Object.keys(RACES);
 const player = (packs, seed = 7) => {
   const s = newGame(), random = seeded(seed);
   setRace(s, 'orc');
   for (let i = 0; i < packs; i++) {
-    openPack(s, 'standard', { roll: (type) => rollPack(type, random) });
-    s.reveal = null;
+    gift(s, { roll: (type) => rollPack(type, random) });
   }
   return s;
 };

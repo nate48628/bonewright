@@ -5,7 +5,8 @@ import { CARDS } from '../data/cards.js';
 import { baseOf, cardOf, keyFor, raceOf } from '../js/core/copies.js';
 import { RACES } from '../data/races.js';
 import { PACK_TYPES } from '../data/odds.js';
-import { newGame, openPack } from '../js/core/game.js';
+import { newGame } from '../js/core/game.js';
+import { gift } from './helpers.js';
 import { oddsFor, RARITY_ORDER, rollPack, secureRandom } from '../js/core/packs.js';
 
 const SIMULATED = 1_000_000;
@@ -49,8 +50,7 @@ test('no hidden luck: long dry spells and collection size change nothing', () =>
   const s = newGame();
   for (const c of CARDS) for (const r of Object.keys(RACES)) s.cards[keyFor(c.id, r)] = 5;
   for (let i = 0; i < 100_000; i++) {
-    s.reveal = null;
-    const epics = openPack(s).cards.filter((c) => cardOf(c.id).rarity === 'epic').length;
+    const epics = gift(s).filter((c) => cardOf(c.id).rarity === 'epic').length;
     s.legends = [];
     if (dry >= 15) {
       after.opened += 10;

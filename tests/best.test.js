@@ -4,10 +4,10 @@ import { PART_MULTIPLIER, SLOTS } from '../data/balance.js';
 import { RACES } from '../data/races.js';
 import { abilityWorth, bestLoadout, equipBest, sameLoadout } from '../js/core/best.js';
 import { baseOf, cardOf, raceOf } from '../js/core/copies.js';
-import { newGame, openPack, setRace } from '../js/core/game.js';
+import { newGame, setRace } from '../js/core/game.js';
 import { rollPack } from '../js/core/packs.js';
 import { checkSave } from '../js/core/save.js';
-import { seeded } from './helpers.js';
+import { gift, seeded } from './helpers.js';
 
 const k = (id, race = 'orc') => `${id}@${race}`;
 const orc = (...ids) => {
@@ -43,8 +43,7 @@ test('every loadout it makes is legal, and no swap of two cards improves it', ()
     const s = newGame();
     setRace(s, races[game % 5]);
     for (let i = 0; i < 1 + (game % 12); i++) {
-      openPack(s, 'standard', { roll: (type) => rollPack(type, random) });
-      s.reveal = null;
+      gift(s, { roll: (type) => rollPack(type, random) });
     }
     const best = bestLoadout(s), used = all(best);
     s.loadout = best;

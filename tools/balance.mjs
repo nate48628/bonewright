@@ -5,7 +5,7 @@
 // 2. Choices: the same deck twice, one side playing thoughtfully and the other
 //    always taking the biggest number. Near 50% means choosing does not matter.
 // 3. Progress: how often a player beats each opponent on level 1 after opening some
-//    free packs, without using any Legendary or Mythic.
+//    Standard packs, without using any Legendary or Mythic.
 // 4. Levels: whole games. Every level should take about as many fights, and a fight
 //    about as many turns, whatever the player owns by then.
 // 5. Passives: how often a player wins with each against equal opponents, and
@@ -23,6 +23,12 @@ import { allRaceStrength } from '../js/core/levels.js';
 import { yourStrength } from '../js/core/strength.js';
 
 const FIGHTS = Number(process.argv[2]) || 3000;
+/** Opens one Standard pack without paying for it. */
+function gift(state) {
+  state.packs.standard += 1;
+  openPack(state);
+  state.reveal = null;
+}
 const races = Object.keys(RACES), real = [...OPPONENTS];
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const shuffled = (list) => list.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
@@ -125,17 +131,14 @@ function equipBest(state) {
   }
 }
 
-console.log('\n3. Progress: chance to win on level 1 by free packs opened, without Legendaries');
+console.log('\n3. Progress: chance to win on level 1 by Standard packs opened, without Legendaries');
 const players = Math.max(10, Math.round(FIGHTS / 100));
 for (const packs of [0, 1, 3, 8, 20, 50, 120]) {
   const wins = real.map(() => 0);
   for (let p = 0; p < players; p++) {
     const state = newGame();
     setRace(state, races[p % races.length]);
-    for (let i = 0; i < packs; i++) {
-      openPack(state);
-      state.reveal = null;
-    }
+    for (let i = 0; i < packs; i++) gift(state);
     if (packs) {
       const count = (race) => Object.keys(state.cards).filter((k) => raceOf(k) === race).length;
       state.race = [...races].sort((a, b) => count(b) - count(a))[0];
@@ -153,7 +156,7 @@ for (const packs of [0, 1, 3, 8, 20, 50, 120]) {
   console.log(`   ${String(packs).padStart(3)} packs: ${real.map((foe, i) => `${foe.name} ${percent(wins[i], players * races.length)}`).join(', ')}`);
 }
 
-console.log('\n4. Levels: fights needed for the 25 wins, opening one free pack after each fight');
+console.log('\n4. Levels: fights needed for the 25 wins, spending every shard on Standard packs');
 const LEVELS = 5, games = Math.max(2, Math.round(FIGHTS / 1000));
 OPPONENTS.pop(); // the dummy takes no part in levels
 for (const [who, raceFirst] of [['strongest cards', false], ['own race first', true]]) {
@@ -165,14 +168,14 @@ for (const [who, raceFirst] of [['strongest cards', false], ['own race first', t
       openPack(state, type);
       state.reveal = null;
     };
-    for (let i = 0; i < 3; i++) open('standard');
     while (state.level <= LEVELS) {
       const row = rows[state.level - 1];
       row.strength += allRaceStrength(state) / games;
       for (const foe of real) for (const race of races) {
         state.race = race;
         for (let won = false, tries = 1; !won; tries++) {
-          while (payment(state, 'gilded')) open('gilded');
+          while (state.packs.gilded) open('gilded');
+          while (payment(state, 'standard')) open('standard');
           equipStrongest(state, raceFirst);
           startBattle(state, foe.id);
           won = play(state);
@@ -180,7 +183,6 @@ for (const [who, raceFirst] of [['strongest cards', false], ['own race first', t
           row.fights++;
           if (won && tries === 1) row.first += 1 / games / 25;
           state.battle = null;
-          open('standard');
         }
       }
     }
@@ -195,10 +197,7 @@ for (const packs of [20, 200]) {
   for (let p = 0; p < players; p++) {
     const state = newGame();
     setRace(state, races[p % races.length]);
-    for (let i = 0; i < packs; i++) {
-      openPack(state);
-      state.reveal = null;
-    }
+    for (let i = 0; i < packs; i++) gift(state);
     equipBest(state);
     const strength = yourStrength(state);
     for (const id of passives) {

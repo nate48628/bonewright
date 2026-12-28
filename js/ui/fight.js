@@ -13,6 +13,7 @@ import { settings } from '../settings.js';
 import { game } from '../store.js';
 import { bodyOf, flinch, strike, walkIn } from './body.js';
 import { artUrl, el, emblem, rarityOf } from './card.js';
+import { celebrate } from './celebrate.js';
 import { button } from './dom.js';
 import { confirmFirst } from './panels.js';
 import { showPortrait } from './portrait.js';
@@ -177,6 +178,7 @@ export class Fight {
     const wait = (ms) => new Promise((done) => setTimeout(done, quick ? ms * 0.55 : ms));
     const who = side === 'you' ? 'You use' : `${this.foe.name} uses`;
     const effect = events.some((e) => e.type === 'effect') ? `. ${effectShort(move.effect)}` : '';
+    const { critical } = events[0];
     this.say(`${who} ${move.name}: ${events[0].amount} damage${effect}`);
     for (const e of events) {
       if (!this.active || this.node !== node) return;
@@ -189,10 +191,15 @@ export class Fight {
         } else await wait(120);
         if (!this.active || this.node !== node) return;
         play(side === 'you' ? 'strike' : 'hurt');
+        if (critical) {
+          play('critical');
+          this.say(`Critical hit! ${move.name}: ${e.amount} damage${effect}`);
+        }
         // Healing has its own sound, once the health comes back.
         if (move.effect && move.effect[0] !== 'heal' && events.some((x) => x.type === 'effect')) play(move.effect[0]);
-        if (side === 'foe') buzz(35);
-        if (!quality.still) this.shake(side === 'you' ? this.stage.querySelector('.portrait') : this.node);
+        if (critical) buzz([70, 30, 110]);
+        else if (side === 'foe') buzz(35);
+        if (!quality.still) this.shake(side === 'you' ? this.stage.querySelector('.portrait') : this.node, critical ? 2.2 : 1);
         if (side === 'foe') this.flash();
         if (!quality.still) flinch(this.bodies[e.to], side === 'you' ? -1 : 1);
       } else {
@@ -205,17 +212,17 @@ export class Fight {
       this.setHealth(e.to, this.hp[e.to] + (HEALS.includes(e.type) ? e.amount : -e.amount));
       this.number(this.bodies[e.to], e);
     }
-    await wait(side === 'you' ? 620 : 520);
+    await wait((side === 'you' ? 620 : 520) + (critical ? 450 : 0));
   }
 
   say(text) {
     this.log.replaceChildren(el('p', '', text));
   }
 
-  number(target, { type, amount }) {
-    const n = el('span', `pop ${HEALS.includes(type) ? 'is-good' : ''}`, `${HEALS.includes(type) ? '+' : '−'}${amount}`);
+  number(target, { type, amount, critical }) {
+    const n = el('span', `pop ${HEALS.includes(type) ? 'is-good' : ''}${critical ? 'is-critical' : ''}`, `${HEALS.includes(type) ? '+' : '−'}${amount}`, critical ? el('span', 'pop__critical', 'Critical!') : null);
     target.append(n);
-    setTimeout(() => n.remove(), 900);
+    setTimeout(() => n.remove(), critical ? 1350 : 900);
   }
 
   /** The ability's picture lunges at its target. */
@@ -227,8 +234,8 @@ export class Fight {
     setTimeout(() => img.remove(), 620);
   }
 
-  shake(node) {
-    node.animate([0, -9, 7, -5, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })), 260);
+  shake(node, size = 1) {
+    node.animate([0, -9, 7, -5, 3, 0].map((x) => ({ transform: `translateX(${x * size}px)` })), 260 * size ** 0.6);
   }
 
   flash() {
@@ -241,6 +248,11 @@ export class Fight {
     this.stage.classList.toggle('is-down', won);
     this.bodies.you.classList.add(won ? 'is-winner' : 'is-beaten');
     this.bodies.foe.classList.add(won ? 'is-beaten' : 'is-winner');
+    const { celebration } = game.state.wearing;
+    if (won && celebration) {
+      this.bodies.you.classList.add('is-celebrating');
+      celebrate(this.bodies.you, celebration);
+    }
     hush(3);
     play('fell');
     // Beating the last opponent with the last race raised the level at once.

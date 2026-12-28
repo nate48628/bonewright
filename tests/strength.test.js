@@ -4,10 +4,10 @@ import { OPPONENTS } from '../data/opponents.js';
 import { RACES } from '../data/races.js';
 import { foeFighter, yourFighter } from '../js/core/fighter.js';
 import { equipBest } from '../js/core/best.js';
-import { newGame, openPack, setRace } from '../js/core/game.js';
+import { newGame, setRace } from '../js/core/game.js';
 import { rollPack } from '../js/core/packs.js';
 import { bestStrength, foeStrength, strengthOf, yourStrength } from '../js/core/strength.js';
-import { seeded } from './helpers.js';
+import { gift, seeded } from './helpers.js';
 
 test('a new player has a strength of 100, and opponents get stronger in order', () => {
   const s = newGame();
@@ -23,8 +23,7 @@ test('the race screen shows the strength Equip best really gives, and changes no
   const s = newGame(), random = seeded(3);
   setRace(s, 'orc');
   for (let i = 0; i < 12; i++) {
-    openPack(s, 'standard', { roll: (type) => rollPack(type, random) });
-    s.reveal = null;
+    gift(s, { roll: (type) => rollPack(type, random) });
   }
   const before = structuredClone(s);
   const shown = Object.keys(RACES).map((race) => bestStrength(s, race));

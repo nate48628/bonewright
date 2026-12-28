@@ -3,18 +3,18 @@ import assert from 'node:assert/strict';
 import { CARDS } from '../data/cards.js';
 import { baseOf, cardOf, keyFor, raceOf } from '../js/core/copies.js';
 import { ATTUNED, EXTRA_SHARDS, SELL_SHARDS, SLOTS } from '../data/balance.js';
-import { abilityPowerIn, addCard, equip, equipTarget, findEquipped, newGame, openPack, packCount, powerAt, statsAt, totalStats, matchup, unequip, setRace, sell, canSell, partStats } from '../js/core/game.js';
+import { abilityPowerIn, addCard, canBuy, costOf, equip, equipTarget, findEquipped, newGame, openPack, packCount, payment, powerAt, statsAt, totalStats, matchup, unequip, setRace, sell, canSell, partStats } from '../js/core/game.js';
 import { PACK_TYPES } from '../data/odds.js';
 import { OPPONENTS } from '../data/opponents.js';
 import { RACES } from '../data/races.js';
 import { checkSave } from '../js/core/save.js';
 import { RARITY_ORDER, rollPack } from '../js/core/packs.js';
-import { seeded } from './helpers.js';
+import { gift, seeded } from './helpers.js';
 
 const k = (id, race = 'knight') => keyFor(id, race);
 const first = (rarity, kind) => k(CARDS.find((c) => c.rarity === rarity && (!kind || c.kind === kind)).id);
 
-test('a new player has a Common part in every slot, 4 Common abilities and a free pack to open', () => {
+test('a new player has a Common part in every slot, 4 Common abilities and shards for a few packs', () => {
   const s = newGame();
   const slots = Object.values(s.loadout);
   assert.equal(slots.length, 4);
@@ -24,9 +24,10 @@ test('a new player has a Common part in every slot, 4 Common abilities and a fre
   assert.equal(slots.flatMap((x) => x.abilities).filter(Boolean).length, 4);
   assert.deepEqual([s.shards, s.opened, packCount(s)], [200, 0, 0]);
   assert.ok(openPack(structuredClone(s), 'gilded'), 'enough for a Gilded pack');
+  assert.ok(openPack(structuredClone(s), 'standard', { count: 4 }), 'or for four Standard packs');
   const { cards } = openPack(s);
   assert.equal(cards.length, 10);
-  assert.equal(s.shards, 200 + cards.reduce((a, c) => a + c.shards, 0), 'the pack itself was free');
+  assert.equal(s.shards, 200 - 50 + cards.reduce((a, c) => a + c.shards, 0));
   for (const [slot, x] of Object.entries(s.loadout)) {
     assert.equal(cardOf(x.part).slot, slot);
     for (const id of x.abilities.filter(Boolean)) assert.ok(cardOf(id).slots.includes(slot), `${id} in ${slot}`);
@@ -44,7 +45,15 @@ test('every copy pays shards at once, and raises the level to 5', () => {
     assert.deepEqual(addCard(s, id), { id, isNew: false, raised: false, level: 5, shards });
     assert.deepEqual([s.shards, s.cards[id]], [shards * 5, 5]);
   }
-  assert.deepEqual(EXTRA_SHARDS, { common: 5, uncommon: 10, rare: 25, epic: 100, legendary: 1000, mythic: 5000 });
+  assert.deepEqual(EXTRA_SHARDS, { common: 2, uncommon: 4, rare: 10, epic: 40, legendary: 400, mythic: 2000 });
+});
+
+test('no pack pays for itself, even if every card in it is a duplicate', () => {
+  for (const [type, { price, size, odds }] of Object.entries(PACK_TYPES)) {
+    const back = size * Object.entries(odds).reduce((sum, [rarity, p]) => sum + p * EXTRA_SHARDS[rarity], 0);
+    assert.ok(back < price * 0.9, `${type} costs ${price} and pays back ${back}`);
+  }
+  for (const r of RARITY_ORDER) assert.ok(SELL_SHARDS[r] <= EXTRA_SHARDS[r], 'selling a new card never pays more');
 });
 
 test('each level adds 5% of the original value', () => {
@@ -70,7 +79,7 @@ test('a Gilded pack that was won is used before shards are spent', () => {
   Object.assign(s, { shards: 500 });
   s.packs.gilded = 1;
   openPack(s, 'gilded', { roll: () => Array(5).fill(first('legendary')) });
-  assert.deepEqual([s.shards, s.packs.gilded], [500 + 4 * 1000, 0]);
+  assert.deepEqual([s.shards, s.packs.gilded], [500 + 4 * EXTRA_SHARDS.legendary, 0]);
 });
 
 test('opening adds all 10 cards at once, lowest rarity first', () => {
@@ -109,23 +118,30 @@ test('opening several packs is the same as opening them one by one, shown in one
   }
 });
 
-test('only packs that are owned open together', () => {
+test('several packs can be bought together, after those already owned', () => {
+  const roll = (type) => Array.from({ length: PACK_TYPES[type].size }, (_, i) => k(CARDS.filter((c) => c.rarity === 'rare')[i].id));
   const s = newGame();
   s.packs.gilded = 3;
-  s.shards = 10_000;
+  s.shards = 999;
   const before = structuredClone(s);
-  for (const count of [0, -1, 1.5, 4, NaN, '2']) assert.equal(openPack(s, 'gilded', { count }), null);
-  assert.equal(openPack(s, 'standard', { count: 2 }), null);
+  for (const count of [0, -1, 1.5, 8, NaN, Infinity, '2']) assert.equal(openPack(s, 'gilded', { count }), null);
+  assert.equal(openPack(s, 'standard', { count: 20 }), null);
   assert.deepEqual(s, before);
-  assert.ok(openPack(s, 'gilded', { count: 3 }));
-  assert.equal(s.packs.gilded, 0);
+  assert.deepEqual([costOf(s, 'gilded', 3), costOf(s, 'gilded', 7), costOf(s, 'standard', 19), canBuy(s, 'standard')], [0, 800, 950, 19]);
+  assert.deepEqual([payment(s, 'gilded', 3), payment(s, 'gilded', 4), payment(s, 'gilded', 8)], ['owned', 'shards', null]);
+  const { cards, packs } = openPack(s, 'gilded', { count: 7, roll });
+  assert.deepEqual([packs, cards.length, s.opened, s.packs.gilded], [7, 35, 7, 0]);
+  assert.equal(s.shards, 199 + cards.reduce((a, c) => a + c.shards, 0));
 });
 
 test('no pack opens without enough shards, or while another is being shown', () => {
   const s = newGame();
   s.shards = 0;
   assert.equal(openPack(s, 'gilded'), null);
-  assert.ok(openPack(s, 'standard'));
+  s.shards = 49;
+  assert.equal(openPack(s, 'standard'), null);
+  s.shards = 50;
+  assert.ok(openPack(s, 'standard', { roll: () => RARITY_ORDER.concat(RARITY_ORDER).slice(0, 10).map((r) => first(r)) }));
   s.shards = 200;
   assert.equal(openPack(s, 'gilded'), null);
   assert.equal(s.shards, 200);
@@ -134,18 +150,15 @@ test('no pack opens without enough shards, or while another is being shown', () 
 test('cards are neither lost nor invented over 500 packs', () => {
   const s = newGame();
   const random = seeded(5);
-  const { rollPack } = globalThis.packs;
   for (let i = 0; i < 500; i++) {
     const before = structuredClone(s);
-    const { cards } = openPack(s, 'standard', { roll: (t) => rollPack(t, random) });
+    const cards = gift(s, { roll: (t) => rollPack(t, random) });
     assert.equal(cards.length, 10);
     const levels = Object.values(s.cards).reduce((a, b) => a + b, 0) - Object.values(before.cards).reduce((a, b) => a + b, 0);
     assert.equal(levels + cards.filter((c) => !c.isNew && !c.raised).length, 10);
     assert.equal(s.shards - before.shards, cards.reduce((a, c) => a + c.shards, 0));
-    s.reveal = null;
   }
 });
-globalThis.packs = await import('../js/core/packs.js');
 
 test('equipping swaps parts and keeps their abilities', () => {
   const s = newGame();
@@ -280,9 +293,9 @@ test('selling pays the listed price, once, and never touches equipped cards', ()
     assert.equal(sell(s, bad), false);
     assert.deepEqual(s, before);
   }
-  assert.equal(sell(s, [king, club, king]), 201);
-  assert.deepEqual([s.shards, s.cards[king], s.cards[club]], [201, undefined, undefined]);
-  for (const r of RARITY_ORDER) assert.equal(SELL_SHARDS[r], EXTRA_SHARDS[r] / 5);
+  assert.equal(sell(s, [king, club, king]), 81);
+  assert.deepEqual([s.shards, s.cards[king], s.cards[club]], [81, undefined, undefined]);
+  for (const r of RARITY_ORDER) assert.equal(SELL_SHARDS[r], Math.max(1, Math.round(EXTRA_SHARDS[r] / 5)));
   assert.ok(s.found.includes('hollow-king'), 'still counts as found');
   assert.equal(sell(s, [king]), false);
   checkSave(s);

@@ -3,7 +3,7 @@ export const GAME = {
   // Also in index.html and manifest.webmanifest, and printed on the packs in the
   // shop picture (see README). Saves are stored under an older name on purpose.
   title: 'Bone-er-Battles',
-  version: '0.7.0',
+  version: '0.8.0',
 };
 
 // Ordered lowest to highest. `icon` is SVG path data in a 24 x 24 box: every
@@ -30,7 +30,7 @@ export const PLACE_NAMES = { ...SLOT_NAMES, passive: 'Passive' };
 
 // What the shopkeeper says. One line is picked each visit.
 export const SHOP_LINES = [
-  'Red ones are free. Gold ones are better. Choose.',
+  'Red ones are cheap. Gold ones are better. Choose.',
   'No refunds. No arguments. No ghosts, mostly.',
   'Some come back for the odds. Most just come back.',
   'Mind the edges. The last customer left a finger.',

@@ -6,7 +6,8 @@ Its working title was Bonewright, which is still the name of the repository and 
 saved data in the browser. To change the title, edit `data/theme.js`, `index.html`
 and `manifest.webmanifest`.
 
-**Status: all five milestones are built, plus Mythic passives and game levels. Packs,
+**Status: all five milestones are built, plus Mythic passives, game levels, critical
+hits and the shards shop. Packs,
 102 cards, collection, shop, saving, races, the character builder, battles, music and
 a balance pass.**
 
@@ -80,11 +81,15 @@ can choose a rarity.
 
 ## Packs
 
-Standard packs are free and hold 10 cards. Gilded packs cost 200 shards and hold 5,
-with better odds and no Commons. New players start with 200 shards.
+Standard packs cost 50 shards and hold 10 cards. Gilded packs cost 200 and hold 5, with
+better odds and no Commons. New players start with 200 shards. The first opponent can be
+beaten with the starting cards and pays 50 shards and a Gilded pack, and even a loss pays
+10, so nobody gets stuck without packs.
 
-**Open all** opens every Gilded pack that is owned at once. The packs land on a pile
-while a number counts them, and one swipe tears them all. Each is still rolled by itself,
+Packs can be bought 1, 5 or 10 at a time, or as many as the shards allow, up to 100
+(`MOST_BOUGHT` in `data/odds.js`). They are paid for as they are torn, so going back costs
+nothing. Packs that were won are opened before any are bought, one by one or with
+**Open all**. Several packs land on a pile while a number counts them, and one swipe tears them all. Each is still rolled by itself,
 with the same odds, and the cards of all of them are shown in one order, from the lowest
 rarity to the highest. **Flip all** goes faster the more cards there are and stops at each
 Epic or better. **Skip ahead** goes straight to the first of those, and everything skipped
@@ -97,9 +102,21 @@ Each card pulled is attuned to one of the five races at random. It is 20% strong
 (part stats or ability power) while the player is that race. The same card for
 another race is a separate card, but only one of them can be equipped at a time.
 A duplicate, the same card for the same race, is sold for shards at once and raises
-the card's level, up to 5. Any card not equipped can be sold for a fifth of that from
-its details, or several at a time from the Collection. Winning a battle pays
+the card's level, up to 5. A pack in which every card is a duplicate pays back less than
+the pack cost, or packs would pay for themselves forever: the tests check it. Any card
+not equipped can be sold for about a fifth of the duplicate price from its details, or several at a time from the Collection. Winning a battle pays
 Gilded packs and shards, more for stronger opponents and on higher levels.
+
+## The shards shop
+
+**Shards shop** on the Packs screen sells things that only change how the game looks.
+Nothing in a battle reads them. There are three winning celebrations: Fist Pump (500
+shards), Air Thrust (750) and Bone Dance (1,000). Tapping one previews it on the player's
+own character. One can be in use at a time, and it plays after every win. With full
+effects off it is held as a pose.
+
+`data/items.js` lists the items and prices, `data/celebrations.js` holds the movements and
+`js/core/items.js` the rules. The movements use only the limbs, so they work with any cards.
 
 ## The character
 
@@ -167,27 +184,41 @@ any race on that level, and only the match-up changes.
 
 ## Battles
 
-`js/core/battle.js` holds the rules, and nothing in them is random. The faster side
+`js/core/battle.js` holds the rules. Only critical hits are left to chance. The faster side
 goes first each round, and the player wins ties. A turn uses one ability that is
 ready, or the basic attack. Abilities that lower speed can change who is faster, and
 then the side that went last in one round goes first in the next: two turns in a row, but
 never more, and still one turn each per round. It works the same for both sides.
 
     damage = power × part multiplier × race × (1 + attack / 100) × 100 / (100 + defense)
-             × damage passive
+             × damage passive × 1.5 for a critical hit
 
-The buttons show exactly the damage that will be dealt. The same effect does not
+The buttons show exactly the damage that will be dealt, unless it is a critical hit. The same effect does not
 stack: the stronger one stays. Every turn is saved before it is shown. A win pays
 the listed prizes and a loss pays 10 shards. Giving up pays nothing.
+
+### Critical hits
+
+Every hit has a small chance to deal ×1.5 damage, set by the rarity of the body part it
+comes from. A basic attack uses the arms. It is the same for both sides, and it is rolled
+and saved with the turn, so reopening the game cannot change it.
+
+| Common | Uncommon | Rare | Epic | Legendary |
+| --- | --- | --- | --- | --- |
+| 1% | 1.5% | 2% | 3% | 4% |
+
+In simulated fights 13% have a critical hit with starting cards and 28% with every card
+owned, counting both sides. Up to 3% of fights are decided by one. The numbers are in
+`data/balance.js`.
 
 ## Balance
 
 `node tools/balance.mjs [fights]` plays thousands of automatic battles in under a
 minute and prints five things: the win rate of every card against others of its
 rarity (45 to 57% is healthy), how often thoughtful play beats always tapping the
-biggest number, how many free packs it takes to beat each opponent on level 1 without
+biggest number, how many Standard packs it takes to beat each opponent on level 1 without
 Legendaries, how many fights each level takes in whole games, and what each passive
-adds. A simulated player needs 25 to 40 fights for a level's 25 wins with the strongest
+adds. A simulated player who spends every shard on Standard packs needs 25 to 40 fights for a level's 25 wins with the strongest
 cards, and 30 to 65 with cards of their own race first. Run it after changing `data/cards.js`, `data/opponents.js` or
 `data/balance.js`. With few cards in a rarity, one that only fits a single slot can
 read high because decks holding it simply have more abilities: Abyssal Eye does.
@@ -201,7 +232,7 @@ for all sound and one for music alone. Both stop when the game is in the backgro
 ## Test mode
 
 Open Settings and tap the version number seven times. Test mode can force a
-rarity, add packs and shards, unlock every card, and finish the current level. It has its own save and
+rarity, add packs and shards, unlock every card and shop item, and finish the current level. It has its own save and
 never touches the real game. Its code is in `js/dev/`.
 
 ## Change the art and numbers
@@ -215,7 +246,8 @@ never touches the real game. Its code is in `js/dev/`.
 | `data/body.js` | How the character's limbs fit together |
 | `data/effects.js` | What ability effects and passives do, in words |
 | `data/odds.js` | Pack types: size, price, odds and art |
-| `data/balance.js` | Balance numbers |
+| `data/balance.js` | Balance numbers, critical hits, what duplicates and sold cards pay |
+| `data/items.js`, `data/celebrations.js` | The shards shop: items, prices and movements |
 | `art/` | Card backgrounds and transparent subjects, `card-back.webp`, `shop.webp` (behind the shopkeeper), `shop-counter.webp` (in front), `keeper-*.webp` (her layers), `pack-*.webp` (foil packs and their highlights), `foe-*.webp` (opponents) |
 | `art/small/` | The same card art at 40% size, for grids |
 
@@ -254,7 +286,7 @@ Needs Node 20 or newer and installs nothing.
 
 Not planned yet, and not in the game:
 
-- **A cost for giving up a fight.** It is free, and the opponent's race is drawn
+- **A cost for giving up a fight.** It costs nothing, and the opponent's race is drawn
   again each time, so a patient player can quit until the match-up suits them. It
   could count as a loss or cost a few shards.
 - **Combos and limited-use abilities.** On hold.

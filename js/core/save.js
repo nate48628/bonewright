@@ -7,6 +7,8 @@ import { RACES } from '../../data/races.js';
 import { baseOf, cardOf, isCopy, keyFor } from './copies.js';
 import { EFFECTS } from '../../data/effects.js';
 import { fighters, SIDES } from './battle.js';
+import { ITEMS } from '../../data/items.js';
+import { nothingWorn } from './items.js';
 import { MAX_RIVAL, WINS_PER_LEVEL, winsThisLevel } from './levels.js';
 import { newGame, SAVE_VERSION } from './game.js';
 import { randomRace } from './packs.js';
@@ -128,7 +130,11 @@ export function checkSave(data) {
     if (ids.length) beaten[r] = ids;
   }
   need(winsThisLevel({ beaten }) < WINS_PER_LEVEL, 'The game level is damaged.');
-  const state = { version: SAVE_VERSION, shards: data.shards, packs, opened: data.opened, race, cards, found: [...known].filter((id) => CARD_BY_ID.has(id)), loadout, passive, legends, reveal, battle: null, wins, level, beaten, rival };
+  // Items are only for show, so one that is unknown is left out instead of failing.
+  const items = ITEMS.map((i) => i.id).filter((id) => Array.isArray(data.items) && data.items.includes(id));
+  const wearing = nothingWorn();
+  for (const { id, kind } of ITEMS) if (items.includes(id) && data.wearing?.[kind] === id) wearing[kind] = id;
+  const state = { version: SAVE_VERSION, shards: data.shards, packs, opened: data.opened, race, cards, found: [...known].filter((id) => CARD_BY_ID.has(id)), loadout, passive, legends, reveal, battle: null, wins, level, beaten, rival, items, wearing };
   state.battle = checkBattle(data.battle, state);
   return state;
 }

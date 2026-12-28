@@ -1,3 +1,5 @@
+import { openPack } from '../js/core/game.js';
+
 export const memoryStorage = (limit = Infinity) => {
   const data = new Map();
   return {
@@ -8,6 +10,13 @@ export const memoryStorage = (limit = Infinity) => {
     },
   };
 };
+/** Opens one pack without paying for it, and closes it again. Returns its cards. */
+export function gift(state, options, type = 'standard') {
+  state.packs[type] += 1;
+  const { cards } = openPack(state, type, options);
+  state.reveal = null;
+  return cards;
+}
 /** Repeatable random numbers, so a failing test fails the same way twice. */
 export const seeded = (seed) => () => {
   seed = (seed + 0x6d2b79f5) | 0;

@@ -38,7 +38,7 @@ test('there is one space for a passive, and body parts and abilities do not fit 
   assert.equal(equip(s, `${WRATH}@knight`, { slot: 'head', index: 0 }), false);
   assert.equal(equip(s, 'crow-peck@orc', { slot: 'passive', index: 0 }), false);
   assert.equal(equip(s, `${WRATH}@knight`), true);
-  assert.equal(sell(s, [`${HEART}@orc`]), 1000);
+  assert.equal(sell(s, [`${HEART}@orc`]), 400);
   assert.equal(checkSave(structuredClone(s)).passive, `${WRATH}@knight`);
   assert.equal(unequip(s, 'passive', 0), true);
   assert.equal(unequip(s, 'passive', 0), false);

@@ -2,6 +2,7 @@
 // its own save.
 import { CARDS } from '../../data/cards.js';
 import { MAX_LEVEL } from '../../data/balance.js';
+import { ITEMS } from '../../data/items.js';
 import { OPPONENTS } from '../../data/opponents.js';
 import { RACES } from '../../data/races.js';
 import { keyFor } from '../core/copies.js';
@@ -52,8 +53,9 @@ function open() {
     el('h2', '', 'Next packs contain'), el('div', 'chips', ...buttons),
     el('h2', '', 'Add'),
     el('div', 'actions actions--flat',
-      button('10 of each pack', () => game.commit((s) => { for (const t of Object.keys(PACK_TYPES)) if (PACK_TYPES[t].price !== 0) s.packs[t] += 10; })),
-      button('1,000 shards', () => game.commit((s) => void (s.shards += 1000)))),
+      button('10 of each pack', () => game.commit((s) => { for (const t of Object.keys(PACK_TYPES)) s.packs[t] += 10; })),
+      button('1,000 shards', () => game.commit((s) => void (s.shards += 1000))),
+      button('All shop items', () => game.commit((s) => void (s.items = ITEMS.map((i) => i.id))))),
     el('div', 'actions actions--flat',
       button('Unlock all cards', () => game.commit((s) => { for (const k of every()) s.cards[k] ??= 1; })),
       button('Max all cards', () => game.commit((s) => { for (const k of every()) s.cards[k] = MAX_LEVEL; }))),

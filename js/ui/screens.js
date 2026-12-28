@@ -9,7 +9,7 @@ import { foeFighter, foeLoadout } from '../core/fighter.js';
 import { beatenWith, foeBuild, healthScale, rewardOf } from '../core/levels.js';
 import { foeStrength, yourStrength } from '../core/strength.js';
 import { cardOf, keyFor, raceOf } from '../core/copies.js';
-import { canSell, payment, powerAt, sellPrice } from '../core/game.js';
+import { canBuy, canSell, costOf, payment, powerAt, sellPrice } from '../core/game.js';
 import { game } from '../store.js';
 import { bodyOf } from './body.js';
 import { builder, statList } from './builder.js';
@@ -22,6 +22,7 @@ import { showPortrait } from './portrait.js';
 import { createPack } from './pack.js';
 import { levelButton, racesBeaten } from './progress.js';
 import { openOdds, openSettings } from './panels.js';
+import { openShardsShop } from './shards-shop.js';
 
 const line = SHOP_LINES[Math.floor(Math.random() * SHOP_LINES.length)];
 
@@ -32,6 +33,7 @@ const topbar = (...middle) => el('header', 'topbar', ...middle, button('Settings
 
 // ---------- packs ----------
 let chosen = 'standard';
+let amount = 1; // how many to buy, or 'max'
 
 /** The shopkeeper, in layers so she can breathe, blink and look around. */
 let scene;
@@ -56,15 +58,28 @@ export function packsScreen({ onOpen }) {
   const { state } = game;
   const types = Object.keys(PACK_TYPES);
   if (!types.includes(chosen)) chosen = 'standard';
-  // Packs that are already owned can be opened together.
-  const together = () => (PACK_TYPES[chosen].price ? Math.max(1, state.packs[chosen]) : 1);
+  // Packs that are already owned are opened first, one or all. Then they are bought.
+  const owned = () => state.packs[chosen];
+  const buying = () => {
+    const most = canBuy(state, chosen);
+    return amount === 'max' ? Math.max(1, most) : amount <= most ? amount : 1;
+  };
   const one = button('Open one', () => onOpen(chosen, 1));
-  const main = button('', () => onOpen(chosen, together()), 'button button--main');
+  const main = button('', () => onOpen(chosen, owned() || buying()), 'button button--main');
+  const amounts = [1, 5, 10, 'max'].map((n) => {
+    const b = button('', () => {
+      amount = n;
+      show();
+    }, 'amount');
+    b.amount = n;
+    return b;
+  });
+  const howMany = el('div', 'amounts', ...amounts), note = el('p', 'shop__note', 'Open these first, then you can buy more.');
   const packs = types.map((type) => {
     const { name, size, price } = PACK_TYPES[type];
-    const cost = state.packs[type] && price !== 0 ? `${state.packs[type].toLocaleString()} owned` : price ? `${price} shards` : 'free';
+    const cost = state.packs[type] ? `${state.packs[type].toLocaleString()} owned` : `${price} shards`;
     const node = button([createPack(type), el('span', 'ware__name', name), el('span', 'ware__cost', `${size} cards, ${cost}`)], () => {
-      if (chosen === type) return payment(state, type) && onOpen(type, 1);
+      if (chosen === type) return payment(state, type) && onOpen(type, owned() ? 1 : buying());
       chosen = type;
       show();
     }, 'ware');
@@ -74,14 +89,22 @@ export function packsScreen({ onOpen }) {
   // Changes the choice in place, so the shopkeeper does not start over.
   const show = () => {
     for (const p of packs) p.setAttribute('aria-pressed', p.dataset.type === chosen);
-    const { name, price } = PACK_TYPES[chosen];
-    const paid = payment(state, chosen);
-    main.disabled = !paid;
-    one.hidden = together() === 1;
-    main.textContent = !one.hidden ? `Open all ${together().toLocaleString()}` : paid === 'shards' ? `Open ${name.toLowerCase()} for ${price} shards` : paid ? `Open ${name.toLowerCase()}` : `You need ${price - state.shards} more shards`;
+    const { name, price } = PACK_TYPES[chosen], most = canBuy(state, chosen), have = owned(), count = buying();
+    howMany.hidden = have > 0;
+    note.hidden = !have;
+    for (const b of amounts) {
+      const max = b.amount === 'max';
+      b.textContent = max ? (most > 1 ? `Max ${most}` : 'Max') : b.amount;
+      b.setAttribute('aria-label', max ? `As many as you can pay for: ${most}` : `${b.amount} ${b.amount === 1 ? 'pack' : 'packs'}`);
+      b.disabled = max ? !most : b.amount > most;
+      b.setAttribute('aria-pressed', !b.disabled && (max ? amount === 'max' : amount !== 'max' && b.amount === count));
+    }
+    main.disabled = !have && !most;
+    one.hidden = have < 2;
+    main.textContent = have > 1 ? `Open all ${have.toLocaleString()}` : have ? `Open ${name.toLowerCase()}` : most ? `Buy ${count} for ${costOf(state, chosen, count).toLocaleString()} shards` : `You need ${price - state.shards} more shards`;
   };
   const screen = el('section', 'screen shop', shopScene(), topbar(shardCount()), el('p', 'shop__line', line), el('div', 'shop__space'), el('div', 'wares', ...packs),
-    el('div', 'shop__actions', el('div', 'shop__open', one, main), button('See the odds', openOdds)));
+    el('div', 'shop__actions', howMany, note, el('div', 'shop__open', one, main), el('div', 'shop__open', button('See the odds', openOdds), button('Shards shop', openShardsShop))));
   show();
   return screen;
 }

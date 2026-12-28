@@ -1,5 +1,5 @@
 import { RARITIES, SLOT_NAMES } from '../../data/theme.js';
-import { ATTUNED, PART_MULTIPLIER } from '../../data/balance.js';
+import { ATTUNED, CRIT_CHANCE, PART_MULTIPLIER } from '../../data/balance.js';
 import { effectText, PASSIVES, passiveText } from '../../data/effects.js';
 import { RACES } from '../../data/races.js';
 import { raceOf } from '../core/copies.js';
@@ -56,6 +56,8 @@ function depth(node, amount) {
 
 export const artUrl = (name, small = false) => `art/${small ? 'small/' : ''}${name}.webp`;
 
+export const critOdds = (card) => `${Number((CRIT_CHANCE[card.rarity] * 100).toFixed(1))}%`;
+
 export const slotList = (card) => card.slots.map((s) => SLOT_NAMES[s].toLowerCase()).join(' or ');
 
 export function describe(card) {
@@ -81,7 +83,7 @@ function raceNote(race, matched) {
 function rules(card, level, race, matched) {
   const note = race ? raceNote(race, matched) : null;
   if (card.kind === 'passive') return [el('p', '', passiveText(passiveAt(card, level, matched))), el('p', 'card__fits', 'Always on. ', note)];
-  if (card.kind === 'part') return [el('p', '', `Attached abilities deal ×${PART_MULTIPLIER[card.rarity]} damage.`), note && el('p', 'card__fits', note)];
+  if (card.kind === 'part') return [el('p', '', `Abilities deal ×${PART_MULTIPLIER[card.rarity]}, critical chance ${critOdds(card)}.`), note && el('p', 'card__fits', note)];
   return [card.effect ? el('p', '', effectText(card.effect)) : null, el('p', 'card__fits', `Fits ${slotList(card)}. `, note)];
 }
 

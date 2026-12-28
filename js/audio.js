@@ -162,6 +162,8 @@ const SOUNDS = {
   equip: () => { hiss({ hold: 0.06, peak: 0.6, from: 1400 }); tone(294, { hold: 0.16, peak: 0.26, type: 'square', to: 220 }); },
   strike: () => { hiss({ hold: 0.14, peak: 0.95, from: 2400, to: 400 }); tone(380, { hold: 0.09, peak: 0.3, to: 120 }); tone(140, { hold: 0.16, peak: 0.45, to: 55 }); },
   hurt: () => { hiss({ hold: 0.18, peak: 0.85, from: 1300, to: 260 }); tone(260, { hold: 0.14, peak: 0.35, to: 90 }); tone(90, { hold: 0.24, peak: 0.6, to: 40 }); },
+  // Added to a critical hit: a crack, then a bright ring.
+  critical: () => { hiss({ hold: 0.07, peak: 1, from: 6200, to: 1500, q: 0.7 }); tone(70, { hold: 0.42, peak: 0.75, to: 32 }); [784, 1175, 1568].forEach((f, i) => bell(f, 0.03 + i * 0.045, 0.15, 0.9)); },
   // Added to a hit, for what the ability does.
   poison: () => [310, 260, 350, 220].forEach((f, i) => tone(f, { at: 0.04 + i * 0.07, hold: 0.09, peak: 0.13, to: f * 1.7 })),
   burn: () => { hiss({ hold: 0.55, attack: 0.05, peak: 0.42, from: 700, to: 2600, q: 0.6 }); [0.1, 0.19, 0.24, 0.36].forEach((at) => hiss({ at, hold: 0.02, peak: 0.24, from: 4200 })); },

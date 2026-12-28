@@ -1,4 +1,5 @@
 // One number for how good a build is in a fight, for the player and opponents.
+import { CRIT_DAMAGE } from '../../data/balance.js';
 import { bestBuild, effectWorth } from './best.js';
 import { foeFighter, yourFighter } from './fighter.js';
 import { RACES } from '../../data/races.js';
@@ -9,7 +10,7 @@ const SCALE = 1.36; // makes a new player's build 100
 
 /** Damage per turn, using the best ability that is ready each time. */
 function damagePerTurn({ moves, stats }) {
-  const worth = moves.map((m) => m.power * (1 + stats.attack / 100) + effectWorth(m.effect ?? undefined, m.power));
+  const worth = moves.map((m) => m.power * (1 + stats.attack / 100) * (1 + m.crit * (CRIT_DAMAGE - 1)) + effectWorth(m.effect ?? undefined, m.power));
   const wait = moves.map(() => 0);
   let sum = 0;
   for (let turn = 0; turn < TURNS; turn++) {

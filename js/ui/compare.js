@@ -5,7 +5,7 @@ import { PLACE_NAMES, SLOT_NAMES } from '../../data/theme.js';
 import { RACES } from '../../data/races.js';
 import { cardOf, raceOf } from '../core/copies.js';
 import { abilityPowerIn, equipTarget, findEquipped, isMatched, partStats, passiveAt, swapsBack } from '../core/game.js';
-import { el } from './card.js';
+import { critOdds, el } from './card.js';
 
 function change(label, before, after, prefix = '', suffix = '') {
   const better = Math.sign(after - before);
@@ -36,10 +36,12 @@ export function comparison(state, id, chosen) {
   const target = chosen ?? equipTarget(state, id);
   const old = target.replaces ? cardOf(target.replaces) : null;
   const list = el('dl', 'changes');
+  let crit = null;
   if (card.kind === 'part') {
     const before = partStats(state, target.replaces), after = partStats(state, id);
     for (const [k, label] of [['health', 'Health'], ['attack', 'Attack'], ['defense', 'Defense'], ['speed', 'Speed']]) list.append(change(label, before[k], after[k]));
     list.append(change('Abilities', PART_MULTIPLIER[old.rarity], PART_MULTIPLIER[card.rarity], '×'));
+    if (old.rarity !== card.rarity) crit = el('p', 'compare__title', `Critical chance ${critOdds(old)} → ${critOdds(card)}`);
   } else {
     list.append(change('Power', old ? abilityPowerIn(state, target.replaces, target.slot) : 0, abilityPowerIn(state, id, target.slot)));
     if (old) list.append(change('Cooldown', old.cooldown, card.cooldown));
@@ -59,5 +61,5 @@ export function comparison(state, id, chosen) {
     const from = SLOT_NAMES[now.slot].toLowerCase();
     title = back ? `Swaps places with ${old.name} (${from})` : `Moves here from ${from}${old ? `, replacing ${old.name}` : ''}`;
   }
-  return { equipped: false, target, node: el('div', 'compare', el('p', 'compare__title', title), list) };
+  return { equipped: false, target, node: el('div', 'compare', el('p', 'compare__title', title), list, ...(crit ? [crit] : [])) };
 }

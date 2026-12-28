@@ -13,7 +13,7 @@ import { yourStrength } from '../core/strength.js';
 import { play } from '../audio.js';
 import { game } from '../store.js';
 import { bodyOf, pop } from './body.js';
-import { createCard, describe, el, emblem, lookOf, rarityOf } from './card.js';
+import { createCard, critOdds, describe, el, emblem, lookOf, rarityOf } from './card.js';
 import { comparison } from './compare.js';
 import { openDetails } from './details.js';
 import { button } from './dom.js';
@@ -84,7 +84,7 @@ export function builder() {
       if (id) return cardButton(id, `Power ${abilityPowerIn(game.state, id, slot)}`, () => openPicker(slot, index));
       return button('Add ability', () => openPicker(slot, index), 'socket');
     });
-    return el('div', 'loadout__row', el('h2', '', SLOT_NAMES[slot]), el('p', 'loadout__bonus', `Abilities here deal ×${PART_MULTIPLIER[cardOf(part).rarity]}`), cardButton(part, `Level ${cards[part]}`, () => openPicker(slot, -1)), ...spaces);
+    return el('div', 'loadout__row', el('h2', '', SLOT_NAMES[slot]), el('p', 'loadout__bonus', `Abilities deal ×${PART_MULTIPLIER[cardOf(part).rarity]}, critical ${critOdds(cardOf(part))}`), cardButton(part, `Level ${cards[part]}`, () => openPicker(slot, -1)), ...spaces);
   });
   const owned = Object.keys(cards).some((key) => cardOf(key).kind === 'passive');
   const yourPassive = passive && passiveAt(cardOf(passive), cards[passive], isMatched(game.state, passive));

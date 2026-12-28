@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { CRIT_CHANCE, CRIT_DAMAGE } from '../data/balance.js';
 import { EFFECTS } from '../data/effects.js';
 import { OPPONENTS } from '../data/opponents.js';
 import { RACES } from '../data/races.js';
@@ -16,10 +17,12 @@ const begin = (foe = 'baker', race = 'knight', theirs = 'knight') => {
   assert.equal(startBattle(s, foe, theirs), true);
   return s;
 };
+/** Never a critical hit, for tests that need the plain damage. */
+const plainly = () => 1;
 /** Plays a whole fight, both sides choosing as an opponent would. */
 const finish = (s, each = () => {}) => {
   for (let i = 0; i < 500 && !s.battle.result; i++) {
-    assert.ok(act(s, chooseMove(s.battle, fighters(s), s.battle.turn)));
+    assert.ok(act(s, chooseMove(s.battle, fighters(s), s.battle.turn), plainly));
     each(s);
   }
   assert.ok(s.battle.result);
@@ -56,12 +59,48 @@ test('the damage shown is the damage dealt, and cooldowns hold', () => {
     for (const i of all[side].moves.keys()) if (!open.includes(i)) assert.equal(act(structuredClone(s), i), false);
     const pick = open[turns % open.length];
     const expected = Math.min(battle.hp[to], damageOf(battle, all, side, all[side].moves[pick]));
-    const events = act(s, pick);
+    const events = act(s, pick, plainly);
     assert.equal(events[0].amount, expected);
     assert.equal(s.battle.wait[side][pick], all[side].moves[pick].cooldown);
   }
   assert.ok(s.battle.result);
   assert.equal(act(s, 0), false, 'nothing happens after the end');
+});
+
+test('a critical hit deals half as much again, as often as the limb allows, for both sides', () => {
+  const rarities = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+  assert.deepEqual(rarities.map((r) => CRIT_CHANCE[r]), [...rarities.map((r) => CRIT_CHANCE[r])].sort((a, b) => a - b), 'rarer limbs have a higher chance');
+  assert.ok(CRIT_CHANCE.legendary <= 0.05, 'and it stays rare');
+  const s = begin('demon');
+  s.cards[keyFor('hollow-king', 'knight')] = 1;
+  equip(s, keyFor('hollow-king', 'knight'));
+  for (const side of ['you', 'foe']) {
+    for (const [i, move] of fighters(s)[side].moves.entries()) {
+      const loadout = side === 'you' ? s.loadout : foeLoadout(OPPONENTS.find((o) => o.id === 'demon'), 'knight');
+      assert.equal(move.crit, CRIT_CHANCE[cardOf(loadout[move.slot].part).rarity]);
+      const hit = (random) => {
+        const t = structuredClone(s);
+        t.battle.turn = side;
+        return act(t, i, random)[0];
+      };
+      const plain = hit(() => move.crit), lucky = hit(() => move.crit - 1e-9);
+      assert.deepEqual([plain.critical, lucky.critical], [false, true]);
+      assert.equal(lucky.amount, Math.round(plain.amount * CRIT_DAMAGE));
+    }
+  }
+});
+
+test('critical hits are left to the secure generator, and do not come in every fight', () => {
+  let hits = 0, critical = 0;
+  for (let n = 0; n < 400; n++) {
+    const s = begin('baker', 'orc', 'orc');
+    while (!s.battle.result) {
+      critical += act(s, chooseMove(s.battle, fighters(s), s.battle.turn))[0].critical;
+      hits++;
+    }
+  }
+  const p = CRIT_CHANCE.common;
+  assert.ok(Math.abs(critical - hits * p) < 5 * Math.sqrt(hits * p), `${critical} of ${hits}`);
 });
 
 test('the faster side goes first each round, and the player wins ties', () => {
@@ -98,7 +137,7 @@ test('every effect does what its card says, for as long as it says', () => {
     s.battle.wait.you = fighters(s).you.moves.map(() => 0);
     const [, amount, turns] = card.effect;
     const plain = statsNow(s.battle, fighters(s), 'foe'), mine = statsNow(s.battle, fighters(s), 'you');
-    const events = act(s, index);
+    const events = act(s, index, plainly);
     if (type === 'heal') {
       const healed = Math.round((events[0].amount * amount) / 100);
       assert.deepEqual(events[1], { type: 'heal', to: 'you', amount: healed });
@@ -217,7 +256,7 @@ test('a new player who only taps the biggest number beats the first opponent', (
     while (!s.battle.result) {
       const all = fighters(s), side = s.battle.turn;
       const damage = all[side].moves.map((m, i) => (s.battle.wait[side][i] ? -1 : damageOf(s.battle, all, side, m)));
-      act(s, side === 'you' ? damage.indexOf(Math.max(...damage)) : chooseMove(s.battle, all));
+      act(s, side === 'you' ? damage.indexOf(Math.max(...damage)) : chooseMove(s.battle, all), plainly);
     }
     assert.equal(s.battle.result, 'won', `${you} against ${foe}`);
   }

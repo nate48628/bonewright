@@ -1,5 +1,5 @@
 // Works out a fighter, yours or an opponent, from its cards.
-import { BASIC_ATTACK, MAX_LEVEL, PART_MULTIPLIER, SLOTS } from '../../data/balance.js';
+import { BASIC_ATTACK, CRIT_CHANCE, MAX_LEVEL, PART_MULTIPLIER, SLOTS } from '../../data/balance.js';
 import { RACES } from '../../data/races.js';
 import { cardOf, keyFor, raceOf } from './copies.js';
 import { passiveAt, powerAt, statsAt, totalStats } from './game.js';
@@ -23,14 +23,15 @@ export function foeLoadout(foe, race, cards = foe.loadouts[0]) {
 
 function fighter({ loadout, passive = null }, race, levelOf) {
   const matched = (key) => raceOf(key) === race;
+  const crit = (slot) => CRIT_CHANCE[cardOf(loadout[slot].part).rarity];
   const moves = SLOTS.flatMap((slot) => {
     const part = cardOf(loadout[slot].part);
     return loadout[slot].abilities.filter(Boolean).map((key) => {
       const card = cardOf(key);
-      return { key, slot, name: card.name, power: powerAt(card, levelOf(key), matched(key)) * PART_MULTIPLIER[part.rarity], cooldown: card.cooldown, effect: card.effect };
+      return { key, slot, name: card.name, power: powerAt(card, levelOf(key), matched(key)) * PART_MULTIPLIER[part.rarity], cooldown: card.cooldown, effect: card.effect, crit: crit(slot) };
     });
   });
-  moves.push({ key: null, slot: 'arms', ...BASIC_ATTACK, cooldown: 0, effect: null });
+  moves.push({ key: null, slot: 'arms', ...BASIC_ATTACK, cooldown: 0, effect: null, crit: crit('arms') });
   const stats = totalStats(SLOTS.map((slot) => statsAt(cardOf(loadout[slot].part), levelOf(loadout[slot].part), matched(loadout[slot].part))));
   return { race, stats, moves, passive: passive && passiveAt(cardOf(passive), levelOf(passive), matched(passive)) };
 }

@@ -1,12 +1,13 @@
-// Battle rules. Nothing here is random: the damage shown is the damage dealt.
+// Battle rules. The damage shown is the damage dealt, except for a rare critical hit,
+// which is the only thing left to chance once a fight has begun.
 //
 // Only what changes is kept in state.battle. Both fighters are worked out again
 // from the cards, so a saved battle stays small and cannot disagree with them.
-import { LOSS_SHARDS } from '../../data/balance.js';
+import { CRIT_DAMAGE, LOSS_SHARDS } from '../../data/balance.js';
 import { OPPONENTS } from '../../data/opponents.js';
 import { foeFighter, yourFighter } from './fighter.js';
 import { foeBuild, healthScale, recordWin, rewardOf } from './levels.js';
-import { randomRace } from './packs.js';
+import { randomRace, secureRandom } from './packs.js';
 import { matchup } from './game.js';
 
 export const SIDES = ['you', 'foe'];
@@ -45,6 +46,9 @@ export function damageOf(battle, all, side, move) {
   return Math.max(1, Math.round(move.power * matchup(all[side].race, all[to].race) * (1 + attack / 100) * (100 / (100 + defense)) * (1 + passiveOf(all[side], 'might') / 100)));
 }
 
+/** How much a critical hit of this damage deals. */
+export const critOf = (damage) => Math.round(damage * CRIT_DAMAGE);
+
 /** The faster side goes first each round. The player wins ties. */
 const faster = (battle, all) => (statsNow(battle, all, 'foe').speed > statsNow(battle, all, 'you').speed ? 'foe' : 'you');
 
@@ -72,17 +76,19 @@ function addEffect(battle, side, [type, amount, turns]) {
 
 /**
  * One turn: the side to move uses a move. Returns what happened, in order, or
- * false if the move cannot be used.
+ * false if the move cannot be used. Whether it is a critical hit is rolled here, so
+ * it is saved with the turn before anything is shown.
  */
-export function act(state, index) {
+export function act(state, index, random = secureRandom) {
   const { battle } = state;
   if (!battle || battle.result) return false;
   const all = fighters(state), side = battle.turn, to = otherSide(side), move = all[side].moves[index];
   if (!move || battle.wait[side][index] > 0) return false;
   const events = [];
-  const damage = Math.min(battle.hp[to], damageOf(battle, all, side, move));
+  const critical = random() < move.crit, full = damageOf(battle, all, side, move);
+  const damage = Math.min(battle.hp[to], critical ? critOf(full) : full);
   battle.hp[to] -= damage;
-  events.push({ type: 'hit', side, to, index, amount: damage });
+  events.push({ type: 'hit', side, to, index, amount: damage, critical });
   if (move.effect) {
     const [type, amount, turns] = move.effect;
     if (type === 'heal') {
