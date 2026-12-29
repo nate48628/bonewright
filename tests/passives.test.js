@@ -5,6 +5,7 @@ import { RACES } from '../data/races.js';
 import { act, damageOf, fighters, startBattle } from '../js/core/battle.js';
 import { bestPassive, equipBest } from '../js/core/best.js';
 import { cardOf } from '../js/core/copies.js';
+import { SELL_SHARDS } from '../data/balance.js';
 import { canSell, equip, equipTarget, findEquipped, newGame, openPack, sell, setRace, unequip } from '../js/core/game.js';
 import { rollPack } from '../js/core/packs.js';
 import { checkSave } from '../js/core/save.js';
@@ -38,7 +39,7 @@ test('there is one space for a passive, and body parts and abilities do not fit 
   assert.equal(equip(s, `${WRATH}@knight`, { slot: 'head', index: 0 }), false);
   assert.equal(equip(s, 'crow-peck@orc', { slot: 'passive', index: 0 }), false);
   assert.equal(equip(s, `${WRATH}@knight`), true);
-  assert.equal(sell(s, [`${HEART}@orc`]), 400);
+  assert.equal(sell(s, [`${HEART}@orc`]), SELL_SHARDS.mythic);
   assert.equal(checkSave(structuredClone(s)).passive, `${WRATH}@knight`);
   assert.equal(unequip(s, 'passive', 0), true);
   assert.equal(unequip(s, 'passive', 0), false);
@@ -112,6 +113,7 @@ test('a passive adds to strength, the two about equally', () => {
 
 test('a Mythic pull is remembered like a Legendary', () => {
   const s = newGame();
+  s.packs.gilded = 1;
   const { cards } = openPack(s, 'gilded', { roll: () => [`${HEART}@orc`, ...Array(4).fill('bone-club@orc')] });
   assert.equal(cardOf(cards.at(-1).id).rarity, 'mythic', 'shown last');
   assert.deepEqual(s.legends.map((l) => [l.id, l.type]), [[`${HEART}@orc`, 'gilded']]);

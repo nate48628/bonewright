@@ -32,7 +32,7 @@ export function openOdds() {
       row.style.setProperty('--rarity', r.color);
       return row;
     });
-    return el('section', 'odds', el('h2', '', name), el('p', '', `${size} cards. ${price} shards${OPPONENTS.some((o) => o.reward.packs[type]) ? ', or won in battle' : ''}.${odds.common ? '' : ' Every card is Uncommon or better.'}`), el('table', '', el('thead', '', el('tr', '', el('th', '', 'Rarity'), el('td', '', 'Each card'), el('td', '', 'At least 1 in a pack'))), el('tbody', '', ...rows)));
+    return el('section', 'odds', el('h2', '', name), el('p', '', `${size} cards. ${price} shards${OPPONENTS.some((o) => o.reward.packs[type]) ? ', or won in battle' : ''}${type === 'gilded' ? ' and by finishing card sets' : ''}.${odds.common ? '' : ' Every card is Uncommon or better.'}`), el('table', '', el('thead', '', el('tr', '', el('th', '', 'Rarity'), el('td', '', 'Each card'), el('td', '', 'At least 1 in a pack'))), el('tbody', '', ...rows)));
   });
   const criticals = el('section', 'odds', el('h2', '', 'Critical hits'), el('p', '', `Each hit has this chance to deal ×${CRIT_DAMAGE} damage, set by the rarity of the body part it comes from. A basic attack uses your arms. Opponents follow the same rule.`),
     el('table', '', el('tbody', '', ...RARITIES.filter((r) => CRIT_CHANCE[r.id]).map((r) => {

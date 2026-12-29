@@ -2,11 +2,13 @@
 // summary.
 // The cards are rolled and saved in one step before the first animation, and
 // the place in the pack is saved at every flip.
+import { CARDS } from '../../data/cards.js';
 import { RACES } from '../../data/races.js';
 import { MAX_LEVEL } from '../../data/balance.js';
 import { PACK_TYPES } from '../../data/odds.js';
 import { cardOf, raceOf } from '../core/copies.js';
-import { canBuy, costOf, equip, isMatched, openPack, RECORDED } from '../core/game.js';
+import { canBuy, costOf, equip, isMatched, RECORDED } from '../core/game.js';
+import { firstFinds, openPacks, setPrize } from '../core/sets.js';
 import { buzz, hush, play, playMusic } from '../audio.js';
 import { RARITIES } from '../../data/theme.js';
 import { settings, setSetting } from '../settings.js';
@@ -14,12 +16,15 @@ import { shareLegend } from '../share.js';
 import { game } from '../store.js';
 import { comparison } from './compare.js';
 import { createCard, el, lookOf, rarityIcon, rarityOf } from './card.js';
-import { button, toast } from './dom.js';
+import { button, holdBack, toast } from './dom.js';
 import { FocusCard } from './focus-card.js';
 import { paintRays } from './foil.js';
 import { createPack, lightPack } from './pack.js';
 import { createPile } from './pile.js';
+import { packText, shardText } from './prize.js';
+import { bar, nextGoal } from './progress.js';
 import { quality } from './quality.js';
+import { setPrizeText } from './sets.js';
 
 // Milliseconds. build: suspense before the flip. rest: how long the finished
 // card holds the screen before taps count again.
@@ -200,7 +205,7 @@ export class Reveal {
     this.pile?.settle();
     // Rolled, added to the collection and saved here, before anything is shown.
     const options = { count: this.many, ...(game.testMode && game.testRoll ? { roll: game.testRoll } : {}) };
-    if (!game.commit((s) => openPack(s, this.type, options))) {
+    if (!game.commit((s) => openPacks(s, this.type, options))) {
       this.close();
       return;
     }
@@ -400,20 +405,24 @@ export class Reveal {
     this.animate(this.focus.holder, frames, { duration: ms, easing: 'linear', fill: 'none' });
   }
 
-  outcome(result) {
-    if (!result.isNew && !result.raised) return `+${result.shards.toLocaleString()} shards`;
-    return result.isNew ? 'New' : `Level ${result.level}`;
+  outcome(result, first) {
+    if (!result.isNew && !result.raised) return `+${shardText(result.shards)}`;
+    return first ? 'New card' : result.isNew ? 'New copy' : `Level ${result.level}`;
   }
 
   showResult() {
     const { result, card } = this;
     const { id } = result;
-    const status = result.isNew ? `New ${RACES[raceOf(id)].name} card${isMatched(game.state, id) ? ', matches your race' : ''}` : `Duplicate: ${result.raised ? `now level ${result.level}` : `already level ${MAX_LEVEL}`}, sold for ${result.shards.toLocaleString()} shards`;
+    const { reveal } = game.state, firsts = firstFinds(game.state), first = firsts[this.index];
+    const found = reveal.found + firsts.slice(0, this.index + 1).filter(Boolean).length;
+    const status = first ? `New card! ${found} of ${CARDS.length} found`
+      : result.isNew ? `New ${RACES[raceOf(id)].name} copy${isMatched(game.state, id) ? ', matches your race' : ''}`
+      : `Duplicate: ${result.raised ? `now level ${result.level}` : `already level ${MAX_LEVEL}`}, sold for ${shardText(result.shards)}`;
     if (result.shards) play('shards');
     const pull = RECORDED.includes(card.rarity) ? game.state.legends.find((l) => l.id === id && l.pack === result.pack) : null;
     const { equipped, node } = comparison(game.state, id);
-    this.info.replaceChildren(el('p', `info__status ${result.isNew ? 'is-new' : ''}`, status), node);
-    const last = this.index + 1 === game.state.reveal.cards.length;
+    this.info.replaceChildren(el('p', `info__status ${first ? 'is-first' : result.isNew ? 'is-new' : ''}`, status), node);
+    const last = this.index + 1 === reveal.cards.length;
     this.place(
       pull ? button('Share', () => shareLegend(pull).catch(() => toast('The picture could not be made.'))) : null,
       equipped ? Object.assign(button('Equipped', () => {}), { disabled: true }) : button('Equip now', () => {
@@ -422,7 +431,7 @@ export class Reveal {
         play('equip');
         this.showResult();
       }),
-      button(last ? `See all ${game.state.reveal.cards.length}` : 'Next card', () => this.tap(), 'button button--main'),
+      button(last ? `See all ${reveal.cards.length}` : 'Next card', () => this.tap(), 'button button--main'),
     );
   }
 
@@ -436,9 +445,9 @@ export class Reveal {
   showSummary() {
     this.phase = 'summary';
     this.focus.clear();
-    const { reveal } = game.state;
+    const { reveal } = game.state, firsts = firstFinds(game.state);
     this.count.textContent = reveal.packs > 1 ? `Packs ${reveal.pack} to ${reveal.pack + reveal.packs - 1}` : `Pack ${reveal.pack}`;
-    const best = [...reveal.cards].reverse();
+    const best = reveal.cards.map((r, i) => [r, firsts[i]]).reverse();
     const grid = el('div', 'summary');
     // Many packs can mean hundreds of cards: each is only built as it comes near.
     const near = new IntersectionObserver((entries) => {
@@ -449,17 +458,17 @@ export class Reveal {
         target.append(createCard(cardOf(r.id), 'thumb', lookOf(game.state, r.id, r.level)));
       }
     }, { root: grid, rootMargin: '300px 0px' });
-    for (const r of best) {
+    for (const [r, first] of best) {
       const place = el('div', 'summary__card');
       place.result = r;
-      grid.append(el('div', 'summary__cell', place, el('span', r.isNew ? 'is-new' : '', this.outcome(r))));
+      grid.append(el('div', 'summary__cell', place, el('span', first ? 'is-first' : r.isNew ? 'is-new' : '', this.outcome(r, first))));
       near.observe(place);
     }
     this.body.replaceChildren(grid);
     const fresh = reveal.cards.filter((c) => c.isNew).length;
     const shards = reveal.cards.reduce((a, c) => a + c.shards, 0);
     const ups = reveal.cards.filter((c) => c.raised).length;
-    this.info.replaceChildren(el('p', 'info__status', [fresh && `${fresh.toLocaleString()} new`, ups && `${ups.toLocaleString()} upgraded`, shards && `+${shards.toLocaleString()} shards`].filter(Boolean).join(', ')));
+    this.info.replaceChildren(el('p', 'info__status', [fresh && `${fresh.toLocaleString()} new`, ups && `${ups.toLocaleString()} upgraded`, shards && `+${shardText(shards)}`].filter(Boolean).join(', ')));
     if (reveal.packs > 1) {
       this.info.append(el('p', 'tally', ...RARITIES.map((r) => [r, reveal.cards.filter((c) => cardOf(c.id).rarity === r.id).length]).filter(([, n]) => n).reverse().map(([r, n]) => {
         const node = el('span', '', rarityIcon(r), n.toLocaleString());
@@ -468,12 +477,11 @@ export class Reveal {
         return node;
       })));
     }
+    this.showProgress(reveal, firsts.filter(Boolean).length);
     const finish = () => game.commit((s) => void (s.reveal = null));
-    // Somebody tapping quickly through the cards must not buy another pack, or miss this.
     const show = (...buttons) => {
       this.row(...buttons);
-      for (const b of buttons) b.disabled = true;
-      setTimeout(() => buttons.forEach((b) => (b.disabled = false)), 700);
+      holdBack(...buttons);
     };
     const { type } = reveal, { packs } = game.state;
     const done = button('Done', () => finish() && this.close(), 'button');
@@ -491,6 +499,20 @@ export class Reveal {
       done.classList.add('button--main');
       show(done);
     }
+  }
+
+  /** What the cards did for the collection: sets they finished, and a level if it was waiting for them. */
+  showProgress({ sets, level }, fresh) {
+    const { found } = game.state;
+    if (level) this.info.append(el('p', 'info__level', `Level ${level}!`));
+    // Opening a lot at once can finish many sets.
+    if (sets.length > 3) this.info.append(el('p', 'info__set', `${sets.length} sets finished: ${packText({ gilded: sets.reduce((sum, id) => sum + setPrize(id), 0) })}`));
+    else this.info.append(...sets.map((id) => el('p', 'info__set', setPrizeText(id))));
+    this.info.append(el('p', 'info__found', `${found.length} of ${CARDS.length} cards found${fresh ? `, ${fresh} of them just now` : ''}`), bar(found.length / CARDS.length),
+      el('p', 'info__goal', level ? 'This level is done. Opponents are now matched to your strength.' : nextGoal(game.state)));
+    if (level) play('levelUp');
+    else if (sets.length) play('win');
+    if (level || sets.length) buzz([80, 60, 80, 60, 240]);
   }
 
   key(e) {

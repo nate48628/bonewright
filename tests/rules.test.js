@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CARDS } from '../data/cards.js';
 import { baseOf, cardOf, keyFor, raceOf } from '../js/core/copies.js';
-import { ATTUNED, EXTRA_SHARDS, SELL_SHARDS, SLOTS } from '../data/balance.js';
+import { ATTUNED, EXTRA_SHARDS, SELL_SHARDS, SLOTS, STARTER } from '../data/balance.js';
 import { abilityPowerIn, addCard, canBuy, costOf, equip, equipTarget, findEquipped, newGame, openPack, packCount, payment, powerAt, statsAt, totalStats, matchup, unequip, setRace, sell, canSell, partStats } from '../js/core/game.js';
 import { PACK_TYPES } from '../data/odds.js';
 import { OPPONENTS } from '../data/opponents.js';
@@ -22,12 +22,11 @@ test('a new player has a Common part in every slot, 4 Common abilities and shard
   assert.equal(equipped.length, 8);
   assert.ok(equipped.every((id) => cardOf(id).rarity === 'common' && s.cards[id] === 1));
   assert.equal(slots.flatMap((x) => x.abilities).filter(Boolean).length, 4);
-  assert.deepEqual([s.shards, s.opened, packCount(s)], [200, 0, 0]);
-  assert.ok(openPack(structuredClone(s), 'gilded'), 'enough for a Gilded pack');
-  assert.ok(openPack(structuredClone(s), 'standard', { count: 4 }), 'or for four Standard packs');
+  assert.deepEqual([s.shards, s.opened, packCount(s)], [STARTER.shards, 0, 0]);
+  assert.ok(openPack(structuredClone(s), 'standard', { count: 2 }), 'enough for two Standard packs');
   const { cards } = openPack(s);
   assert.equal(cards.length, 10);
-  assert.equal(s.shards, 200 - 50 + cards.reduce((a, c) => a + c.shards, 0));
+  assert.equal(s.shards, STARTER.shards - 50 + cards.reduce((a, c) => a + c.shards, 0));
   for (const [slot, x] of Object.entries(s.loadout)) {
     assert.equal(cardOf(x.part).slot, slot);
     for (const id of x.abilities.filter(Boolean)) assert.ok(cardOf(id).slots.includes(slot), `${id} in ${slot}`);
@@ -45,13 +44,13 @@ test('every copy pays shards at once, and raises the level to 5', () => {
     assert.deepEqual(addCard(s, id), { id, isNew: false, raised: false, level: 5, shards });
     assert.deepEqual([s.shards, s.cards[id]], [shards * 5, 5]);
   }
-  assert.deepEqual(EXTRA_SHARDS, { common: 2, uncommon: 4, rare: 10, epic: 40, legendary: 400, mythic: 2000 });
+  assert.deepEqual(EXTRA_SHARDS, { common: 1, uncommon: 1, rare: 3, epic: 10, legendary: 50, mythic: 250 });
 });
 
 test('no pack pays for itself, even if every card in it is a duplicate', () => {
   for (const [type, { price, size, odds }] of Object.entries(PACK_TYPES)) {
     const back = size * Object.entries(odds).reduce((sum, [rarity, p]) => sum + p * EXTRA_SHARDS[rarity], 0);
-    assert.ok(back < price * 0.9, `${type} costs ${price} and pays back ${back}`);
+    assert.ok(back < price * 0.35, `${type} costs ${price} and pays back ${back}`);
   }
   for (const r of RARITY_ORDER) assert.ok(SELL_SHARDS[r] <= EXTRA_SHARDS[r], 'selling a new card never pays more');
 });
@@ -196,12 +195,13 @@ test('opponents are valid, get stronger, and pay more', () => {
         for (const a of abilities) assert.ok(cardOf(a)?.slots?.includes(slot), `${o.id} ${a} in ${slot}`);
       }
     }
-    for (const t of Object.keys(o.reward.packs)) assert.equal(PACK_TYPES[t].size, 5);
+    for (const [t, n] of Object.entries(o.reward.packs)) assert.ok(PACK_TYPES[t] && n >= 1);
   }
   for (let i = 1; i < 5; i++) {
     const [a, b] = [OPPONENTS[i - 1], OPPONENTS[i]];
     assert.ok(b.share > a.share, `${b.id} share`);
-    assert.ok(b.reward.shards > a.reward.shards && b.reward.packs.gilded >= a.reward.packs.gilded);
+    const worth = ({ reward }) => Object.entries(reward.packs).reduce((sum, [t, n]) => sum + n * PACK_TYPES[t].price, 0);
+    assert.ok(b.reward.shards > a.reward.shards && worth(b) >= worth(a));
     for (const k of ['health', 'attack']) assert.ok(total(b)[k] > total(a)[k], `${b.id} ${k}`);
   }
 });
@@ -293,8 +293,9 @@ test('selling pays the listed price, once, and never touches equipped cards', ()
     assert.equal(sell(s, bad), false);
     assert.deepEqual(s, before);
   }
-  assert.equal(sell(s, [king, club, king]), 81);
-  assert.deepEqual([s.shards, s.cards[king], s.cards[club]], [81, undefined, undefined]);
+  const price = SELL_SHARDS.legendary + SELL_SHARDS.common;
+  assert.equal(sell(s, [king, club, king]), price);
+  assert.deepEqual([s.shards, s.cards[king], s.cards[club]], [price, undefined, undefined]);
   for (const r of RARITY_ORDER) assert.equal(SELL_SHARDS[r], Math.max(1, Math.round(EXTRA_SHARDS[r] / 5)));
   assert.ok(s.found.includes('hollow-king'), 'still counts as found');
   assert.equal(sell(s, [king]), false);

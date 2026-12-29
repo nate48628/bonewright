@@ -14,16 +14,28 @@ export const LEVEL_BONUS = 0.05; // per level above 1
 // A duplicate (same card, same race) is sold for this at once, and also raises
 // the card's level. A pack full of duplicates must pay less than the pack costs, or
 // packs would pay for themselves forever: the tests check this.
-export const EXTRA_SHARDS = { common: 2, uncommon: 4, rare: 10, epic: 40, legendary: 400, mythic: 2000 };
+export const EXTRA_SHARDS = { common: 1, uncommon: 1, rare: 3, epic: 10, legendary: 50, mythic: 250 };
 
 // Selling a card by hand pays this: a fifth of the above, and at least 1.
-export const SELL_SHARDS = { common: 1, uncommon: 1, rare: 2, epic: 8, legendary: 80, mythic: 400 };
+export const SELL_SHARDS = { common: 1, uncommon: 1, rare: 1, epic: 2, legendary: 10, mythic: 50 };
 
 // Battles. Everyone has this much health before body parts are added.
 export const BASE_HEALTH = 160;
 export const BASIC_ATTACK = { name: 'Basic attack', power: 8 }; // always ready
-export const LOSS_SHARDS = 10;
-export const LEVEL_REWARD = 0.25; // how much more a win pays on each game level
+export const LOSS_SHARDS = 2;
+
+// Game levels. Each takes this many wins over every opponent with every race, and this
+// many different cards found: one number for each level, and the last for all that follow.
+// 92 is every card up to Epic, so no level ever waits for a Legendary or a Mythic.
+// After changing these, look at how long whole games take with tools/balance.mjs.
+export const WINS_EACH = 3;
+export const CARDS_NEEDED = [85, 90, 92];
+export const LEVEL_REWARD = 0.2; // how many more shards a win pays on each level
+
+// Card sets: all cards of one rarity, attuned to one race. Owning a whole set pays this
+// many Gilded packs, once. So does finding every card in the game, of any race.
+export const SET_PRIZES = { common: 1, uncommon: 2, rare: 3, epic: 5, legendary: 10, mythic: 20 };
+export const EVERY_CARD_PRIZE = 25;
 
 // A card attuned to the player's race: part stats and ability power are multiplied.
 export const ATTUNED = 1.2;
@@ -32,7 +44,7 @@ export const SLOTS = ['head', 'torso', 'arms', 'legs'];
 export const ABILITIES_PER_PART = 2;
 
 export const STARTER = {
-  shards: 200, // enough for four Standard packs, or one Gilded
+  shards: 100, // enough for two Standard packs
   loadout: {
     head: { part: 'burlap-visage', abilities: ['crow-peck', null] },
     torso: { part: 'gravediggers-coat', abilities: ['bone-club', null] },

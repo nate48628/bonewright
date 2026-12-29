@@ -6,7 +6,7 @@
 import { CRIT_DAMAGE, LOSS_SHARDS } from '../../data/balance.js';
 import { OPPONENTS } from '../../data/opponents.js';
 import { foeFighter, yourFighter } from './fighter.js';
-import { foeBuild, healthScale, recordWin, rewardOf } from './levels.js';
+import { foeBuild, healthScale, levelUp, recordWin, shardsFor, timesBeaten } from './levels.js';
 import { randomRace, secureRandom } from './packs.js';
 import { matchup } from './game.js';
 
@@ -70,7 +70,8 @@ export function begin(battle, all) {
 export function startBattle(state, foeId, race = randomRace()) {
   const foe = foeById(foeId);
   if (!foe || state.battle || state.reveal || !state.race) return false;
-  state.battle = { foe: foeId, race, level: state.level, rival: state.rival };
+  // before is how many wins over it this level already counts with the player's race.
+  state.battle = { foe: foeId, race, level: state.level, rival: state.rival, before: timesBeaten(state, foeId) };
   begin(state.battle, fighters(state));
   return true;
 }
@@ -167,11 +168,11 @@ function finish(state) {
     state.shards += LOSS_SHARDS;
     return;
   }
-  const foe = foeById(battle.foe), reward = rewardOf(foe, battle.level);
-  state.shards += reward.shards;
-  for (const [type, n] of Object.entries(reward.packs)) state.packs[type] += n;
+  const foe = foeById(battle.foe);
+  state.shards += shardsFor(foe, battle.level);
   state.wins[foe.id] = (state.wins[foe.id] ?? 0) + 1;
-  recordWin(state, foe.id);
+  if (recordWin(state, foe.id)) for (const [type, n] of Object.entries(foe.reward.packs)) state.packs[type] += n;
+  levelUp(state);
 }
 
 /** Leaves the result screen, or gives up, which pays nothing. */

@@ -6,11 +6,12 @@
 //    always taking the biggest number. Near 50% means choosing does not matter.
 // 3. Progress: how often a player beats each opponent on level 1 after opening some
 //    Standard packs, without using any Legendary or Mythic.
-// 4. Levels: whole games. Every level should take about as many fights, and a fight
-//    about as many turns, whatever the player owns by then.
+// 4. Levels: whole games, by a player who opens every pack at once and fights anyone
+//    who is not hopeless. Shows how long each level takes and how many packs it pays.
+//    All numbers are from the middle: half of the games were above, half below.
 // 5. Passives: how often a player wins with each against equal opponents, and
 //    without one. The two should help about as much.
-import { ABILITIES_PER_PART, PART_MULTIPLIER, SLOTS } from '../data/balance.js';
+import { ABILITIES_PER_PART, PART_MULTIPLIER, SLOTS, WINS_EACH } from '../data/balance.js';
 import { CARDS } from '../data/cards.js';
 import { OPPONENTS } from '../data/opponents.js';
 import { RACES } from '../data/races.js';
@@ -19,8 +20,9 @@ import { act, chooseMove, damageOf, fighters, startBattle } from '../js/core/bat
 import { equipBest as equipStrongest } from '../js/core/best.js';
 import { cardOf, keyFor, raceOf } from '../js/core/copies.js';
 import { abilityPowerIn, newGame, openPack, partStats, payment, setRace } from '../js/core/game.js';
-import { allRaceStrength } from '../js/core/levels.js';
-import { yourStrength } from '../js/core/strength.js';
+import { allRaceStrength, foeBuild, timesBeaten } from '../js/core/levels.js';
+import { openPacks } from '../js/core/sets.js';
+import { foeStrength, yourStrength } from '../js/core/strength.js';
 
 const FIGHTS = Number(process.argv[2]) || 3000;
 /** Opens one Standard pack without paying for it. */
@@ -156,38 +158,59 @@ for (const packs of [0, 1, 3, 8, 20, 50, 120]) {
   console.log(`   ${String(packs).padStart(3)} packs: ${real.map((foe, i) => `${foe.name} ${percent(wins[i], players * races.length)}`).join(', ')}`);
 }
 
-console.log('\n4. Levels: fights needed for the 25 wins, spending every shard on Standard packs');
-const LEVELS = 5, games = Math.max(2, Math.round(FIGHTS / 1000));
+console.log('\n4. Levels: whole games, and the middle of them');
+const LEVELS = 5, SECONDS = 15; // for each kind of player
+/** About the chance to win at these strengths, as section 3 shows it. */
+const hope = (mine, theirs) => 1 / (1 + Math.exp((0.99 - mine / theirs) / 0.085));
 OPPONENTS.pop(); // the dummy takes no part in levels
 for (const [who, raceFirst] of [['strongest cards', false], ['own race first', true]]) {
-  const rows = Array.from({ length: LEVELS }, () => ({ fights: 0, turns: 0, strength: 0, first: 0 }));
-  for (let g = 0; g < games; g++) {
+  const rows = Array.from({ length: LEVELS }, () => []); // for each level, every game that finished it
+  const end = performance.now() + SECONDS * 1000;
+  for (let g = 0; performance.now() < end; g++) {
     const state = newGame(races[g % races.length]);
     state.race = races[g % races.length];
-    const open = (type) => {
-      openPack(state, type);
-      state.reveal = null;
-    };
-    while (state.level <= LEVELS) {
-      const row = rows[state.level - 1];
-      row.strength += allRaceStrength(state) / games;
-      for (const foe of real) for (const race of races) {
-        state.race = race;
-        for (let won = false, tries = 1; !won; tries++) {
-          while (state.packs.gilded) open('gilded');
-          while (payment(state, 'standard')) open('standard');
-          equipStrongest(state, raceFirst);
-          startBattle(state, foe.id);
-          won = play(state);
-          row.turns += state.battle.round;
-          row.fights++;
-          if (won && tries === 1) row.first += 1 / games / 25;
-          state.battle = null;
-        }
+    let builds = {}; // finding the best cards is slow, so it is only done after good news
+    const as = (race) => {
+      state.race = race;
+      if (builds[race]) Object.assign(state, structuredClone(builds[race].cards));
+      else {
+        equipStrongest(state, raceFirst);
+        builds[race] = { cards: structuredClone({ loadout: state.loadout, passive: state.passive }), strength: yourStrength(state) };
       }
+      return builds[race].strength;
+    };
+    while (state.level <= LEVELS && performance.now() < end) {
+      const { level } = state, row = { fights: 0, wins: 0, rounds: 0, packs: 0 };
+      const strengths = real.map((foe) => foeStrength(foe, foeBuild(foe, state.rival)));
+      while (state.level === level && performance.now() < end) {
+        const type = ['gilded', 'standard'].find((t) => state.packs[t]) ?? (payment(state, 'standard') ? 'standard' : null);
+        if (type) {
+          if (openPacks(state, type).cards.some((c) => c.isNew || c.raised)) builds = {};
+          state.reveal = null;
+          row.packs++;
+          continue;
+        }
+        // The weakest opponent with wins left, as the first race that has a chance. If
+        // there is none, whoever pays best for the trouble.
+        const mine = state.race, at = real.findIndex((foe) => races.some((r) => timesBeaten(state, foe.id, r) < WINS_EACH));
+        const race = at >= 0 && races.find((r) => timesBeaten(state, real[at].id, r) < WINS_EACH && hope(as(r), strengths[at]) >= 0.15);
+        const worth = race ? [] : real.map((foe, i) => hope(as(mine), strengths[i]) * foe.reward.shards);
+        as(race || mine);
+        startBattle(state, real[race ? at : worth.indexOf(Math.max(...worth))].id);
+        row.wins += play(state);
+        row.fights++;
+        row.rounds += state.battle.round;
+        state.battle = null;
+      }
+      if (state.level === level) break; // out of time: an unfinished level says nothing
+      rows[level - 1].push({ fights: row.fights, won: row.wins / row.fights, rounds: row.rounds / row.fights, packs: row.packs, found: state.found.length, sets: state.sets.length, strength: allRaceStrength(state) });
     }
   }
-  console.log(`   ${who}: ${rows.map((r, i) => `level ${i + 1} ${Math.round(r.fights / games)} fights of ${(r.turns / r.fights).toFixed(1)} rounds, ${percent(r.first, 1)} won first time, strength ${Math.round(r.strength)}`).join('\n     ')}`);
+  console.log(`   ${who}:`);
+  rows.forEach((games, i) => {
+    const middle = (key) => games.map((g) => g[key]).sort((a, b) => a - b)[games.length >> 1];
+    if (games.length) console.log(`     level ${i + 1}: ${middle('fights')} fights of ${middle('rounds').toFixed(1)} rounds, ${percent(middle('won'), 1)} won, ${middle('packs')} packs opened. At its end ${middle('found')} cards found, ${middle('sets')} sets finished, strength ${Math.round(middle('strength'))} (${games.length} games)`);
+  });
 }
 
 console.log('\n5. Passives: chance to beat opponents matched to the player without one');

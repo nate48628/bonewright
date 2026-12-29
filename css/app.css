@@ -23,6 +23,15 @@
 .actions--best .button { padding-inline: 8px; }
 .actions--best .button--undo { flex: 0 0 68px; }
 
+.button__more { display: block; margin-top: 3px; font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
+
+/* How far along something is */
+.progressbar { display: block; height: 5px; border-radius: 3px; overflow: hidden; background: #26323a; }
+.progressbar__fill { display: block; height: 100%; background: #ffc648; transform-origin: 0 50%; }
+.pips { display: inline-flex; gap: 3px; font-variant-numeric: tabular-nums; }
+.pips i { width: 8px; height: 8px; border-radius: 50%; border: 1px solid #6d7a80; background: rgb(11 16 19 / .7); }
+.pips .is-won { border-color: #ffc648; background: #ffc648; }
+
 /* Tabs */
 .tabs { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); background: #10181c; border-top: 1px solid var(--edge); padding: 0 2px env(safe-area-inset-bottom); }
 .tab { height: 60px; display: grid; justify-items: center; align-content: center; gap: 4px; font-size: 14px; line-height: 1; color: var(--bone-dim); position: relative; }
@@ -133,6 +142,12 @@
 .tally span { display: inline-flex; align-items: center; gap: 5px; }
 .tally .rarity-icon { width: 20px; height: 20px; }
 .is-new { color: #ffd98a; }
+.is-first { color: #ffc648; }
+.info__found { margin-top: 6px; }
+.info .progressbar { width: min(100%, 280px); margin: 5px auto 4px; }
+.info__goal { font-size: 15px; color: var(--bone-dim); text-wrap: balance; }
+.info__set { font-weight: 600; font-size: 18px; color: #ffc648; }
+.info__level { font: 600 40px/1.1 var(--title); color: #ffc648; }
 .compare__title { color: var(--bone-dim); font-size: 15px; }
 .changes { display: flex; justify-content: center; gap: 4px; margin-top: 4px; }
 .change { flex: 1; max-width: 96px; font-size: 14px; line-height: 1.15; font-variant-numeric: tabular-nums; }
@@ -215,7 +230,7 @@
 .socket { aspect-ratio: 5 / 7; border: 2px dashed var(--edge); border-radius: 6px; display: grid; place-items: center; text-align: center; padding: 8px; font-size: 14px; color: var(--bone-dim); }
 .socket--mythic { border-color: #7a2a34; color: #ff9c98; }
 .loadout__about { grid-column: 2 / -1; align-self: center; font-size: 15px; line-height: 1.35; color: var(--bone-dim); }
-.note { text-align: center; font-size: 14px; color: var(--bone-dim); }
+.note { text-align: center; font-size: 14px; color: var(--bone-dim); text-wrap: balance; }
 
 /* Races and the builder */
 .emblem { display: inline-grid; place-items: center; }
@@ -224,6 +239,7 @@
 .you p { flex: 1; }
 .you p span { display: block; }
 .topbar__buttons { display: flex; gap: 8px; }
+.topbar__title--bar { flex: 1; display: grid; gap: 6px; }
 .filter .emblem { width: 26px; height: 26px; }
 .thumb--none .card { opacity: .55; }
 .grid .thumb[aria-pressed="true"] { outline: 3px solid #ffd98a; outline-offset: 3px; color: var(--bone); }
@@ -260,16 +276,18 @@
 .foe__title { position: absolute; inset: auto 0 0; padding: 70px 16px 8px; background: linear-gradient(transparent, rgb(11 16 19 / .8) 58%, var(--ground)); }
 .foe__title h1 { font: 600 36px/1 var(--title); text-shadow: 0 2px 8px #000; }
 .foe__title p { font-size: 18px; color: var(--bone-dim); }
-.beaten { display: flex; gap: 7px; margin-top: 4px; }
+.beaten { display: flex; gap: 11px; margin-top: 5px; }
+.beaten__race { display: grid; justify-items: center; gap: 4px; }
 .beaten .emblem { width: 21px; height: 21px; }
-.beaten .is-left { opacity: .28; filter: grayscale(1); }
-.level { position: absolute; left: 12px; top: 8px; min-width: 124px; min-height: 48px; padding: 6px 12px 9px; border-radius: 6px; border: 1px solid var(--edge); background: rgb(11 16 19 / .82); text-align: left; line-height: 1.15; }
-.level strong { display: block; font: 600 20px/1.1 var(--title); color: var(--bone); }
-.level__wins { font-size: 14px; color: var(--bone-dim); }
-.level__bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; border-radius: 0 0 5px 5px; overflow: hidden; background: #26323a; }
-.level__fill { display: block; height: 100%; background: #ffc648; transform-origin: 0 50%; }
+.beaten .pips { gap: 2px; }
+.beaten .pips i { width: 6px; height: 6px; }
+.beaten .is-left .emblem { opacity: .32; filter: grayscale(1); }
+.beaten .is-yours { box-shadow: 0 4px 0 -2px #d9705a; }
+.level { position: absolute; left: 12px; top: 8px; width: 138px; padding: 7px 12px 10px; display: grid; gap: 4px; border-radius: 6px; border: 1px solid var(--edge); background: rgb(11 16 19 / .82); text-align: left; line-height: 1.1; }
+.level strong { font: 600 20px/1.1 var(--title); color: var(--bone); }
+.level__goal { font-size: 14px; color: var(--bone-dim); }
+.level .progressbar { height: 4px; }
 .progress { width: 100%; border-collapse: collapse; margin: 14px 0 8px; table-layout: fixed; }
-.progress thead td { width: 22%; }
 .progress th { font-weight: 600; text-align: left; }
 .progress thead th { text-align: center; font-size: 12.5px; font-weight: 400; color: var(--bone-dim); padding-bottom: 6px; }
 .progress .emblem { width: 26px; height: 26px; }
@@ -278,18 +296,34 @@
 .progress tbody td { text-align: center; border-left: 1px solid var(--edge); }
 .progress td.is-done { background: rgb(255 198 72 / .13); }
 .progress td svg { width: 20px; height: 20px; fill: #ffc648; vertical-align: middle; }
-.progress__wins { text-align: center; font: 600 24px/1.2 var(--title); color: #ffc648; margin-bottom: 6px; }
+.progress thead td { width: 25%; }
+.prizes { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-weight: 400; font-size: 15px; color: #ffd98a; }
+.prizes img { height: 24px; }
+.progress tbody th { padding: 6px 0; line-height: 1.1; }
+.goals { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 4px; }
+.every { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; margin-top: 4px; }
+.every strong { font: 600 21px/1.2 var(--title); }
+.every .prizes { margin: 0; }
+.every .progressbar { flex: 1 0 100%; }
+.goals p { display: grid; gap: 6px; text-align: center; font: 600 21px/1.2 var(--title); }
+.goals .is-done, .every.is-done strong { color: #ffc648; }
+.progress--sets thead td { width: 28%; }
+.progress--sets tbody th { font-size: 15px; }
+.progress--sets th .rarity-icon { display: inline-block; width: 16px; height: 16px; margin-right: 5px; vertical-align: -3px; }
+.set { width: 100%; height: 48px; padding: 0 6px; display: grid; align-content: center; justify-items: center; gap: 6px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.set .progressbar { width: 100%; height: 4px; }
 .foe__info { flex: none; text-align: center; line-height: 1.3; }
 .foe__info .totals { margin-bottom: 6px; }
 .foe__reward { color: #ffd98a; font-weight: 600; }
+.foe__prize { color: #ffd98a; }
+.foe__prize.is-done { color: var(--bone-dim); }
 .foe__strength { color: var(--bone-dim); }
 .foe__strength b { font: 600 20px/1.1 var(--title); color: var(--bone); }
 .fight header .fight__race { transform-origin: 0 50%; }
 .faces { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding: 8px 12px 10px; }
 .face { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; border: 2px solid var(--edge); }
 .face img { width: 100%; height: 100%; display: block; opacity: .6; }
-.face span { position: absolute; left: 0; bottom: 0; min-width: 22px; padding: 2px 5px; font-weight: 600; background: rgb(11 16 19 / .85); border-radius: 0 6px 0 0; }
-.face .is-done { color: #ffc648; }
+.face .pips { position: absolute; left: 0; bottom: 0; padding: 5px 6px; background: rgb(11 16 19 / .85); border-radius: 0 6px 0 0; }
 .face[aria-pressed="true"] { border-color: #d9705a; }
 .face[aria-pressed="true"] img { opacity: 1; }
 .loadout--foe { gap: 16px; padding: 2px; }
@@ -337,6 +371,7 @@
 .fight__result.is-raised h2 { color: #ffc648; font-size: 54px; }
 .fight__result p { color: #ffd98a; font-weight: 600; font-size: 18px; }
 .fight__result .fight__hint { color: var(--bone-dim); font-weight: 400; font-size: 16px; }
+.fight__hint .pips { vertical-align: 1px; margin-right: 4px; }
 .fight__hurt { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 24px #a5180f; }
 .pop { position: absolute; left: 50%; top: -4%; z-index: 2; margin-left: -60px; width: 120px; text-align: center; font: 600 54px/1 var(--title); color: #fff0e0; text-shadow: 0 3px 0 #3a0d08, 0 0 14px #000; pointer-events: none; animation: pop .9s ease-out both; }
 @keyframes pop { 0% { transform: scale(.4); opacity: 0; } 18% { transform: scale(1.2); opacity: 1; } 32% { transform: none; } 70% { opacity: 1; } 100% { transform: translateY(-34px); opacity: 0; } }

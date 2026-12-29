@@ -86,9 +86,12 @@ can choose a rarity.
 ## Packs
 
 Standard packs cost 50 shards and hold 10 cards. Gilded packs cost 200 and hold 5, with
-better odds and no Commons. New players start with 200 shards. The first opponent can be
-beaten with the starting cards and pays 50 shards and a Gilded pack, and even a loss pays
-10, so nobody gets stuck without packs.
+better odds and no Commons. New players start with 100 shards, enough for two Standard
+packs. After that packs have to be earned: some are bought with shards, some are the prize
+for a last win (see **Levels**), and some come from card sets. That makes about three packs
+for every four wins on level 1, and a little more than one for each win later. The first
+opponent can be beaten with the starting cards, and even a loss pays 2 shards, so nobody
+gets stuck.
 
 Packs can be bought 1, 5 or 10 at a time, or as many as the shards allow, up to 100
 (`MOST_BOUGHT` in `data/odds.js`). They are paid for as they are torn, so going back costs
@@ -108,8 +111,23 @@ another race is a separate card, but only one of them can be equipped at a time.
 A duplicate, the same card for the same race, is sold for shards at once and raises
 the card's level, up to 5. A pack in which every card is a duplicate pays back less than
 the pack cost, or packs would pay for themselves forever: the tests check it. Any card
-not equipped can be sold for about a fifth of the duplicate price from its details, or several at a time from the Collection. Winning a battle pays
-Gilded packs and shards, more for stronger opponents and on higher levels.
+not equipped can be sold for about a fifth of the duplicate price from its details, or several at a time from the Collection.
+
+## The collection
+
+There are 102 different cards, and each can be owned for each of the five races: 510 in
+all. The Collection shows how many of the 102 have been found. The first copy of a card
+that was never seen before is announced as a **New card**, and one for another race as a
+**New copy**.
+
+**Sets** on the Collection screen lists 30 card sets: every card of one rarity for one
+race. Owning a whole set at once pays Gilded packs, a single time: 1 for Commons, 2 for
+Uncommons, 3 for Rares, 5 for Epics, 10 for Legendaries and 20 for Mythics. Finding all 102
+cards, for any race, pays 25 more. Tapping a set shows what is missing from it. A finished
+set stays finished if its cards are sold. The prizes are fixed and listed in the game, and
+the odds in packs never change because of them.
+
+The rules are in `js/core/sets.js` and the prizes in `data/balance.js`.
 
 ## The shards shop
 
@@ -156,9 +174,21 @@ numbers.
 
 ## Levels
 
-Beating all five opponents with each of the five races, 25 different wins, raises the
-game level. The chip on the Battle screen shows the progress. The rules are in
-`js/core/levels.js`, and work like this so that every level is about as hard:
+A game level takes two things, and the chip on the Battle screen shows how far along both
+are:
+
+- **75 wins.** Every opponent has to be beaten three times with each of the five races.
+- **Different cards found:** 85 of the 102 for level 1, 90 for level 2 and 92 for each level
+  after that. No level waits for a Legendary or a Mythic: there are 92 cards up to Epic.
+
+Every win pays shards: 5 for Erica, 10, 15, 20, and 25 for Maura on level 1, and 20% of that
+more on each level. The third win over an opponent with the same race also pays packs:
+a Standard one for Erica and Britt, a Gilded one for Molly and Greta, and two for Maura. That
+is once for each race on each level. The numbers are `WINS_EACH` and `CARDS_NEEDED` in
+`data/balance.js`, and `reward` in `data/opponents.js`.
+
+The rules are in `js/core/levels.js`, and work like this so that every level is about as
+hard:
 
 - **Opponents are matched to the player.** When a level begins, the strength of the
   player's best cards is averaged over all five races. Each opponent gets a share of
@@ -172,7 +202,6 @@ game level. The chip on the Battle screen shows the progress. The rules are in
 - **Both sides get more health** as cards get stronger, by the same factor. Damage grows
   much faster than health, so late fights would otherwise last three turns and be decided
   by who goes first.
-- **Wins pay 25% more** shards and packs for each level.
 
 On level 1 opponents are the same for everyone. Once a collection is complete the
 opponents stop growing too, so no level is out of reach.
@@ -199,7 +228,8 @@ never more, and still one turn each per round. It works the same for both sides.
 
 The buttons show exactly the damage that will be dealt, unless it is a critical hit. The same effect does not
 stack: the stronger one stays. Every turn is saved before it is shown. A win pays
-the listed prizes and a loss pays 10 shards. Giving up pays nothing.
+the listed prizes and a loss pays 2 shards. Giving up pays nothing. **Fight again** starts
+another fight with the same opponent straight from the result.
 
 ### Critical hits
 
@@ -268,9 +298,13 @@ stand-ins for them, in `tests/servers.js`.
 minute and prints five things: the win rate of every card against others of its
 rarity (45 to 57% is healthy), how often thoughtful play beats always tapping the
 biggest number, how many Standard packs it takes to beat each opponent on level 1 without
-Legendaries, how many fights each level takes in whole games, and what each passive
-adds. A simulated player who spends every shard on Standard packs needs 25 to 40 fights for a level's 25 wins with the strongest
-cards, and 30 to 65 with cards of their own race first. Run it after changing `data/cards.js`, `data/opponents.js` or
+Legendaries, how many fights and packs each level takes in whole games, and what each passive
+adds. A simulated player who opens every pack at once and equips the strongest cards
+typically needs 80 to 100 fights for each level and opens 55 to 100 packs on it. One game in
+ten takes more than 155 fights for level 1. Using only **Equip
+best** for the own race takes three to five times as many fights, because a few cards for one race are much
+weaker: the two buttons on the Character screen show the strength each would give, and the
+stronger one stands out. Run the tool after changing `data/cards.js`, `data/opponents.js` or
 `data/balance.js`. With few cards in a rarity, one that only fits a single slot can
 read high because decks holding it simply have more abilities: Abyssal Eye does.
 
@@ -283,8 +317,8 @@ for all sound and one for music alone. Both stop when the game is in the backgro
 ## Test mode
 
 Open Settings and tap the version number seven times. Test mode can force a
-rarity, add packs and shards, unlock every card and shop item, and finish the current level. It has its own save and
-never touches the real game. Its code is in `js/dev/`.
+rarity, add packs and shards, unlock every card and shop item, and finish the current level,
+with the wins and the cards it takes. It has its own save and never touches the real game. Its code is in `js/dev/`.
 
 ## Change the art and numbers
 
@@ -297,7 +331,7 @@ never touches the real game. Its code is in `js/dev/`.
 | `data/body.js` | How the character's limbs fit together |
 | `data/effects.js` | What ability effects and passives do, in words |
 | `data/odds.js` | Pack types: size, price, odds and art |
-| `data/balance.js` | Balance numbers, critical hits, what duplicates and sold cards pay |
+| `data/balance.js` | Balance numbers, critical hits, how long a level is, card set prizes, what duplicates and sold cards pay |
 | `data/items.js`, `data/celebrations.js` | The shards shop: items, prices and movements |
 | `art/` | Card backgrounds and transparent subjects, `card-back.webp`, `shop.webp` (behind the shopkeeper), `shop-counter.webp` (in front), `keeper-*.webp` (her layers), `pack-*.webp` (foil packs and their highlights), `foe-*.webp` (opponents) |
 | `art/small/` | The same card art at 40% size, for grids |

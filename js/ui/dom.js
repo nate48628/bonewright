@@ -11,6 +11,12 @@ export function button(label, onClick, className = 'button') {
   return node;
 }
 
+/** Somebody who is still tapping quickly must not press what has only just appeared. */
+export function holdBack(...buttons) {
+  for (const b of buttons) b.disabled = true;
+  setTimeout(() => buttons.forEach((b) => (b.disabled = false)), 700);
+}
+
 let timer;
 export function toast(text) {
   const node = document.getElementById('toast');

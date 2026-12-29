@@ -7,7 +7,7 @@ import { baseOf, cardOf, keyFor, raceOf } from './copies.js';
 import { nothingWorn } from './items.js';
 import { RARITY_ORDER, rollPack } from './packs.js';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export function newGame(race = 'knight') {
   const loadout = {};
@@ -32,8 +32,9 @@ export function newGame(race = 'knight') {
     battle: null, // a fight in progress, see battle.js
     wins: {}, // opponent id: times beaten
     level: 1, // see levels.js
-    beaten: {}, // race: ids of the opponents beaten with it on this level
+    beaten: {}, // race: { opponent id: wins over it with this race on this level }
     rival: 0, // the strength opponents are matched to. 0 on level 1
+    sets: [], // ids of the card sets finished and paid for, see sets.js
     items: [], // ids of the cosmetic items owned, see data/items.js
     wearing: nothingWorn(), // the one in use of each kind, or null
   };
@@ -131,7 +132,7 @@ export function openPack(state, type = 'standard', { roll = rollPack, now = new 
   if (state.reveal || !Number.isSafeInteger(count) || count < 1 || !payment(state, type, count)) return null;
   state.shards -= costOf(state, type, count);
   state.packs[type] = Math.max(0, state.packs[type] - count);
-  const first = state.opened + 1, results = [];
+  const first = state.opened + 1, found = state.found.length, results = [];
   for (let i = 0; i < count; i++) {
     const pack = ++state.opened;
     for (const id of roll(type)) {
@@ -144,7 +145,8 @@ export function openPack(state, type = 'standard', { roll = rollPack, now = new 
   // upwards.
   const rank = (r) => RARITY_ORDER.indexOf(cardOf(r.id).rarity);
   results.sort((a, b) => rank(a) - rank(b));
-  state.reveal = { pack: first, packs: count, type, cards: results, next: 0 };
+  // found is how many different cards were known before. sets and level: see openPacks.
+  state.reveal = { pack: first, packs: count, type, cards: results, next: 0, found, sets: [], level: null };
   return state.reveal;
 }
 

@@ -1,6 +1,6 @@
 // Saving, loading, exporting and importing.
 import { CARD_BY_ID, CARDS } from '../../data/cards.js';
-import { ABILITIES_PER_PART, MAX_LEVEL, SLOTS } from '../../data/balance.js';
+import { ABILITIES_PER_PART, MAX_LEVEL, SLOTS, WINS_EACH } from '../../data/balance.js';
 import { PACK_TYPES } from '../../data/odds.js';
 import { OPPONENTS } from '../../data/opponents.js';
 import { RACES } from '../../data/races.js';
@@ -9,9 +9,10 @@ import { EFFECTS } from '../../data/effects.js';
 import { fighters, SIDES } from './battle.js';
 import { ITEMS } from '../../data/items.js';
 import { nothingWorn } from './items.js';
-import { MAX_RIVAL, WINS_PER_LEVEL, winsThisLevel } from './levels.js';
+import { levelUp, MAX_RIVAL, timesBeaten } from './levels.js';
 import { newGame, SAVE_VERSION } from './game.js';
 import { randomRace } from './packs.js';
+import { ALL_SETS, isComplete } from './sets.js';
 
 export const SAVE_KEY = 'bonewright.save';
 export const TEST_KEY = 'bonewright.test'; // test mode never touches the real save
@@ -41,6 +42,21 @@ function fromVersion1(old) {
 }
 
 /**
+ * Version 2 only noted whether an opponent was beaten with a race, which now counts as one
+ * win. It had no card sets: the ones already complete count as finished, but pay nothing,
+ * because they were collected when packs were plentiful.
+ */
+function fromVersion2(old) {
+  const data = structuredClone(old);
+  data.version = 3;
+  data.beaten = Object.fromEntries(Object.entries(data.beaten ?? {}).map(([race, ids]) => [race, Object.fromEntries((Array.isArray(ids) ? ids : []).map((id) => [id, 1]))]));
+  data.sets = null;
+  // A result still on the screen was paid by the old rules, so it cannot be shown any more.
+  if (data.battle?.result) data.battle = null;
+  return data;
+}
+
+/**
  * A fight in progress, or null if it no longer fits the cards, for example after
  * an update changed them. Dropping it costs nothing, so it is not an error.
  */
@@ -51,7 +67,10 @@ function checkBattle(b, state) {
   // Fights begun before there were levels have neither number.
   const { level = state.level, rival = 0 } = b;
   if (!whole(level) || level < 1 || !whole(rival) || rival > MAX_RIVAL) return null;
-  const battle = { foe: b.foe, race: b.race, level, rival, round: b.round, turn: b.turn, second: Boolean(b.second), hp: {}, wait: {}, effects: {}, result };
+  // Before version 0.11.0 nothing said how many wins came before this one.
+  const { before = timesBeaten(state, b.foe) } = b;
+  if (!whole(before) || before > WINS_EACH) return null;
+  const battle = { foe: b.foe, race: b.race, level, rival, before, round: b.round, turn: b.turn, second: Boolean(b.second), hp: {}, wait: {}, effects: {}, result };
   const all = fighters({ ...state, battle });
   for (const side of SIDES) {
     const hp = b.hp?.[side], wait = b.wait?.[side], effects = b.effects?.[side];
@@ -69,6 +88,7 @@ function checkBattle(b, state) {
 export function checkSave(data) {
   need(data && typeof data === 'object' && !Array.isArray(data), 'This is not a Bone-er-Battles save.');
   if (data.version === 1) data = fromVersion1(data);
+  if (data.version === 2) data = fromVersion2(data);
   need(data.version === SAVE_VERSION, 'This save is from a different version of the game.');
   need(whole(data.shards) && whole(data.opened), 'The shard or pack count is damaged.');
   const packs = {};
@@ -109,12 +129,13 @@ export function checkSave(data) {
     return { id: l.id, pack: l.pack, date: l.date, ...(Object.hasOwn(PACK_TYPES, type) ? { type } : {}) };
   });
   for (const l of legends) known.add(baseOf(l.id));
+  const found = [...known].filter((id) => CARD_BY_ID.has(id));
   let reveal = null;
   if (data.reveal) {
     const r = data.reveal;
     const many = r.packs ?? 1; // before version 0.7.0 packs were only opened one by one
     need(whole(r.pack) && whole(many) && many >= 1 && Object.hasOwn(PACK_TYPES, r.type) && Array.isArray(r.cards) && r.cards.length === PACK_TYPES[r.type].size * many && whole(r.next) && r.next <= r.cards.length, 'The pack being opened is damaged.');
-    reveal = { pack: r.pack, packs: many, type: r.type, next: r.next, cards: r.cards.map((c) => {
+    reveal = { pack: r.pack, packs: many, type: r.type, next: r.next, found: whole(r.found) ? Math.min(r.found, found.length) : found.length, sets: Array.isArray(r.sets) ? r.sets.filter((id) => ALL_SETS.includes(id)) : [], level: whole(r.level) ? r.level : null, cards: r.cards.map((c) => {
       const pack = c?.pack ?? r.pack;
       need(isCard(c?.id) && whole(c.level) && whole(c.shards) && whole(pack) && pack >= r.pack && pack < r.pack + many, 'The pack being opened is damaged.');
       return { id: c.id, pack, isNew: Boolean(c.isNew), raised: Boolean(c.raised ?? (!c.isNew && !c.shards)), level: c.level, shards: c.shards };
@@ -126,16 +147,19 @@ export function checkSave(data) {
   need(whole(level) && level >= 1 && whole(rival) && rival <= MAX_RIVAL && (level === 1) === (rival === 0), 'The game level is damaged.');
   const beaten = {};
   for (const r of Object.keys(RACES)) {
-    const ids = OPPONENTS.map((o) => o.id).filter((id) => data.beaten?.[r]?.includes?.(id));
-    if (ids.length) beaten[r] = ids;
+    const wins = OPPONENTS.map(({ id }) => [id, data.beaten?.[r]?.[id] ?? 0]).filter(([, n]) => n);
+    need(wins.every(([, n]) => whole(n)), 'The game level is damaged.');
+    if (wins.length) beaten[r] = Object.fromEntries(wins.map(([id, n]) => [id, Math.min(n, WINS_EACH)]));
   }
-  need(winsThisLevel({ beaten }) < WINS_PER_LEVEL, 'The game level is damaged.');
   // Items are only for show, so one that is unknown is left out instead of failing.
   const items = ITEMS.map((i) => i.id).filter((id) => Array.isArray(data.items) && data.items.includes(id));
   const wearing = nothingWorn();
   for (const { id, kind } of ITEMS) if (items.includes(id) && data.wearing?.[kind] === id) wearing[kind] = id;
-  const state = { version: SAVE_VERSION, shards: data.shards, packs, opened: data.opened, race, cards, found: [...known].filter((id) => CARD_BY_ID.has(id)), loadout, passive, legends, reveal, battle: null, wins, level, beaten, rival, items, wearing };
+  const state = { version: SAVE_VERSION, shards: data.shards, packs, opened: data.opened, race, cards, found, loadout, passive, legends, reveal, battle: null, wins, level, beaten, rival, sets: [], items, wearing };
+  state.sets = ALL_SETS.filter((id) => (Array.isArray(data.sets) ? data.sets.includes(id) : isComplete(state, id)));
   state.battle = checkBattle(data.battle, state);
+  // Nothing may be left to do on a level after an update that makes levels shorter.
+  if (!state.battle) levelUp(state);
   return state;
 }
 

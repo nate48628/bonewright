@@ -1,12 +1,13 @@
 // The four tabs.
 import { CARDS } from '../../data/cards.js';
-import { ATTUNED, SLOTS } from '../../data/balance.js';
+import { ATTUNED, SLOTS, WINS_EACH } from '../../data/balance.js';
 import { PACK_TYPES } from '../../data/odds.js';
 import { OPPONENTS } from '../../data/opponents.js';
 import { RACES } from '../../data/races.js';
 import { RARITIES, SHOP_LINES, SLOT_NAMES } from '../../data/theme.js';
 import { foeFighter, foeLoadout } from '../core/fighter.js';
-import { beatenWith, foeBuild, healthScale, rewardOf } from '../core/levels.js';
+import { foeBuild, healthScale, shardsFor, timesBeaten } from '../core/levels.js';
+import { SET_IDS } from '../core/sets.js';
 import { foeStrength, yourStrength } from '../core/strength.js';
 import { cardOf, keyFor, raceOf } from '../core/copies.js';
 import { canBuy, canSell, costOf, payment, powerAt, sellPrice } from '../core/game.js';
@@ -17,14 +18,21 @@ import { askToSell, priceOf } from './sale.js';
 import { createCard, describe, el, emblem, lookOf, rarityIcon, rarityOf } from './card.js';
 import { openDetails } from './details.js';
 import { button, openPanel } from './dom.js';
-import { prizeText, shardText } from './prize.js';
+import { packText, shardText } from './prize.js';
 import { showPortrait } from './portrait.js';
 import { createPack } from './pack.js';
-import { levelButton, racesBeaten } from './progress.js';
+import { bar, levelButton, nextGoal, pips, racesBeaten } from './progress.js';
+import { aRace } from './race.js';
+import { openSets, setsDone } from './sets.js';
 import { openOdds, openSettings } from './panels.js';
 import { openShardsShop } from './shards-shop.js';
 
-const line = SHOP_LINES[Math.floor(Math.random() * SHOP_LINES.length)];
+const linePicked = Math.random();
+function shopLine() {
+  const found = game.state.found.length, left = CARDS.length - found;
+  const lines = SHOP_LINES.filter((l) => left > 1 || !l.includes('{left}'));
+  return lines[Math.floor(linePicked * lines.length)].replace('{found}', found).replace('{left}', left);
+}
 
 function shardCount() {
   return el('p', 'shards', el('span', 'shards__icon'), `${game.state.shards.toLocaleString()} shards`);
@@ -54,7 +62,7 @@ function shopScene() {
   return scene;
 }
 
-export function packsScreen({ onOpen }) {
+export function packsScreen({ onOpen, onBattle }) {
   const { state } = game;
   const types = Object.keys(PACK_TYPES);
   if (!types.includes(chosen)) chosen = 'standard';
@@ -65,7 +73,7 @@ export function packsScreen({ onOpen }) {
     return amount === 'max' ? Math.max(1, most) : amount <= most ? amount : 1;
   };
   const one = button('Open one', () => onOpen(chosen, 1));
-  const main = button('', () => onOpen(chosen, owned() || buying()), 'button button--main');
+  const main = button('', () => (payment(state, chosen) ? onOpen(chosen, owned() || buying()) : onBattle()), 'button button--main');
   const amounts = [1, 5, 10, 'max'].map((n) => {
     const b = button('', () => {
       amount = n;
@@ -74,7 +82,7 @@ export function packsScreen({ onOpen }) {
     b.amount = n;
     return b;
   });
-  const howMany = el('div', 'amounts', ...amounts), note = el('p', 'shop__note', 'Open these first, then you can buy more.');
+  const howMany = el('div', 'amounts', ...amounts), note = el('p', 'shop__note');
   const packs = types.map((type) => {
     const { name, size, price } = PACK_TYPES[type];
     const cost = state.packs[type] ? `${state.packs[type].toLocaleString()} owned` : `${price} shards`;
@@ -90,8 +98,9 @@ export function packsScreen({ onOpen }) {
   const show = () => {
     for (const p of packs) p.setAttribute('aria-pressed', p.dataset.type === chosen);
     const { name, price } = PACK_TYPES[chosen], most = canBuy(state, chosen), have = owned(), count = buying();
-    howMany.hidden = have > 0;
-    note.hidden = !have;
+    howMany.hidden = have > 0 || most < 2;
+    note.hidden = !howMany.hidden;
+    note.textContent = have ? 'Open these first, then you can buy more.' : nextGoal(state);
     for (const b of amounts) {
       const max = b.amount === 'max';
       b.textContent = max ? (most > 1 ? `Max ${most}` : 'Max') : b.amount;
@@ -99,11 +108,10 @@ export function packsScreen({ onOpen }) {
       b.disabled = max ? !most : b.amount > most;
       b.setAttribute('aria-pressed', !b.disabled && (max ? amount === 'max' : amount !== 'max' && b.amount === count));
     }
-    main.disabled = !have && !most;
     one.hidden = have < 2;
-    main.textContent = have > 1 ? `Open all ${have.toLocaleString()}` : have ? `Open ${name.toLowerCase()}` : most ? `Buy ${count} for ${costOf(state, chosen, count).toLocaleString()} shards` : `You need ${price - state.shards} more shards`;
+    main.textContent = have > 1 ? `Open all ${have.toLocaleString()}` : have ? `Open ${name.toLowerCase()}` : most ? `Buy ${count} for ${costOf(state, chosen, count).toLocaleString()} shards` : `Win ${price - state.shards} more shards`;
   };
-  const screen = el('section', 'screen shop', shopScene(), topbar(shardCount()), el('p', 'shop__line', line), el('div', 'shop__space'), el('div', 'wares', ...packs),
+  const screen = el('section', 'screen shop', shopScene(), topbar(shardCount()), el('p', 'shop__line', shopLine()), el('div', 'shop__space'), el('div', 'wares', ...packs),
     el('div', 'shop__actions', howMany, note, el('div', 'shop__open', one, main), el('div', 'shop__open', button('See the odds', openOdds), button('Shards shop', openShardsShop))));
   show();
   return screen;
@@ -194,8 +202,16 @@ export function collectionScreen() {
     selling = selling ? null : new Set();
     rerender();
   }, 'chip');
-  const title = selling ? 'Tap cards to sell' : filter.race === 'all' ? `${shown.filter((c) => found.includes(c.id)).length} of ${shown.length} found` : `${here.length} of ${shown.length} ${RACES[filter.race].name}`;
-  return el('section', 'screen', el('header', 'topbar', el('p', 'topbar__title', title), el('div', 'topbar__buttons', mode, ...(selling ? [] : [button('Settings', openSettings, 'chip')]))), grid,
+  const have = filter.race === 'all' ? shown.filter((c) => found.includes(c.id)).length : here.length;
+  const title = selling ? el('p', 'topbar__title', 'Tap cards to sell')
+    : el('div', 'topbar__title topbar__title--bar', el('p', '', `${have} of ${shown.length} ${filter.race === 'all' ? 'found' : RACES[filter.race].name}`), bar(shown.length ? have / shown.length : 0));
+  const sets = button(`Sets ${setsDone(game.state)}/${SET_IDS.length}`, () => openSets((rarity, race) => {
+    Object.assign(filter, { rarity, race, kind: 'all' });
+    grid.scrollTop = 0;
+    rerender();
+  }), 'chip');
+  sets.setAttribute('aria-label', `Card sets, ${setsDone(game.state)} of ${SET_IDS.length} finished`);
+  return el('section', 'screen', el('header', 'topbar', title, el('div', 'topbar__buttons', mode, ...(selling ? [] : [sets]))), grid,
     el('div', 'filterbar', raceRow, rarities, el('div', 'filters', ...KINDS.map(([v, t]) => pick('kind', v, t)))),
     ...(selling ? [el('div', 'actions actions--sale', all, go)] : []));
 }
@@ -220,18 +236,18 @@ function openLoadout() {
 
 export function battleScreen({ onFight }) {
   const title = el('div', 'foe__title'), stage = el('div', 'foe__stage'), info = el('div', 'foe__info');
-  const races = Object.keys(RACES).length, { rival, level } = game.state;
+  const { rival, level, race } = game.state;
   const faces = OPPONENTS.map((o) => {
     const img = el('img');
     img.src = `art/foe-${o.appearance.art}-face.webp`;
     img.alt = '';
     img.draggable = false;
-    const done = beatenWith(game.state, o.id).length;
-    const b = button([img, el('span', done === races ? 'is-done' : '', `${done}/${races}`)], () => {
+    const wins = timesBeaten(game.state, o.id);
+    const b = button([img, pips(wins)], () => {
       foe = o;
       show();
     }, 'face');
-    b.setAttribute('aria-label', `${o.name}, beaten with ${done} of ${races} races`);
+    b.setAttribute('aria-label', `${o.name}${race ? `, ${wins} of ${WINS_EACH} wins as ${aRace(race)}` : ''}`);
     return b;
   });
   const show = () => {
@@ -242,9 +258,17 @@ export function battleScreen({ onFight }) {
     info.replaceChildren(
       statList({ ...stats, health: Math.round(stats.health * healthScale(rival)) }),
       el('p', 'foe__strength', 'Average strength ', el('b', '', String(foeStrength(foe, build))), ...(game.state.race ? [' · Yours ', el('b', '', String(yourStrength(game.state)))] : [])),
-      el('p', 'foe__reward', `Win: ${prizeText(rewardOf(foe, level))}`),
+      el('p', 'foe__reward', `Each win: ${shardText(shardsFor(foe, level))}`),
+      ...(race ? [nextPrize()] : []),
     );
   };
+  /** How far the packs are that the last win with this race pays. */
+  function nextPrize() {
+    const left = WINS_EACH - timesBeaten(game.state, foe.id);
+    if (left) return el('p', 'foe__prize', `${left} more ${left === 1 ? 'win' : 'wins'} as ${aRace(race)}: ${packText(foe.reward.packs)}`);
+    const all = Object.keys(RACES).every((r) => timesBeaten(game.state, foe.id, r) === WINS_EACH);
+    return el('p', 'foe__prize is-done', all ? 'Done with every race on this level.' : `Done as ${aRace(race)}. Another race pays packs again.`);
+  }
   show();
   const fight = button('Fight', () => onFight(foe.id), 'button button--main');
   return el('section', 'screen foe', stage, info, el('div', 'faces', ...faces), el('div', 'actions', button('See cards', openLoadout), fight));

@@ -1,8 +1,9 @@
 // Race emblems, match-ups, and choosing your race.
 import { RACES } from '../../data/races.js';
-import { ATTUNED } from '../../data/balance.js';
+import { ATTUNED, WINS_EACH } from '../../data/balance.js';
 import { raceOf } from '../core/copies.js';
 import { matchup, setRace } from '../core/game.js';
+import { timesBeaten } from '../core/levels.js';
 import { bestStrength } from '../core/strength.js';
 import { OPPONENTS } from '../../data/opponents.js';
 import { play } from '../audio.js';
@@ -26,7 +27,7 @@ export function matchupLine(mine, theirs) {
 
 /** Asked on the first visit, where it needs an answer, and on request later. */
 export function chooseRace() {
-  const { race: now, cards, beaten, level } = game.state;
+  const { race: now, cards, level } = game.state;
   let picked = now;
   const confirm = button('Choose a race', () => {
     if (!game.commit((s) => setRace(s, picked))) return;
@@ -43,7 +44,8 @@ export function chooseRace() {
   const top = strength && Math.max(...Object.values(strength));
   const rows = Object.entries(RACES).map(([id, race]) => {
     const mine = Object.keys(cards).filter((key) => raceOf(key) === id).length;
-    const row = button([emblem(id), el('span', 'race__text', el('span', 'race__name', el('strong', '', race.name), ...(strength ? [el('span', `race__strength ${strength[id] === top ? 'is-top' : ''}`, 'Strength ', el('b', '', String(strength[id])))] : [])), el('span', '', now ? `${mine} ${race.name} ${mine === 1 ? 'card' : 'cards'}. Level ${level}: ${beaten[id]?.length ?? 0} of ${OPPONENTS.length} beaten.` : race.text), el('span', 'race__match', `Beats ${RACES[race.beats].name}. Loses to ${RACES[losesTo(id)].name}.`))], () => {
+    const wins = OPPONENTS.reduce((sum, foe) => sum + timesBeaten(game.state, foe.id, id), 0);
+    const row = button([emblem(id), el('span', 'race__text', el('span', 'race__name', el('strong', '', race.name), ...(strength ? [el('span', `race__strength ${strength[id] === top ? 'is-top' : ''}`, 'Strength ', el('b', '', String(strength[id])))] : [])), el('span', '', now ? `${mine} ${race.name} ${mine === 1 ? 'card' : 'cards'}. Level ${level}: ${wins} of ${OPPONENTS.length * WINS_EACH} wins.` : race.text), el('span', 'race__match', `Beats ${RACES[race.beats].name}. Loses to ${RACES[losesTo(id)].name}.`))], () => {
       picked = id;
       show();
     }, 'race');

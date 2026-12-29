@@ -1,14 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { CARDS_NEEDED, WINS_EACH } from '../data/balance.js';
 import { CARDS } from '../data/cards.js';
 import { OPPONENTS } from '../data/opponents.js';
 import { RACES } from '../data/races.js';
 import { act, chooseMove, fighters, leaveBattle, startBattle } from '../js/core/battle.js';
 import { equipBest } from '../js/core/best.js';
 import { newGame, setRace } from '../js/core/game.js';
-import { allRaceStrength, beatenWith, foeBuild, healthScale, recordWin, rewardOf, WINS_PER_LEVEL, winsThisLevel } from '../js/core/levels.js';
+import { allRaceStrength, cardsNeeded, foeBuild, healthScale, levelUp, recordWin, shardsFor, timesBeaten, WINS_PER_LEVEL, winsThisLevel } from '../js/core/levels.js';
 import { rollPack } from '../js/core/packs.js';
 import { checkSave } from '../js/core/save.js';
+import { openPacks } from '../js/core/sets.js';
 import { foeStrength } from '../js/core/strength.js';
 import { gift, seeded } from './helpers.js';
 
@@ -21,25 +23,61 @@ const player = (packs, seed = 7) => {
   }
   return s;
 };
-/** Beats everyone with every race, except the last `left` of the 25 wins. */
+/** Finds cards without owning them, until this many are known. */
+const find = (s, count) => {
+  for (const { id } of CARDS) if (s.found.length < count && !s.found.includes(id)) s.found.push(id);
+};
+/** Finds the cards a level takes, and beats everyone as often as it takes, except the last `left` wins. */
 const clear = (s, left = 0) => {
-  const all = races.flatMap((race) => OPPONENTS.map((o) => [race, o.id]));
-  return all.slice(0, all.length - left).map(([race, id]) => {
+  find(s, cardsNeeded(s.level));
+  const all = races.flatMap((race) => OPPONENTS.flatMap((o) => Array(WINS_EACH).fill([race, o.id])));
+  for (const [race, id] of all.slice(0, all.length - left)) {
     s.race = race;
-    return recordWin(s, id);
-  }).at(-1);
+    recordWin(s, id);
+  }
+  return levelUp(s);
 };
 
-test('a level takes a win over every opponent with every race, and nothing less', () => {
+test('a level takes every win with every race, and nothing less', () => {
   const s = player(5);
-  assert.equal(WINS_PER_LEVEL, 25);
-  for (let i = 0; i < 30; i++) recordWin(s, 'baker');
-  assert.deepEqual([s.level, winsThisLevel(s), beatenWith(s, 'baker')], [1, 1, ['orc']], 'the same win counts once');
+  assert.equal(WINS_PER_LEVEL, 75);
+  assert.deepEqual(Array.from({ length: 30 }, () => recordWin(s, 'baker')).map((last, i) => last && i + 1).filter(Boolean), [WINS_EACH], 'only one of them is the last');
+  assert.deepEqual([winsThisLevel(s), timesBeaten(s, 'baker'), timesBeaten(s, 'baker', 'wizard'), timesBeaten(s, 'demon')], [WINS_EACH, WINS_EACH, 0, 0], 'more wins count for nothing');
   assert.equal(clear(s, 1), false);
-  assert.deepEqual([s.level, winsThisLevel(s)], [1, 24]);
+  assert.deepEqual([s.level, winsThisLevel(s)], [1, 74]);
   const before = allRaceStrength(s);
   assert.equal(recordWin(s, 'demon'), true);
+  assert.equal(levelUp(s), true);
   assert.deepEqual([s.level, winsThisLevel(s), s.beaten, s.rival], [2, 0, {}, Math.round(before)]);
+  assert.equal(levelUp(s), false, 'once');
+});
+
+test('a level also takes different cards, and the pack that holds the last one finishes it', () => {
+  assert.deepEqual([1, 2, 3, 4, 50].map(cardsNeeded), [...CARDS_NEEDED, CARDS_NEEDED.at(-1), CARDS_NEEDED.at(-1)]);
+  // Never more than there are cards up to Epic, or luck alone could hold a player back for good.
+  const usual = CARDS.filter((c) => !['legendary', 'mythic'].includes(c.rarity));
+  assert.ok(CARDS_NEEDED.every((n, i) => n <= usual.length && n >= (CARDS_NEEDED[i - 1] ?? 0)));
+  const s = newGame('orc');
+  s.race = 'orc';
+  find(s, CARDS_NEEDED[0] - 1);
+  for (const r of races) s.beaten[r] = Object.fromEntries(OPPONENTS.map((o) => [o.id, WINS_EACH]));
+  assert.equal(levelUp(s), false);
+  assert.deepEqual(checkSave(structuredClone(s)), s, 'waiting for a card is a normal state');
+  const [last] = CARDS.filter((c) => !s.found.includes(c.id)), known = CARDS.find((c) => s.found.includes(c.id));
+  s.packs.standard = 2;
+  assert.equal(openPacks(s, 'standard', { roll: () => Array(10).fill(`${known.id}@orc`) }).level, null);
+  s.reveal = null;
+  const reveal = openPacks(s, 'standard', { roll: () => [`${last.id}@orc`, ...Array(9).fill(`${known.id}@orc`)] });
+  assert.deepEqual([reveal.level, s.level, s.beaten, s.rival > 0], [2, 2, {}, true]);
+  assert.deepEqual(checkSave(structuredClone(s)), s);
+});
+
+test('a save that has done everything after the rules got easier moves on by itself', () => {
+  const s = player(200);
+  find(s, CARDS.length);
+  for (const r of races) s.beaten[r] = Object.fromEntries(OPPONENTS.map((o) => [o.id, WINS_EACH + 4]));
+  const now = checkSave(s);
+  assert.deepEqual([now.level, now.beaten, now.rival], [2, {}, Math.round(allRaceStrength(s))]);
 });
 
 test('only a real win counts, with the race it was won with', () => {
@@ -48,11 +86,11 @@ test('only a real win counts, with the race it was won with', () => {
   assert.ok(startBattle(s, 'baker', 'orc'));
   while (!s.battle.result) act(s, chooseMove(s.battle, fighters(s), s.battle.turn));
   assert.equal(s.battle.result, 'won');
-  assert.deepEqual(s.beaten, { orc: ['baker'] });
+  assert.deepEqual(s.beaten, { orc: { baker: 1 } });
   leaveBattle(s);
   startBattle(s, 'countess');
   leaveBattle(s);
-  assert.deepEqual(s.beaten, { orc: ['baker'] }, 'giving up does not');
+  assert.deepEqual(s.beaten, { orc: { baker: 1 } }, 'giving up does not');
 });
 
 test('on level 1 opponents are what they always were', () => {
@@ -112,16 +150,18 @@ test('a player stays about as likely to win on every level, and fights stay as l
   }
 });
 
-test('both sides get the same extra health, and wins pay more', () => {
+test('both sides get the same extra health, and wins pay more shards', () => {
   assert.deepEqual([0, 100, 230, 460, 920].map(healthScale), [1, 1, 1, 1.4, 2]);
   const s = player(30);
   clear(s);
   startBattle(s, 'demon', 'orc');
   const { you, foe } = fighters(s), scale = healthScale(s.rival);
   assert.deepEqual([you.maxHp, foe.maxHp], [you, foe].map((f) => Math.round(f.stats.health * scale)));
-  const maura = OPPONENTS.at(-1);
-  assert.deepEqual(rewardOf(maura, 1), maura.reward);
-  assert.deepEqual(rewardOf(maura, 3), { shards: 750, packs: { gilded: 8 } });
+  for (const o of OPPONENTS) {
+    assert.equal(shardsFor(o, 1), o.reward.shards);
+    for (let level = 1; level < 40; level++) assert.ok(shardsFor(o, level + 1) > shardsFor(o, level));
+  }
+  assert.equal(shardsFor(OPPONENTS.at(-1), 3), 35);
 });
 
 test('the last win of a level keeps its fight as it was, also after closing the game', () => {
@@ -136,20 +176,21 @@ test('the last win of a level keeps its fight as it was, also after closing the 
   s.battle.hp.foe = 1;
   s.battle.turn = 'you';
   act(s, 0);
-  assert.deepEqual([s.level, s.battle.level, s.battle.rival, s.shards - shards], [3, 2, rival, 625]);
+  assert.deepEqual([s.level, s.battle.level, s.battle.rival, s.battle.before, s.shards - shards], [3, 2, rival, WINS_EACH - 1, 30]);
   assert.equal(fighters(s).foe.maxHp, hp);
   assert.deepEqual(checkSave(structuredClone(s)), s);
 });
 
 test('saves from before there were levels start on level 1, and damaged ones are refused', () => {
   const old = player(3);
-  for (const key of ['level', 'beaten', 'rival', 'passive']) delete old[key];
-  startBattle(Object.assign(old, { rival: 0, level: 1 }), 'baker', 'orc');
-  for (const key of ['level', 'rival']) delete old[key], delete old.battle[key];
+  startBattle(old, 'baker', 'orc');
+  old.version = 2;
+  for (const key of ['level', 'beaten', 'rival', 'passive', 'sets']) delete old[key];
+  for (const key of ['level', 'rival', 'before']) delete old.battle[key];
   const s = checkSave(old);
   assert.deepEqual([s.level, s.beaten, s.rival, s.passive, s.battle?.foe], [1, {}, 0, null, 'baker']);
-  for (const change of [{ level: 0 }, { level: 2 }, { rival: 300 }, { level: 2, rival: 1e9 }, { level: 2, rival: -4 }, { beaten: Object.fromEntries(races.map((r) => [r, OPPONENTS.map((o) => o.id)])) }]) {
+  for (const change of [{ level: 0 }, { level: 2 }, { rival: 300 }, { level: 2, rival: 1e9 }, { level: 2, rival: -4 }, { beaten: { orc: { baker: -1 } } }, { beaten: { orc: { baker: 1.5 } } }, { beaten: { orc: { baker: '1' } } }]) {
     assert.throws(() => checkSave({ ...player(3), ...change }), /level is damaged/);
   }
-  assert.deepEqual(checkSave({ ...player(3), beaten: { orc: ['baker', 'nobody', 'baker'], elf: ['demon'] } }).beaten, { orc: ['baker'] });
+  assert.deepEqual(checkSave({ ...player(3), beaten: { orc: { baker: 2, nobody: 3, demon: 0, fighter: 99 }, elf: { demon: 1 }, knight: {} } }).beaten, { orc: { baker: 2, fighter: WINS_EACH } });
 });

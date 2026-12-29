@@ -5,23 +5,23 @@ import { effectShort, passiveShort } from '../../data/effects.js';
 import { RACES } from '../../data/races.js';
 import { act, chooseMove, damageOf, fighters, foeById, leaveBattle, startBattle } from '../core/battle.js';
 import { foeLoadout } from '../core/fighter.js';
-import { beatenWith, foeBuild, rewardOf } from '../core/levels.js';
+import { foeBuild, shardsFor, WINS_PER_LEVEL, winsThisLevel } from '../core/levels.js';
 import { cardOf } from '../core/copies.js';
-import { matchup } from '../core/game.js';
-import { LOSS_SHARDS } from '../../data/balance.js';
+import { canBuy, matchup, packCount } from '../core/game.js';
+import { LOSS_SHARDS, WINS_EACH } from '../../data/balance.js';
 import { buzz, hush, play, playMusic } from '../audio.js';
 import { settings } from '../settings.js';
 import { game } from '../store.js';
 import { bodyOf, flinch, strike, walkIn } from './body.js';
 import { artUrl, el, emblem, rarityOf } from './card.js';
 import { celebrate } from './celebrate.js';
-import { button } from './dom.js';
+import { button, holdBack } from './dom.js';
 import { confirmFirst } from './panels.js';
 import { showPortrait } from './portrait.js';
 import { quality } from './quality.js';
 import { aRace, matchupLine } from './race.js';
-import { prizeText } from './prize.js';
-import { winsText } from './progress.js';
+import { packText, shardText } from './prize.js';
+import { nextGoal, pips, winsText } from './progress.js';
 
 const HEALS = ['heal', 'mend'];
 const OVER_TIME = { poison: 'Poison', burn: 'Burn', bleed: 'Bleeding' };
@@ -40,8 +40,6 @@ function soloMatch() {
     name: opponent.name,
     look: opponent.appearance,
     about: `Level ${battle.level}`,
-    // A win that was already counted on this level, so the result can say so.
-    again: !battle.result && beatenWith(game.state, battle.foe).includes(game.state.race),
     you: { loadout: game.state.loadout, passive: game.state.passive, cheer: game.state.wearing.celebration },
     foe: { loadout: foeLoadout(opponent, battle.race, foeBuild(opponent, battle.rival).cards), passive: null, cheer: null },
     get battle() {
@@ -299,21 +297,39 @@ export class Fight {
     }
     hush(3);
     play('fell');
-    // Beating the last opponent with the last race raised the level at once.
+    // The last win a level needs raises it at once.
     const { level } = game.state, raised = won && match.solo && level > battle.level;
     setTimeout(() => play(raised ? 'levelUp' : won ? 'win' : 'lose'), 320);
     if (raised && !this.reopened) buzz([80, 60, 80, 60, 240]);
     this.say(match.gaveUp === 'foe' ? `${this.name} gave up` : match.gaveUp ? 'You gave up' : won ? `${this.name} is beaten` : 'You were beaten');
     if (!match.solo) return this.showVersusResult(won);
-    const mine = this.all.you.race, theirs = this.all.foe.race;
-    const weak = !won && matchup(mine, theirs) < 1;
+    const mine = this.all.you.race, theirs = this.all.foe.race, as = aRace(mine);
+    // How many wins over it with this race the level counted, this one included.
+    const wins = battle.before + 1, paid = won && wins === WINS_EACH, { packs } = match.opponent.reward;
+    const hints = [];
+    if (raised) hints.push('This level is done. Opponents are now matched to your strength, and pay more shards.');
+    else if (won && wins < WINS_EACH) hints.push([pips(wins), ` ${wins} of ${WINS_EACH} wins as ${as}`], `The last one also pays ${packText(packs)}.`);
+    else if (won) hints.push(paid ? `${this.name} is done as ${as}.` : `You had already beaten ${this.name} ${WINS_EACH} times as ${as}.`, winsThisLevel(game.state) === WINS_PER_LEVEL ? nextGoal(game.state) : `Level ${level}: ${winsText(game.state)}`);
+    else if (matchup(mine, theirs) < 1) hints.push(`${RACES[mine].name} is weak against ${RACES[theirs].name}, but ${this.name}’s race changes every fight.`);
+    const canOpen = packCount(game.state) > 0 || canBuy(game.state, 'standard') > 0;
+    const main = (yes) => `button ${yes ? 'button--main' : ''}`;
+    const buttons = [button('Opponents', () => this.leave('battle')),
+      canOpen ? button('Open packs', () => this.leave('packs'), main(won)) : button('Change cards', () => this.leave('character')),
+      button('Fight again', () => this.repeat(), main(!won || !canOpen))];
+    holdBack(...buttons);
     this.bottom.replaceChildren(
-      el('div', `fight__result ${raised ? 'is-raised' : ''}`, el('h2', '', raised ? `Level ${level}!` : won ? 'You win' : 'You lose'), el('p', '', won ? prizeText(rewardOf(match.opponent, battle.level)) : `${LOSS_SHARDS} shards`),
-        ...(raised ? [el('p', 'fight__hint', 'You beat everyone with every race. Opponents are now matched to your strength, and pay more.')] : []),
-        ...(won && !raised ? [el('p', 'fight__hint', match.again ? `You had already beaten ${this.name} as ${aRace(mine)} on this level.` : `Level ${level}: ${winsText(game.state)}`)] : []),
-        ...(weak ? [el('p', 'fight__hint', `${RACES[mine].name} is weak against ${RACES[theirs].name}, but ${this.name}’s race changes every fight.`)] : [])),
-      el('div', 'actions', button('Opponents', () => this.leave('battle')), button(won ? 'Open packs' : 'Change cards', () => this.leave(won ? 'packs' : 'character'), 'button button--main')),
+      el('div', `fight__result ${raised ? 'is-raised' : ''}`, el('h2', '', raised ? `Level ${level}!` : won ? 'You win' : 'You lose'),
+        el('p', '', shardText(won ? shardsFor(match.opponent, battle.level) : LOSS_SHARDS), ...(paid ? [` and ${packText(packs)}`] : [])),
+        ...hints.map((h) => el('p', 'fight__hint', ...[h].flat()))),
+      el('div', 'actions', ...buttons),
     );
+  }
+
+  /** The same opponent once more, unless a friend was waiting for this fight to end. */
+  repeat() {
+    const { id } = this.match.opponent;
+    this.leave('battle');
+    if (!this.active) this.start(id);
   }
 
   // ---------- against another player ----------

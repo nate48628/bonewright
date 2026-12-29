@@ -12,6 +12,7 @@ test('a Legendary or Mythic remembers its pack, and the odds shown are those of 
   assert.equal(oneIn('gilded', 'mythic'), '1 in 1,000');
   for (const type of Object.keys(PACK_TYPES)) {
     const s = newGame();
+    s.packs[type] = 1;
     openPack(s, type, { roll: (t) => rollPack(t, () => 0) }); // 0 always rolls the rarest
     assert.ok(s.legends.length && s.legends.every((l) => l.type === type));
     assert.deepEqual(checkSave(structuredClone(s)).legends, s.legends);

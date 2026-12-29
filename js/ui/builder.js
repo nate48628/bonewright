@@ -9,7 +9,8 @@ import { healthScale } from '../core/levels.js';
 import { cardOf, raceOf } from '../core/copies.js';
 import { abilityPowerIn, equip, findEquipped, isMatched, levelScale, partStats, passiveAt, totalStats, unequip } from '../core/game.js';
 import { oneIn, RARITY_ORDER } from '../core/packs.js';
-import { yourStrength } from '../core/strength.js';
+import { yourFighter } from '../core/fighter.js';
+import { strengthOf, yourStrength } from '../core/strength.js';
 import { play } from '../audio.js';
 import { game } from '../store.js';
 import { bodyOf, pop } from './body.js';
@@ -56,15 +57,21 @@ function bestBar({ race, loadout, passive, cards }) {
     if (done) play('equip');
     return done;
   };
+  const builds = [true, false].map((raceFirst) => {
+    const build = bestBuild(game.state, raceFirst);
+    return { isBest: sameBuild(build, now), strength: strengthOf(yourFighter({ ...game.state, ...build })) };
+  });
+  // The stronger of the two stands out: with few cards that is seldom one race alone.
+  const strongest = builds[0].strength >= builds[1].strength ? 0 : 1;
   const best = (raceFirst, label, done, kind) => {
-    const isBest = sameBuild(bestBuild(game.state, raceFirst), now);
-    const b = button(isBest ? done : label, () => {
+    const i = raceFirst ? 0 : 1, { isBest, strength } = builds[i];
+    const b = button([isBest ? done : label, el('span', 'button__more', `Strength ${strength}`)], () => {
       undo = null;
       if (apply((s) => equipBest(s, raceFirst))) {
         undo = { before: now, after: { loadout: game.state.loadout, passive: game.state.passive } };
         window.dispatchEvent(new Event('render')); // to show the way back
       }
-    }, `button ${kind}`);
+    }, `button ${kind} ${i === strongest ? 'button--main' : ''}`);
     b.disabled = isBest;
     return b;
   };
@@ -72,7 +79,7 @@ function bestBar({ race, loadout, passive, cards }) {
   const canUndo = undo && sameBuild(undo.after, now) && [undo.before.passive, ...SLOTS.flatMap((s) => [undo.before.loadout[s].part, ...undo.before.loadout[s].abilities])].every((key) => !key || cards[key]);
   return el('div', 'actions actions--best',
     ...(canUndo ? [button('Undo', () => apply((s) => void Object.assign(s, structuredClone(undo.before))), 'button button--undo')] : []),
-    best(true, `Equip best ${RACES[race].name}`, `Best ${RACES[race].name} equipped`, 'button--main'),
+    best(true, `Equip best ${RACES[race].name}`, `Best ${RACES[race].name} equipped`, 'button--race'),
     best(false, 'Equip strongest overall', 'Strongest equipped', 'button--any'));
 }
 

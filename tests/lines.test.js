@@ -163,8 +163,12 @@ test('Nostr: a server that refuses everything is left alone', async () => {
 
 for (const [Kind, Server] of [[MqttLine, MqttServer], [NostrLine, NostrServer]]) {
   test(`${Kind.name}: a dead connection is noticed and replaced, less and less often`, async (t) => {
-    const settle = async () => {
-      for (let i = 0; i < 40; i++) await new Promise((done) => setImmediate(done));
+    // Only the timers are pretended. Sockets and signatures need a little real time, and
+    // more of it on a busy computer.
+    const settle = async (ms = 4) => {
+      const end = performance.now() + ms;
+      do for (let i = 0; i < 40; i++) await new Promise((done) => setImmediate(done));
+      while (performance.now() < end);
     };
     t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
     const pass = async (ms) => {
@@ -180,7 +184,7 @@ for (const [Kind, Server] of [[MqttLine, MqttServer], [NostrLine, NostrServer]])
     assert.equal(server.visits, 1, 'signs of life keep it open');
     server.silent = true;
     line.say('hello');
-    await settle();
+    await settle(80);
     await pass(8000);
     assert.ok(!line.ready, 'an answer is missed soon after a message');
     const before = server.visits;

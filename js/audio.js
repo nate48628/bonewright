@@ -189,5 +189,6 @@ export function play(name, ...how) {
 
 /** Extra feedback only. iPhones do not support it. */
 export function buzz(pattern) {
-  if (settings.vibration) navigator.vibrate?.(pattern);
+  // Refused, with a message in the console, until the page has been tapped.
+  if (settings.vibration && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(pattern);
 }

@@ -1,12 +1,13 @@
 // Test mode panel. Loaded only after test mode is switched on, and it works on
 // its own save.
 import { CARDS } from '../../data/cards.js';
-import { MAX_LEVEL } from '../../data/balance.js';
+import { MAX_LEVEL, WINS_EACH } from '../../data/balance.js';
 import { ITEMS } from '../../data/items.js';
 import { OPPONENTS } from '../../data/opponents.js';
 import { RACES } from '../../data/races.js';
 import { keyFor } from '../core/copies.js';
-import { recordWin } from '../core/levels.js';
+import { addCard } from '../core/game.js';
+import { cardsNeeded, levelUp, recordWin, timesBeaten } from '../core/levels.js';
 import { PACK_TYPES } from '../../data/odds.js';
 import { RARITIES } from '../../data/theme.js';
 import { game } from '../store.js';
@@ -24,15 +25,21 @@ export function startTestMode() {
   document.querySelector('.app').prepend(el('div', 'testbar', button('Test mode', open, 'chip'), fps));
 }
 
-/** Wins every fight that is left on this level. */
+/** Wins every fight and finds every card that is left on this level. */
 function finishLevel(s) {
-  const { level, race: mine } = s;
-  for (const race of Object.keys(RACES)) for (const foe of OPPONENTS) {
-    if (s.level > level) continue;
+  const { race: mine } = s, races = Object.keys(RACES);
+  for (const race of races) for (const foe of OPPONENTS) {
     s.race = race;
-    recordWin(s, foe.id);
+    while (timesBeaten(s, foe.id) < WINS_EACH) recordWin(s, foe.id);
   }
   s.race = mine;
+  for (const { id } of CARDS) if (!s.found.includes(id) && s.found.length < cardsNeeded(s.level)) addCard(s, keyFor(id, mine ?? races[0]));
+  levelUp(s);
+}
+/** Gives every card for every race, at least at this level. The next pack pays for the sets. */
+function giveAll(s, level) {
+  for (const key of every()) s.cards[key] = Math.max(level, s.cards[key] ?? 0);
+  s.found = CARDS.map((c) => c.id);
 }
 
 function open() {
@@ -57,8 +64,8 @@ function open() {
       button('1,000 shards', () => game.commit((s) => void (s.shards += 1000))),
       button('All shop items', () => game.commit((s) => void (s.items = ITEMS.map((i) => i.id))))),
     el('div', 'actions actions--flat',
-      button('Unlock all cards', () => game.commit((s) => { for (const k of every()) s.cards[k] ??= 1; })),
-      button('Max all cards', () => game.commit((s) => { for (const k of every()) s.cards[k] = MAX_LEVEL; }))),
+      button('Unlock all cards', () => game.commit((s) => giveAll(s, 1))),
+      button('Max all cards', () => game.commit((s) => giveAll(s, MAX_LEVEL)))),
     button('Finish this level', () => game.commit(finishLevel), 'button button--wide'),
     button('Leave test mode', () => game.setTestMode(false), 'button button--wide')));
 }

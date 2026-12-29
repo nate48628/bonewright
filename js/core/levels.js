@@ -1,20 +1,23 @@
-// The game level. It goes up once every opponent has been beaten with every race,
-// and the opponents are then matched to how strong the player has become.
+// The game level. It goes up once every opponent has been beaten often enough with every
+// race and enough different cards have been found. The opponents are then matched to how
+// strong the player has become.
 //
 // Everything here is measured with strengthOf, for the player and the opponents
 // alike, so a level is as hard for a player with few cards as for one with many.
-import { LEVEL_REWARD } from '../../data/balance.js';
+import { CARDS_NEEDED, LEVEL_REWARD, WINS_EACH } from '../../data/balance.js';
 import { OPPONENTS } from '../../data/opponents.js';
 import { RACES } from '../../data/races.js';
 import { firstBuild } from './fighter.js';
 import { bestStrength, foeStrength } from './strength.js';
 
 const races = Object.keys(RACES);
-export const WINS_PER_LEVEL = OPPONENTS.length * races.length;
+export const WINS_PER_LEVEL = OPPONENTS.length * races.length * WINS_EACH;
 
-/** Races the player has beaten an opponent with on this level. */
-export const beatenWith = (state, foeId) => races.filter((race) => state.beaten[race]?.includes(foeId));
-export const winsThisLevel = (state) => OPPONENTS.reduce((sum, foe) => sum + beatenWith(state, foe.id).length, 0);
+/** Wins over an opponent with a race on this level. More than WINS_EACH are not counted. */
+export const timesBeaten = (state, foeId, race = state.race) => state.beaten[race]?.[foeId] ?? 0;
+export const winsThisLevel = (state) => OPPONENTS.reduce((sum, foe) => sum + races.reduce((n, race) => n + timesBeaten(state, foe.id, race), 0), 0);
+/** How many different cards have to be found to finish a level. */
+export const cardsNeeded = (level) => CARDS_NEEDED[Math.min(level, CARDS_NEEDED.length) - 1];
 
 /**
  * The player's strength over all five races. Each counts halfway between what the
@@ -52,17 +55,20 @@ export function foeBuild(foe, rival) {
  */
 export const healthScale = (rival) => Math.max(1, Math.round(Math.sqrt(rival / 230) * 20) / 20);
 
-/** What a win pays. It grows with the level. */
-export function rewardOf({ reward }, level) {
-  const times = 1 + LEVEL_REWARD * (level - 1);
-  return { shards: Math.round(reward.shards * times), packs: Object.fromEntries(Object.entries(reward.packs).map(([type, n]) => [type, Math.round(n * times)])) };
+/** The shards every win pays. They grow with the level. */
+export const shardsFor = ({ reward }, level) => Math.round(reward.shards * (1 + LEVEL_REWARD * (level - 1)));
+
+/** Notes a win with the player's race. Returns true if it was the last one needed with it. */
+export function recordWin(state, foeId) {
+  const wins = timesBeaten(state, foeId) + 1;
+  if (wins > WINS_EACH) return false;
+  (state.beaten[state.race] ??= {})[foeId] = wins;
+  return wins === WINS_EACH;
 }
 
-/** Notes a win with the player's race. Returns true if it finished the level. */
-export function recordWin(state, foeId) {
-  const list = (state.beaten[state.race] ??= []);
-  if (!list.includes(foeId)) list.push(foeId);
-  if (winsThisLevel(state) < WINS_PER_LEVEL) return false;
+/** Starts the next level if this one has nothing left to do. Returns whether it did. */
+export function levelUp(state) {
+  if (winsThisLevel(state) < WINS_PER_LEVEL || state.found.length < cardsNeeded(state.level)) return false;
   state.level += 1;
   state.beaten = {};
   // Never lower than before, so selling cards does not make opponents weaker.
