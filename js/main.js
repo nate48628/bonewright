@@ -130,5 +130,7 @@ window.addEventListener('hashchange', followLink);
 
 navigator.storage?.persist?.().catch(() => {});
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then((r) => r.active?.postMessage('save-art')).catch(() => {});
+  const saveArt = () => navigator.serviceWorker.ready.then((r) => r.active?.postMessage('save-art'));
+  navigator.serviceWorker.addEventListener('controllerchange', saveArt); // a new version saves what changed
+  navigator.serviceWorker.register('./sw.js').then(saveArt).catch(() => {});
 }

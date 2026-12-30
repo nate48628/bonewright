@@ -1,9 +1,14 @@
 // Offline support.
-// Code and data: newest version when online, saved copy when offline or slow.
-// Art, fonts and icons: saved copy at once, refreshed in the background, so a
-// replaced picture appears the second time the game is opened.
-const CACHE = 'bonewright-v27';
-const SLOW_MS = 4000;
+// Code and data always belong to one version. Opening the game asks for the newest sw.js. If
+// that is another version, the page gets all of its files from the network, while the browser
+// saves the new version for the next time. If it is the same, or no answer comes soon, all
+// files come from the saved copy.
+// Pictures are saved under their content, so an update only downloads those that changed.
+
+// Stands for the content of all files in CORE. Written by: node tools/offline.mjs
+const VERSION = 'b9ecba2c715f';
+const SAVED = `bonewright-${VERSION}`, PICTURES = 'bonewright-pictures';
+const ASK_MS = 3000, LOAD_MS = 10000; // how long to wait for the newest sw.js, and for other code
 
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'art/list.json',
@@ -19,66 +24,125 @@ const CORE = [
   'icons/sabre-180.png', 'icons/sabre-192.png', 'icons/sabre-512.png', 'icons/sabre-maskable-512.png',
 ];
 
-// Card art is saved after the game itself, a few files at a time. Anything
-// missed on a poor connection is picked up the next time the game opens.
-async function saveArt() {
-  const cache = await caches.open(CACHE);
-  const names = await (await cache.match('art/list.json')).json();
-  const have = new Set((await cache.keys()).map((r) => r.url));
-  const todo = names.map((n) => new URL(`art/${n}`, self.registration.scope).href).filter((url) => !have.has(url));
+const updating = new Set(); // pages that load a newer version than this one
+let failed = false; // the last page could not start, so the next one gets the saved copy
+
+async function hash(data) {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
+}
+
+/** A whole file, and never the browser's own copy unseen, which may be ten minutes old. */
+async function load(url, { cache = 'no-cache', ms } = {}) {
+  const response = await fetch(url, { cache, signal: ms && AbortSignal.timeout?.(ms) });
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  return { data: await response.arrayBuffer(), type: response.headers.get('Content-Type') };
+}
+
+/** Pages have to ask for code every time, since the next page may need another version. */
+const answer = ({ data, type }, keep = 'no-cache') => new Response(data, { headers: { 'Content-Type': type, 'Cache-Control': keep } });
+
+const saved = async (request) => (await caches.open(SAVED)).match(request);
+
+/** All of this version or nothing: just after an update, some files can still be old ones. */
+async function saveVersion() {
+  const files = await Promise.all(CORE.map((url) => load(url, { cache: 'reload' })));
+  const parts = await Promise.all(files.map(({ data }) => hash(data)));
+  if (await hash(new TextEncoder().encode(parts.join(''))) !== VERSION) throw new Error('Some files are of another version');
+  const cache = await caches.open(SAVED);
+  await Promise.all(CORE.map((url, i) => cache.put(url, answer(files[i]))));
+}
+
+async function isOutdated() {
+  try {
+    const { data } = await load('sw.js', { ms: ASK_MS });
+    const newest = /VERSION = '(\w+)'/.exec(new TextDecoder().decode(data));
+    return Boolean(newest) && newest[1] !== VERSION;
+  } catch {
+    return false;
+  }
+}
+
+async function openPage({ request, resultingClientId: id }) {
+  const copy = await saved(request.url.split(/[?#]/)[0]), retry = failed;
+  failed = false;
+  if (!copy) return fetch(request);
+  if (retry || !id || !(await isOutdated())) return copy;
+  updating.add(id);
+  try {
+    return answer(await load(request.url, { ms: LOAD_MS }));
+  } catch {
+    updating.delete(id);
+    return copy;
+  }
+}
+
+async function openFile({ request, clientId }) {
+  return updating.has(clientId) ? answer(await load(request.url, { ms: LOAD_MS })) : (await saved(request)) ?? fetch(request);
+}
+
+// A picture is saved as art/name.webp?code, with the code of its content in art/list.json.
+const ART = new URL('art/', self.registration.scope).href;
+let codes, newCodes;
+function codesFor(clientId) {
+  if (updating.has(clientId)) return (newCodes ??= load('art/list.json').then((file) => answer(file).json()).catch(() => ({})));
+  return (codes ??= saved('art/list.json').then((copy) => copy?.json() ?? {}));
+}
+
+async function savePicture(url) {
+  const file = await load(url), cache = await caches.open(PICTURES), keep = 'max-age=600';
+  // On a full phone the picture is still shown, it just cannot be kept.
+  await cache.put(`${url}?${await hash(file.data)}`, answer(file, keep)).catch(() => {});
+  return answer(file, keep);
+}
+
+async function openPicture({ request: { url }, clientId }) {
+  const cache = await caches.open(PICTURES), code = (await codesFor(clientId))[url.slice(ART.length)];
+  const copy = await cache.match(`${url}?${code}`);
+  if (copy) return copy;
+  return savePicture(url).catch(async (error) => {
+    const older = await cache.match(url, { ignoreSearch: true });
+    if (older) return older;
+    throw error;
+  });
+}
+
+/** A few at a time, after the game itself. What a poor connection misses comes next time. */
+async function savePictures() {
+  const cache = await caches.open(PICTURES), have = new Set((await cache.keys()).map((r) => r.url));
+  const wanted = new Set(Object.entries(await codesFor()).map(([name, code]) => `${ART}${name}?${code}`));
+  const todo = [...wanted].filter((name) => !have.has(name));
+  let missed = 0;
   await Promise.all(Array.from({ length: 6 }, async () => {
-    while (todo.length) await cache.add(todo.pop()).catch(() => {});
+    while (todo.length) await savePicture(todo.pop().split('?')[0]).catch(() => missed++);
   }));
+  // Old pictures stay until all the new ones are here.
+  if (!missed) for (const name of have) if (!wanted.has(name)) await cache.delete(name);
 }
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE)
-      .then((cache) => cache.addAll(CORE.map((url) => new Request(url, { cache: 'reload' }))))
-      .then(() => self.skipWaiting()),
-  );
-});
+async function takeOver() {
+  // Other sites can share this address on GitHub Pages: only touch our own.
+  const old = (await caches.keys()).filter((name) => name.startsWith('bonewright-') && name !== SAVED && name !== PICTURES);
+  await Promise.all(old.map((name) => caches.delete(name)));
+  await self.clients.claim();
+}
 
+self.addEventListener('install', (event) => event.waitUntil(saveVersion().then(() => self.skipWaiting())));
+self.addEventListener('activate', (event) => event.waitUntil(takeOver()));
+
+let saving = null;
 self.addEventListener('message', (event) => {
-  if (event.data === 'save-art') event.waitUntil(saveArt());
+  if (event.data === 'failed') failed = true;
+  if (event.data !== 'save-art' || updating.size) return; // a newer version will save its own
+  saving ??= savePictures().finally(() => {
+    saving = null;
+  });
+  event.waitUntil(saving);
 });
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      // Other sites can share this address on GitHub Pages: only touch our own.
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('bonewright-') && k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
-  );
-});
-
-async function refresh(request) {
-  const response = await fetch(request.url, { cache: 'no-cache', credentials: 'same-origin' });
-  if (response.ok) await (await caches.open(CACHE)).put(request.url, response.clone());
-  return response;
-}
-
-async function networkFirst(request) {
-  const cached = await (await caches.open(CACHE)).match(request, { ignoreSearch: true });
-  const network = refresh(request);
-  if (!cached) return network;
-  const slow = new Promise((resolve) => setTimeout(resolve, SLOW_MS, cached));
-  return Promise.race([network.then((r) => (r.ok ? r : cached)).catch(() => cached), slow]);
-}
 
 self.addEventListener('fetch', (event) => {
-  const { request } = event;
-  const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== location.origin) return;
-  if (/\.(webp|woff2|png)$/.test(url.pathname)) {
-    event.respondWith((async () => {
-      const cached = await (await caches.open(CACHE)).match(request);
-      const fresh = refresh(request);
-      if (!cached) return fresh;
-      event.waitUntil(fresh.catch(() => {}));
-      return cached;
-    })());
-  } else {
-    event.respondWith(networkFirst(request));
-  }
+  const { method, mode, url } = event.request;
+  if (method !== 'GET' || new URL(url).origin !== location.origin) return;
+  const isPicture = url.startsWith(ART) && !url.endsWith('.json');
+  event.respondWith((mode === 'navigate' ? openPage : isPicture ? openPicture : openFile)(event));
 });

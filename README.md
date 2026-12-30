@@ -37,9 +37,9 @@ Tilt, installation, offline play and multiplayer need an `https://` address.
 3. After a minute or two, open `https://<your-username>.github.io/<repository>/`
    on your phone.
 
-Each push to `main` updates the site. The game loads new code when it is opened
-online. Replaced art shows the second time you open it. For offline play, open the
-game once online and leave it open for a minute while it saves the art (about 15 MB).
+Each push to `main` updates the site, and the next time the game is opened it is the new
+version. For offline play, open the game once online and leave it open for a minute while
+it saves the art (about 15 MB). See **Updates and offline play**.
 
 ### Same Wi-Fi (quick look only)
 
@@ -376,8 +376,10 @@ with the wins and the cards it takes. It has its own save and never touches the 
 | `art/fx/` | Small pictures for attacks and effects |
 
 Replace a WebP file in `art/` with one of the same name and shape, and its copy in
-`art/small/` too. After adding or removing files, run `node tools/art-list.mjs`,
-or they will be missing offline: the tests check this.
+`art/small/` too.
+
+After any change, run `node tools/offline.mjs`, or phones will not notice it: the tests
+check this.
 
 `node tools/make-art.mjs [name ...]` drew the cards and
 `node tools/make-packs.mjs` the packs. Both overwrite what is there, and need
@@ -413,6 +415,21 @@ opponent pictures into layers, and `js/ui/portrait.js` moves them.
   `docs/art-prompts.md` has the shared style for new characters.
 - **Characters**, the player's and each opponent's, are assembled from the card art
   of their body parts, so they share the cards' cartoon style.
+
+## Updates and offline play
+
+`sw.js` keeps the game on the phone. Code and data are always of one version: a mix of two
+could fail to start, or start with the wrong rules.
+
+- **Opening the game** asks the site for `sw.js` only. If it is the same, all files come from
+  the phone. After an update they all come from the site, and are saved in the background.
+- **Without an answer within 3 seconds**, the game opens as it was, and updates later.
+- **A new version is saved as a whole or not at all.** `sw.js` holds a code for the content of
+  all its files, written by `node tools/offline.mjs`, and saving stops if they do not match.
+- **Art** is listed in `art/list.json` with a code for each picture, from the same command.
+  An update only loads the pictures that changed.
+- **If a file is lost on the way**, the game opens once more by itself (the short script in
+  `index.html`), with the complete new version or with the saved one.
 
 ## Tests
 

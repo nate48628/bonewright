@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { coreFiles, pictures, version } from '../tools/offline.mjs';
 import { CARDS } from '../data/cards.js';
 import { FIGURE, FIT } from '../data/body.js';
 import { EFFECTS, passiveShort, passiveText } from '../data/effects.js';
@@ -12,13 +13,16 @@ const root = new URL('../', import.meta.url);
 const files = (dir) => readdirSync(new URL(dir, root), { recursive: true }).map((f) => `${dir}/${f}`);
 
 test('every file the game needs is saved for offline play', () => {
-  const source = readFileSync(new URL('sw.js', root), 'utf8');
-  const core = new Function(`${source.slice(source.indexOf('const CORE'), source.indexOf('];') + 2)} return CORE;`)();
+  const core = coreFiles();
   const needed = ['js', 'css', 'data', 'fonts', 'icons'].flatMap(files).filter((f) => /\.(js|css|woff2|png)$/.test(f));
   for (const f of needed) assert.ok(core.includes(f), `${f} is missing from sw.js`);
   for (const f of core) assert.ok(existsSync(new URL(f, root)), `sw.js lists ${f}, which does not exist`);
-  const art = files('art').filter((f) => /\.(webp|png|svg|jpe?g)$/.test(f)).map((f) => f.slice(4)).sort();
-  assert.deepEqual(JSON.parse(readFileSync(new URL('art/list.json', root), 'utf8')), art, 'run: node tools/art-list.mjs');
+});
+
+// Without this, phones would not notice that something changed.
+test('the picture list and the version in sw.js belong to the files as they are now', () => {
+  assert.deepEqual(JSON.parse(readFileSync(new URL('art/list.json', root), 'utf8')), pictures(), 'run: node tools/offline.mjs');
+  assert.ok(readFileSync(new URL('sw.js', root), 'utf8').includes(`VERSION = '${version()}'`), 'run: node tools/offline.mjs');
 });
 
 test('there are 100 parts and abilities, half of each, spread evenly over slots, and 2 Mythic passives', () => {

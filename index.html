@@ -17,6 +17,38 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/cards.css">
   <link rel="stylesheet" href="css/app.css">
+  <script>
+    // If a file does not arrive, the game cannot start. Then it opens once more by itself: with
+    // the new version if one is being saved, or else with the saved copy (see sw.js). If not
+    // even that helps, there is a button.
+    addEventListener('error', async ({ target }) => {
+      const view = document.getElementById('view'), worker = navigator.serviceWorker;
+      if (!view || window.failed || (document.querySelector('.tab') && target.rel !== 'stylesheet')) return;
+      window.failed = true;
+      worker?.controller?.postMessage('failed');
+      const reopen = () => location.reload();
+      let last = Date.now();
+      try {
+        last = sessionStorage.getItem('reopened');
+        sessionStorage.setItem('reopened', Date.now());
+      } catch {}
+      const again = Date.now() - last < 60000;
+      view.innerHTML = `<p style="padding: 38vh 24px 16px; text-align: center">${again ? 'The game could not be loaded.' : 'One moment…'}</p>`;
+      if (again) {
+        const button = document.createElement('button');
+        button.textContent = 'Try again';
+        button.style = 'display: block; margin: auto; padding: 0 24px; min-height: 48px; border: 1px solid; border-radius: 7px';
+        button.onclick = reopen;
+        view.append(button);
+        return;
+      }
+      setTimeout(reopen, 20000);
+      worker?.addEventListener('controllerchange', reopen);
+      const saving = await worker?.getRegistration().then((r) => r.update().then(() => r.installing)).catch(() => null);
+      if (saving) saving.addEventListener('statechange', () => saving.state === 'redundant' && reopen());
+      else setTimeout(reopen, 500);
+    }, true);
+  </script>
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
