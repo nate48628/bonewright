@@ -1,5 +1,6 @@
 // Drawings for the cards added in Milestone 2, plus their shared backgrounds.
 import { INK, between, pen, form, scratch, blob, spiral, eye, stitches, tree, grave, curlHill, sky, ground } from './ink.mjs';
+import { TRIM } from './art-finery.mjs';
 
 const at = (inner, x, y, r = 0, s = 1, sy = s) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s} ${sy})">${inner}</g>`;
 const dot = (x, y, r, c = INK) => form(blob(x, y, r), c, { w: 2, sketch: false });
@@ -119,8 +120,8 @@ export function oneArm(draw) {
     single = false;
   }
 }
-export const makerArm = () => arms('gold', { tip: 'maker' });
-function arms(c, { tip = 'fist', wrap = false, extra = '' } = {}) {
+export const makerArm = () => arms('gold', { tip: 'maker', trim: 'hands-of-the-maker' });
+function arms(c, { tip = 'fist', wrap = false, extra = '', trim = null } = {}) {
   const [m, s, a, p] = P[c];
   const sleeve = form('96,470! 90,360 120,270 150,226! 214,240! 216,320 196,410 190,476!', m, { shade: s, w: 9 }) + form('134,232! 148,204! 226,220! 220,252!', a, { w: 7 });
   const bands = wrap ? [290, 330, 370, 410, 450].map((y) => pen(`${104 - (y - 370) * 0.05},${y} 150,${y + 12} 206,${y - 10}`, { w: 7, color: p })).join('') + [310, 390].map((y) => pen(`104,${y} 206,${y + 8}`, { w: 4 })).join('') : pen('130,300 122,380 128,450', { w: 4 });
@@ -138,7 +139,7 @@ function arms(c, { tip = 'fist', wrap = false, extra = '' } = {}) {
     puppet: () => T.claw() + [136, 166, 200, 236].map((x, i) => pen(`${x - 10 + i * 4},${70 + Math.abs(i - 1.5) * 10} ${x - 14},30 ${x - 20},-10`, { w: 4, color: p })).join(''),
     maker: () => finger(134, 160, -32, 1.1, 0) + finger(166, 136, -10, 1.24, 0) + finger(202, 136, 8, 1.2, 0) + finger(236, 164, 30, 1, 0) + form('116,160 178,134 246,162 244,226 184,246 124,222', p, { shade: a, w: 9 }) + pen(spiral(184, 190, 26, 2.2), { w: 6, color: P[c][2] }) + pen(spiral(184, 190, 26, 2.2), { w: 3 }),
   };
-  const one = (tip === 'wing' ? '' : sleeve + bands + (tip === 'splint' ? form('88,300! 108,296! 118,470! 98,474!', a, { w: 6 }) + form('196,300! 216,302! 204,472! 184,470!', a, { w: 6 }) + [330, 400].map((y) => line2(`84,${y} 150,${y + 10} 218,${y}`, 9, p)).join('') : '')) + T[tip]();
+  const one = (tip === 'wing' ? '' : sleeve + bands + (tip === 'splint' ? form('88,300! 108,296! 118,470! 98,474!', a, { w: 6 }) + form('196,300! 216,302! 204,472! 184,470!', a, { w: 6 }) + [330, 400].map((y) => line2(`84,${y} 150,${y + 10} 218,${y}`, 9, p)).join('') : '')) + T[tip]() + (trim ? TRIM[trim]() : '');
   const mid = tip === 'wing' ? form(blob(250, 250, 46, 66), s, { w: 8 }) + form('220,196! 214,140! 244,176! 258,176! 288,140! 280,198!', s, { w: 7 }) + eye(236, 220, 17, { bags: false }) + eye(268, 218, 14, { bags: false }) + teeth(234, 268, 248, 16, 3) : '';
   if (single) return one;
   return at(one, 0, 0) + at(one, 500, 0, 0, -1, 1) + mid + extra;
@@ -182,7 +183,6 @@ const book = (c, { blank = false, face = false } = {}) => { const [m, d, a, p] =
 const serpent = (c, { moon = false, small = false } = {}) => { const [m, d, a, p] = P[c]; const path = '110,420 220,456 350,420 372,330 270,290 150,270 130,180 220,120 300,124'; return (moon ? form(blob(270, 210, 128), '#f6e3ac', { shade: '#cda85e', w: 9 }) + pen(spiral(230, 180, 30, 1.7), { w: 5 }) + pen(spiral(320, 260, 22, 1.5), { w: 5 }) : '') + line2(path, 44, m, { taper: 0.22 }) + pen(path, { w: 11, color: d, taper: 0.25 }) + [[180, 446], [270, 446], [352, 404], [360, 334], [290, 296], [210, 282], [142, 236]].map(([x, y]) => dot(x, y, 7, a)).join('') + at(form('-60,-30 -10,-56 60,-40 118,-10! 100,8 40,2 -40,34', m, { shade: d, w: 9 }) + form('-30,26 40,12 96,22! 60,46 0,56', m, { shade: d, w: 8 }) + form('-10,22 40,4 104,12! 40,20', '#5a1024', { w: 4, sketch: false }) + tooth(74, 4, 14, 30) + tooth(50, 4, 12, 24) + line2('90,20 130,30 150,20', 4, '#d0342c', { taper: 0.2 }) + eye(6, -20, 20, { bags: false, white: p }), 320, 120, small ? 14 : 8, 1.05); };
 const web = (c, big) => { const [m, d, a, p] = P[c]; let o = ''; const spokes = [...Array(9)].map((_, i) => i * 0.698 + between(-0.08, 0.08)); for (const q of spokes) o += pen(`250,230 ${250 + Math.cos(q) * 210},${230 + Math.sin(q) * 200}`, { w: 7 }) + pen(`250,230 ${250 + Math.cos(q) * 208},${230 + Math.sin(q) * 198}`, { w: 3, color: p }); for (const r of [55, 100, 145, 188]) spokes.forEach((q, i) => { const z = spokes[(i + 1) % 9] + (i === 8 ? 6.283 : 0), h = (q + z) / 2, pt = (t, k) => `${250 + Math.cos(t) * r * k},${230 + Math.sin(t) * r * k * 0.95}`; o += pen(`${pt(q, 1)} ${pt(h, 0.84)} ${pt(z, 1)}`, { w: 7 }) + pen(`${pt(q, 1)} ${pt(h, 0.84)} ${pt(z, 1)}`, { w: 3.4, color: p }); }); const sp = [1, -1].map((k) => [0, 1, 2, 3].map((i) => pen(`0,${-6 + i * 8} ${k * (54 + i * 6)},${-50 + i * 26} ${k * (76 + i * 4)},${-10 + i * 30}`, { w: 8 })).join('')).join('') + form(blob(0, 26, 40, 46), m, { shade: d, w: 8 }) + form(blob(0, -26, 26, 22), d, { w: 7 }) + eye(-9, -30, 10, { bags: false }) + eye(10, -31, 8, { bags: false }) + form('0,4! 12,22! 0,34! 12,54! -12,54! 0,34! -12,22!', a, { w: 4 }); return o + at(sp, big ? 250 : 300, big ? 236 : 262, big ? 0 : 20, big ? 1.5 : 0.9); };
 const lantern = (c, fl, ghost) => { const [m, d, a, p] = P[c]; return glow(250, 280, 210, fl, 0.85) + pen('250,20 252,70', { w: 9 }) + form(blob(250, 84, 24, 20), 'none', { w: 9, sketch: false }) + form('180,150! 220,104 282,104 322,150!', m, { shade: d, w: 9 }) + form('176,150! 326,148! 340,384! 162,386!', '#241d1c', { w: 9 }) + glow(250, 280, 100, fl, 1) + (ghost ? form('250,186 292,214 290,290 306,344! 270,322 250,350! 230,322 196,344! 210,288 210,212', p, { shade: '#9db9d6', w: 6 }) + eye(234, 236, 15, { bags: false, white: INK, pupil: 0 }) + eye(268, 234, 13, { bags: false, white: INK, pupil: 0 }) + form(blob(252, 276, 9, 15), INK, { w: 3 }) : flame(250, 356, 1.5, fl) + eye(238, 316, 11, { bags: false }) + eye(264, 314, 9, { bags: false })) + [206, 294].map((x) => pen(`${x},152 ${x + (x - 250) * 0.08},384`, { w: 9 })).join('') + form('150,382! 350,378! 360,420! 142,424!', m, { shade: d, w: 9 }); };
-const flask = (c, body) => bottle(c, P[c][3], { inside: body });
 
 export const SUBJECTS = {
   ...MYTHIC,
@@ -251,9 +251,9 @@ export const SUBJECTS = {
   'stag-skull': () => head('ice', { shape: 'long', hollow: true, nose: 'hole', mouth: 'stitch', top: 'antlers', light: '#8fe0ff' }),
   'frozen-reliquary': () => torso('ice', { shape: 'plate', core: 'gem', extra: [150, 200, 300, 350].map((x, i) => form(`${x - 14},${[398, 418, 420, 396][i]}! ${x},${[460, 490, 486, 456][i]}! ${x + 14},${[398, 418, 420, 396][i]}!`, '#e4f4fb', { w: 5 })).join('') }),
   'clockheart-cage': () => torso('night', { shape: 'ribs', core: 'clock' }),
-  'moonsilver-claws': () => arms('steel', { tip: 'claw' }),
-  'tide-tentacles': () => arms('sea', { tip: 'tentacle' }),
-  'glass-knuckles': () => arms('ice', { tip: 'glass' }),
+  'moonsilver-claws': () => arms('steel', { tip: 'claw', trim: 'moonsilver-claws' }),
+  'tide-tentacles': () => arms('sea', { tip: 'tentacle', trim: 'tide-tentacles' }),
+  'glass-knuckles': () => arms('ice', { tip: 'glass', trim: 'glass-knuckles' }),
   'wolfstride-legs': () => legs('night', { foot: 'paw' }),
   'comet-spurs': () => legs('steel', { foot: 'comet' }),
   // rare abilities
@@ -270,7 +270,7 @@ export const SUBJECTS = {
   'thousand-eye-cowl': () => form('250,20 340,50 410,140 430,270 480,470! 20,470! 70,270 90,140 160,50', '#553272', { shade: '#2f1846', w: 11 }) + form('250,96 328,126 356,220 340,330 250,400 160,330 144,220 172,126', '#170a20', { w: 9 }) + [[250, 220, 46], [196, 170, 22], [306, 172, 26], [190, 262, 28], [312, 270, 22], [250, 316, 26], [250, 140, 18], [214, 340, 13], [292, 336, 15], [94, 330, 20], [404, 330, 22], [120, 410, 16], [380, 414, 17], [130, 220, 14], [378, 214, 14]].map(([x, y, r]) => eye(x, y, r, { px: between(-6, 6) * (r / 30), py: between(-5, 5) * (r / 30), pupil: 0.26, bags: false, ring: '#7d2452', white: '#ffe6ee' })).join(''),
   'jester-of-ruin': () => head('plum', { shape: 'long', eyes: 2, eyeR: 40, mouth: 'grin', top: 'jester', extra: form('198,180! 210,230! 198,286! 186,232!', '#ff7fb4', { w: 3 }) + eye(198, 230, 30, { bags: false }) }),
   'nightmare-cradle': () => torso('rose', { shape: 'barrel', core: 'mouth', spikes: true }),
-  'puppeteers-hands': () => arms('dusk', { tip: 'puppet' }),
+  'puppeteers-hands': () => arms('dusk', { tip: 'puppet', trim: 'puppeteers-hands' }),
   'widows-legs': () => legs('plum', { foot: 'spider' }),
   // epic abilities
   'soul-harvest': () => scythe('rose', true),
@@ -280,7 +280,7 @@ export const SUBJECTS = {
   'crimson-grimoire': () => glow(250, 230, 220, '#ff6a7a', 0.6) + at(book('blood', { face: true }), 0, 30) + flame(130, 150, 0.8, '#e0407c') + flame(250, 172, 1.1, '#e0407c') + flame(376, 146, 0.75, '#e0407c'),
   // legendary parts and abilities (drawn on a 500 x 700 card)
   'burning-reliquary': () => at(torso('gold', { shape: 'plate', core: 'fire', spikes: true }), 0, 0, 0, 0.98) ,
-  'hands-of-the-maker': () => glow(250, 120, 170, '#fff0b0', 1) + at(arms('gold', { tip: 'maker' }), 12, 40, 0, 0.95) + form(blob(250, 96, 34), '#fff0b8', { shade: '#e6b241', w: 8 }) + eye(250, 96, 16, { bags: false }) + [...Array(8)].map((_, i) => pen(`${250 + Math.cos(i * 0.785) * 46},${96 + Math.sin(i * 0.785) * 46} ${250 + Math.cos(i * 0.785) * 70},${96 + Math.sin(i * 0.785) * 70}`, { w: 7 })).join(''),
+  'hands-of-the-maker': () => glow(250, 120, 170, '#fff0b0', 1) + at(arms('gold', { tip: 'maker', trim: 'hands-of-the-maker' }), 12, 40, 0, 0.95) + form(blob(250, 96, 34), '#fff0b8', { shade: '#e6b241', w: 8 }) + eye(250, 96, 16, { bags: false }) + [...Array(8)].map((_, i) => pen(`${250 + Math.cos(i * 0.785) * 46},${96 + Math.sin(i * 0.785) * 46} ${250 + Math.cos(i * 0.785) * 70},${96 + Math.sin(i * 0.785) * 70}`, { w: 7 })).join(''),
   'worldstrider': () => at(legs('blood', { foot: 'giant' }), 12, -14, 0, 0.95) + form(blob(250, 380, 34), '#6f9c7c', { shade: '#3f6a58', w: 6 }) + pen(spiral(244, 376, 16, 1.5), { w: 4 }),
   'final-toll': () => glow(250, 230, 240, '#fff0b0', 0.9) + at(bell('gold', 1.42, true), 250, 270, -6) + form(blob(250, 32, 26, 28), '#efe1bf', { w: 7 }) + dot(241, 28, 6) + dot(260, 28, 6) + stitches(238, 46, 262, 45, 3, 9, 3) + two(() => pen('60,140 22,230 52,330', { w: 11, color: '#fff0b8' }) + pen('60,140 22,230 52,330', { w: 4 })),
   'moon-devourer': () => at(serpent('blood', { moon: true }), 0, -30),
@@ -302,13 +302,4 @@ export const SCENES = {
   'scene-uncommon-1': [500, () => sky(500, 500, '#17352f', '#7fa56e', { moon: [400, 96, 54, '#e4e3a4'] }) + tree(60, 440, 104, 0.12, '#0c1a17') + ground(500, 500, 420, '#1b3a31', '#0f231e') + fence(430, '#0c1a17')],
   'scene-uncommon-2': [500, () => sky(500, 500, '#1d423a', '#5f8f74') + arch(-20, 180, 90, '#17352f', '#0f231e') + arch(340, 180, 90, '#17352f', '#0f231e') + glow(250, 230, 200, '#dfe0a8', 0.6) + ground(500, 500, 430, '#17352f', '#0c1f1a')],
   'scene-uncommon-3': [500, () => sky(500, 500, '#2a4a34', '#93a860', { moon: [250, 190, 130, '#d8dc9a'] }) + curlHill(60, 480, 0.8, '#2b5a48', '#18382f') + tree(450, 440, 88, -0.12, '#0c1a17') + ground(500, 500, 430, '#1d3f33', '#102620')],
-  'scene-rare-1': [500, () => sky(500, 500, '#14233f', '#6f97bd', { moon: [110, 104, 58, '#eaf2ee'], o: 0.45 }) + curlHill(400, 480, 1.1, '#4a74a2', '#2c4f7c', -1) + ground(500, 500, 430, '#1a2c4b', '#101c33') + tree(60, 440, 70, 0.1, '#0c1526')],
-  'scene-rare-2': [500, () => sky(500, 500, '#1a2f55', '#8fb6d4', { o: 0.4 }) + rayBurst(250, 220, 140, 290, 18, '#dcecf5') + ground(500, 500, 436, '#dce9ee', '#9dbdd2') + [...Array(18)].map(() => dot(between(0, 500), between(0, 400), between(2, 5), '#f2f8fa')).join('')],
-  'scene-rare-3': [500, () => sky(500, 500, '#101d38', '#476f9c', { o: 0.5 }) + arch(10, 160, 70, '#1c2d4c', '#111d35') + arch(330, 160, 70, '#1c2d4c', '#111d35') + glow(250, 220, 200, '#bfe0f5', 0.7) + ground(500, 500, 430, '#16253f', '#0c1628')],
-  'scene-epic-1': [500, () => sky(500, 500, '#260f42', '#c25a92', { o: 0.5 }) + rayBurst(250, 240, 130, 330, 20, '#ffd0b8') + curlHill(70, 490, 0.9, '#4a1f66', '#2c1040') + curlHill(430, 490, 0.9, '#4a1f66', '#2c1040', -1) + ground(500, 500, 450, '#38154f', '#210b33')],
-  'scene-epic-2': [500, () => sky(500, 500, '#1b0b30', '#8a3f97', { moon: [250, 220, 160, '#f0a8b8'], o: 0.5 }) + tree(30, 480, 104, 0.14, '#140720') + tree(474, 480, 100, -0.14, '#140720') + ground(500, 500, 446, '#2c1346', '#1a0a2b')],
-  'scene-epic-3': [500, () => sky(500, 500, '#23103c', '#7a2f86', { o: 0.5 }) + arch(-10, 170, 60, '#1d0c30', '#110619') + arch(340, 170, 60, '#1d0c30', '#110619') + glow(250, 240, 220, '#ff8fc8', 0.7) + ground(500, 500, 446, '#2c1346', '#1a0a2b')],
-  'scene-legendary-1': [700, () => sky(500, 700, '#5a2412', '#e0a448', { o: 0.5 }) + glow(250, 240, 320, '#ffeaa8', 0.95) + rayBurst(250, 230, 150, 430, 24, '#fff0ba') + curlHill(60, 660, 1.1, '#6d2418', '#42110f') + curlHill(440, 660, 1.1, '#6d2418', '#42110f', -1) + ground(500, 700, 560, '#2b1009', '#160704')],
-  'scene-legendary-2': [700, () => sky(500, 700, '#46131a', '#e98a3a', { o: 0.5 }) + arch(-20, 190, 60, '#4a2012', '#2b1009', 720) + arch(330, 190, 60, '#4a2012', '#2b1009', 720) + glow(250, 260, 300, '#ffdf8c', 1) + ground(500, 700, 570, '#3c100e', '#1d0607')],
-  'scene-legendary-3': [700, () => sky(500, 700, '#2f0f1e', '#d8762e', { moon: [250, 250, 190, '#ffd880'], o: 0.5 }) + rayBurst(250, 250, 250, 440, 22, '#ffe3a0') + tree(20, 640, 130, 0.12, '#1d0607') + tree(486, 640, 130, -0.12, '#1d0607') + ground(500, 700, 580, '#3c100e', '#1d0607')],
 };

@@ -1,5 +1,6 @@
-// Draws the placeholder card art in a hand-inked gothic cartoon style and
-// saves it as WebP pictures in art/.
+// Draws the card art in a hand-inked gothic cartoon style and saves it as WebP
+// pictures in art/. The rarer the card, the finer the drawing: art-finery.mjs adds the
+// silver, gold and gems, art-scenes.mjs has the backgrounds and shine.mjs the light.
 // This is NOT a build step: the game only loads the finished pictures. To use
 // your own art, replace a file in art/ and do not run this again for that card.
 //
@@ -9,20 +10,36 @@
 import { mkdirSync, writeFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { INK, reseed, between, paper, pen, form, scratch, blob, spiral, eye, stitches, tree, grave, curlHill, sky, ground } from './ink.mjs';
+import { INK, reseed, between, finePaper, paper, pen, form, scratch, blob, spiral, eye, stitches, tree, grave, curlHill, sky, ground } from './ink.mjs';
 import { makerArm, oneArm, SUBJECTS, SCENES, TALL } from './art-more.mjs';
+import { SCENES as FINE_SCENES } from './art-scenes.mjs';
+import { BEHIND, FRONT } from './art-finery.mjs';
+import { defs } from './ornament.mjs';
+import { SHINE, shine } from './shine.mjs';
 import { writeList } from './art-list.mjs';
 import { CARDS } from '../data/cards.js';
 
 const OUT = fileURLToPath(new URL('../art/', import.meta.url));
 const body = process.argv.includes('--body');
 const only = process.argv.slice(2).filter((a) => a !== '--body');
+const seedOf = (id) => [...id].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7);
+const rarityOf = Object.fromEntries(CARDS.map((c) => [c.id, c.rarity]));
 const pictures = [];
+/** Rarer cards have fine details over the drawing, and light or more details behind it. */
+function subjectOf(id, h, draw) {
+  const drawing = draw(), front = FRONT[id]?.() ?? '';
+  pictures.push({ name: id, h, front: drawing + front, behind: BEHIND[id]?.() ?? '', light: SHINE[rarityOf[id]], isFine: id in FRONT });
+}
+const scene = (name, h, svg, isFine = false) => pictures.push({ name, h, front: svg, behind: '', isScene: true, isFine });
+/** The cards drawn here. Without a background, theirs is in art-scenes.mjs. */
 function card(id, h, background, subject) {
   if (only.length && !only.includes(id)) return;
-  let s = [...id].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7);
-  reseed(s); pictures.push([`${id}-bg`, h, background(), true]);
-  reseed(s + 1); pictures.push([id, h, subject(), false]);
+  if (background) {
+    reseed(seedOf(id));
+    scene(`${id}-bg`, h, background());
+  }
+  reseed(seedOf(id) + 1);
+  subjectOf(id, h, subject);
 }
 const place = (inner, x, y, r = 0, s = 1, sy = s) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s} ${sy})">${inner}</g>`;
 const glow = (x, y, r, c, o = 0.8) => `<radialGradient id="g${x}${y}"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient><circle cx="${x}" cy="${y}" r="${r}" fill="url(#g${x}${y})"/>`;
@@ -75,7 +92,7 @@ card('bog-venom', 500,
 
 // ===== RARE: storm blue =====
 card('stormglass-greaves', 500,
-  () => sky(500, 500, '#14233f', '#6f97bd', { o: 0.45 }) + [[90, 90, 1], [390, 74, 1.15], [250, 40, 0.9]].map(([x, y, s]) => place(form('-90,20 -84,-14 -50,-20 -30,-48 14,-46 34,-22 72,-22 92,8 70,32 0,28 -60,36', '#31496f', { shade: '#1c2d4c', w: 6 }) + pen(spiral(-28, 2, 18, 1.6), { w: 4 }) + pen(spiral(36, 6, 14, 1.6, 3, -1), { w: 4 }), x, y, 0, s)).join('') + pen('70,130! 96,190! 66,204! 104,280!', { w: 9, color: '#f4f0c4' }) + pen('430,120! 398,188! 430,196! 396,272!', { w: 9, color: '#f4f0c4' }) + curlHill(250, 470, 0.9, '#3a5a86', '#223a60') + ground(500, 500, 440, '#1a2c4b', '#101c33'),
+  null,
   () => {
     const boot = (tone) => form('-46,-200! -10,-212 40,-204! 48,-130 32,-40 34,40 40,96 96,124 142,112 166,74 148,50 126,62 134,82! 152,40 182,56 184,104 148,156 84,170 -30,166 -50,150 -36,60 -52,-60 -58,-140', tone, { shade: '#33619a', shadeBox: [6, -210, 60, 110], w: 9 }) +
       pen('-30,-172 -34,-100 -24,-10 -20,80', { w: 8, color: '#e7f4fb' }) + pen('-6,-170! 10,-128! -10,-112! 12,-62! -4,-50! 10,-6!', { w: 6, color: '#f6f3cd' }) +
@@ -85,7 +102,7 @@ card('stormglass-greaves', 500,
   });
 
 card('winters-needle', 500,
-  () => sky(500, 500, '#1a2f55', '#a9cbe0', { moon: [104, 112, 56, '#eaf2ee'] }) + curlHill(390, 470, 1.15, '#6f9cc4', '#44719f', -1) + curlHill(90, 480, 0.7, '#5a88b4', '#365f8d') + ground(500, 500, 432, '#dce9ee', '#9dbdd2') + tree(442, 440, 60, -0.1, '#101a30') + Array.from({ length: 22 }, () => `<circle cx="${between(0, 500)}" cy="${between(0, 420)}" r="${between(2, 5)}" fill="#f2f8fa"/>`).join(''),
+  null,
   () => {
     const thread = '296,96 372,50 440,92 412,160 340,152 356,106 420,120 466,190 408,250 440,322 380,360 402,420 340,448 300,420 330,392 360,424 330,486';
     const flake = (x, y, r) => [0, 1, 2].map((i) => { const a = i * 1.047 + 0.3; return pen(`${x - Math.cos(a) * r},${y - Math.sin(a) * r} ${x},${y} ${x + Math.cos(a) * r},${y + Math.sin(a) * r}`, { w: 6 }) + pen(`${x - Math.cos(a) * r},${y - Math.sin(a) * r} ${x + Math.cos(a) * r},${y + Math.sin(a) * r}`, { w: 2.5, color: '#f2f8fa' }); }).join('');
@@ -98,7 +115,7 @@ card('winters-needle', 500,
 
 // ===== EPIC: plum, violet and hot candlelight. Subjects leave the frame. =====
 card('candle-choir', 500,
-  () => sky(500, 500, '#23103c', '#8a3f97', { o: 0.5 }) + form(blob(250, 214, 168), '#6a2f8c', { w: 8 }) + Array.from({ length: 9 }, (_, i) => place(form('0,-44 26,-92 14,-148 0,-160 -16,-146 -26,-92', i % 2 ? '#d1559f' : '#8b52c4', { w: 6 }), 250, 214, i * 40)).join('') + form(blob(250, 214, 36), '#f0b7c4', { w: 6 }) + form('-20,-20! 60,-20! 88,60 60,140 70,520! -20,520!', '#1d0c30', { shade: '#110619', w: 7 }) + form('520,-20! 440,-20! 412,60 440,140 430,520! 520,520!', '#1d0c30', { shade: '#110619', w: 7 }) + ground(500, 500, 450, '#2c1346', '#1a0a2b'),
+  null,
   () => {
     const candle = (x, y, h, lean, mouth) => place(glow(0, -h - 34, 56, '#ff9ac8', 0.7) + form(`-2,${-h - 74} 18,${-h - 40} 14,${-h - 14} 0,${-h - 6} -16,${-h - 16} -17,${-h - 38} -6,${-h - 50}`, '#ff6fb0', { w: 5 }) + form(`-1,${-h - 44} 8,${-h - 26} 0,${-h - 12} -8,${-h - 24}`, '#ffeeb8', { w: 1, sketch: false }) + pen(`0,${-h - 14} 1,${-h + 2}`, { w: 4 }) +
       form(`-21,${-h} 0,${-h - 6} 21,${-h + 1} 23,${-h + 24} 28,${-h + 40} 21,${-h + 46} 21,2 -20,2 -21,${-h + 34} -28,${-h + 26} -23,${-h + 14}`, '#efe3d4', { shade: '#c3a9bd', shadeBox: [8, -h - 8, 30, 4], w: 5, gap: 7 }) +
@@ -113,7 +130,7 @@ card('candle-choir', 500,
   });
 
 card('raven-eclipse', 500,
-  () => sky(500, 500, '#260f42', '#c25a92', { o: 0.5 }) + `<g opacity=".9">` + glow(250, 210, 240, '#ffc9a8', 0.9) + '</g>' + form(blob(250, 210, 150), '#ffd9a0', { w: 6 }) + form(blob(256, 206, 130), '#7a3a86', { shade: '#57286a', shadeBox: [280, 70, 390, 340], w: 5 }) + Array.from({ length: 18 }, (_, i) => { const a = i * 0.349 + between(-0.05, 0.05); return pen(`${250 + Math.cos(a) * 166},${210 + Math.sin(a) * 166} ${250 + Math.cos(a) * between(190, 250)},${210 + Math.sin(a) * between(190, 250)}`, { w: 7, color: '#ffe3b0' }); }).join('') + tree(34, 480, 96, 0.14, '#140720') + tree(470, 480, 92, -0.14, '#140720') + ground(500, 500, 440, '#38154f', '#210b33') + grave(106, 460, 0.7, -8, '#7c4a8c', '#532c66') + grave(400, 464, 0.75, 9, '#7c4a8c', '#532c66'),
+  null,
   () => {
     const feather = (l, w, f) => form(`0,${-w} ${l * 0.5},${-w * 1.1} ${l * 0.86},${-w * 0.7} ${l},${w * 0.1}! ${l * 0.8},${w * 0.5} ${l * 0.84},${w * 0.9}! ${l * 0.4},${w} 0,${w}`, f, { shade: '#120718', shadeBox: [l * 0.1, 0, l, w * 2], angle: 12, gap: 8, w: 5 }) + pen(`6,0 ${l * 0.85},0`, { w: 2.5, color: '#b78ad0' });
     const wing = () => [...Array(8)].map((_, i) => place(feather([150, 186, 214, 232, 238, 230, 208, 172][i] * between(0.92, 1.05), 18, '#38204e'), 36 + i * 3, 30 - i * 5, 34 - i * 13 + between(-3, 3))).join('') + [...Array(5)].map((_, i) => place(feather(between(84, 112), 16, '#6a4289'), 26, 20 - i * 7, 36 - i * 20)).join('');
@@ -127,7 +144,7 @@ card('raven-eclipse', 500,
 
 // ===== LEGENDARY: full art, 500 x 700, tarnished gold =====
 card('hollow-king', 700,
-  () => sky(500, 700, '#5a2412', '#e0a448', { hatch: '#2a0d06', o: 0.5 }) + glow(250, 240, 300, '#ffeaa8', 0.95) + Array.from({ length: 22 }, (_, i) => { const a = i * 0.2856; return pen(`${250 + Math.cos(a) * 170},${230 + Math.sin(a) * 170} ${250 + Math.cos(a) * between(260, 420)},${230 + Math.sin(a) * between(260, 420)}`, { w: 12, color: '#fff0ba', taper: 0.6, o: 0.8 }); }).join('') + [0, 1].map((k) => place(form('-20,720! -20,60! 18,-10! 50,70! 46,720!', '#4a2012', { shade: '#2b1009', w: 8 }) + form('46,720! 54,190! 82,120! 104,196! 100,720!', '#6d3318', { shade: '#421b0e', w: 7 }) + pen('16,110 18,300 12,690', { w: 5 }) + pen(spiral(16, 78, 15, 1.7), { w: 4 }), k ? 500 : 0, 0, 0, k ? -1 : 1, 1)).join('') + ground(500, 700, 560, '#2b1009', '#160704'),
+  null,
   () => {
     const antler = (k) => { const d = [`${250 + k * 70},150 ${250 + k * 132},122 ${250 + k * 168},70 ${250 + k * 150},16`, `${250 + k * 146},108 ${250 + k * 196},96 ${250 + k * 218},50`, `${250 + k * 166},62 ${250 + k * 196},44 ${250 + k * 192},16`, `${250 + k * 120},130 ${250 + k * 170},148 ${250 + k * 212},126`]; return d.map((s, i) => pen(s, { w: i ? 19 : 27, taper: 0.3 })).join('') + d.map((s, i) => pen(s, { w: i ? 10 : 16, color: '#b98848', taper: 0.3, wob: 1 })).join('') + pen(spiral(250 + k * 226, 116, 13, 1.5, k > 0 ? 2 : 1, -k), { w: 7 }); };
     // Pleated collar: one scalloped shape with a fold line per pleat.
@@ -145,8 +162,7 @@ card('hollow-king', 700,
   });
 
 card('last-sunfall', 700,
-  () => sky(500, 700, '#46131a', '#e98a3a', { hatch: '#20070a', o: 0.5 }) + glow(250, 270, 330, '#ffdf8c', 1) + Array.from({ length: 20 }, (_, i) => { const a = i * 0.314 + 0.1, r = i % 2 ? between(300, 350) : between(230, 260); return place(form(`0,-26 ${(r - 150) * 0.5},-20 ${r - 160},${i % 2 ? 10 : -8}! ${(r - 150) * 0.55},14 0,26`, i % 2 ? '#f0a53a' : '#ffd368', { w: 6, sketch: false }), 250 + Math.cos(a) * 156, 270 + Math.sin(a) * 156, (a * 180) / Math.PI); }).join('') + form(blob(250, 270, 172), '#ffd368', { shade: '#ee9a35', shadeBox: [310, 90, 440, 450], w: 10, cross: true, gap: 12 }) +
-    curlHill(76, 660, 1, '#6d2418', '#42110f') + curlHill(430, 670, 0.86, '#6d2418', '#42110f', -1) + ground(500, 700, 580, '#3c100e', '#1d0607') + grave(110, 600, 0.8, -10, '#8d4a33', '#5a261c') + grave(400, 606, 0.7, 8, '#8d4a33', '#5a261c'),
+  null,
   () => {
     const drip = (x, y, l) => form(`${x - 9},${y} ${x + 9},${y} ${x + 7},${y + l * 0.6} ${x},${y + l} ${x - 8},${y + l * 0.6}`, '#fff0b4', { w: 5 });
     return drip(160, 296, 66) + drip(342, 294, 86) + eye(160, 256, 42, { white: '#fff6da', px: 8, py: 14, pupil: 0.2, ring: '#c9662a' }) + eye(340, 252, 37, { white: '#fff6da', px: -7, py: 13, pupil: 0.22, ring: '#c9662a' }) + pen('108,214 144,190 196,206', { w: 11 }) + pen('306,204 346,186 388,208', { w: 11 }) + pen('176,386 212,362 288,360 326,384', { w: 9 }) + pen('168,376 176,392 170,402', { w: 5 }) + pen('334,374 328,390 336,400', { w: 5 }) +
@@ -158,44 +174,61 @@ card('last-sunfall', 700,
   });
 
 // ===== everything from art-more.mjs =====
-const seedOf = (id) => [...id].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7);
 for (const [id, draw] of Object.entries(SUBJECTS)) {
   if (only.length && !only.includes(id)) continue;
-  reseed(seedOf(id)); pictures.push([id, TALL.has(id) ? 700 : 500, draw(), false]);
+  reseed(seedOf(id));
+  subjectOf(id, TALL.has(id) ? 700 : 500, draw);
 }
-for (const [id, [h, draw]] of Object.entries(SCENES)) {
+for (const [scenes, isFine] of [[SCENES, false], [FINE_SCENES, true]]) for (const [id, [h, draw]] of Object.entries(scenes)) {
   if (only.length && !only.includes(id)) continue;
-  reseed(seedOf(id)); pictures.push([id, h, draw(), true]);
+  reseed(seedOf(id));
+  scene(id, h, draw(), isFine);
 }
 
 mkdirSync(OUT + 'small', { recursive: true });
 const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch();
 const page = await browser.newPage();
+await page.addScriptTag({ content: `window.shine = ${shine};` });
+const svgOf = (inner, box, w, h, isFine) => (inner ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" width="${w}" height="${h}"><defs>${isFine ? finePaper : paper}${isFine ? defs(inner) : ''}</defs><g filter="url(#paper)">${inner}</g></svg>` : '');
 // Full size for the focused card, and a small copy so grids stay light.
-async function bake([name, h, body, opaque]) {
-  const W = opaque ? 720 : 780, H = Math.round((W * h) / 500);
-  const inner = opaque ? `<g transform="translate(-12 -${h * 0.024}) scale(1.048)">${body}</g>` : body;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 ${h}" width="${W}" height="${H}"><defs>${paper}</defs><g filter="url(#paper)">${inner}</g></svg>`;
-  const [big, small] = await page.evaluate(async ([svg, W, H]) => {
-    const img = new Image();
-    img.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-    await img.decode();
-    return [1, 0.4].map((k) => {
-      const c = Object.assign(document.createElement('canvas'), { width: W * k, height: Math.round(H * k) });
-      const g = c.getContext('2d');
+async function bake({ name, h, front, behind, light, isScene, isFine }) {
+  const W = isScene ? 720 : 780, H = Math.round((W * h) / 500), box = `0 0 500 ${h}`;
+  const layers = [svgOf(behind, box, W, H, isFine), svgOf(isScene ? `<g transform="translate(-12 -${h * 0.024}) scale(1.048)">${front}</g>` : front, box, W, H, isFine)];
+  const [big, small] = await page.evaluate(async ([layers, W, H, light]) => {
+    const canvas = (w, h) => {
+      const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d', { willReadFrequently: true });
       g.imageSmoothingQuality = 'high';
-      g.drawImage(img, 0, 0, c.width, c.height);
-      return c.toDataURL('image/webp', 0.8).split(',')[1];
+      return [c, g];
+    };
+    const [all, g] = canvas(W, H);
+    for (const [i, svg] of layers.entries()) {
+      if (!svg) continue;
+      const img = new Image();
+      img.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+      await img.decode();
+      const [layer, l] = canvas(W, H);
+      l.drawImage(img, 0, 0, W, H);
+      if (i && light) window.shine(l, W, H, W / 500, light, true);
+      g.drawImage(layer, 0, 0);
+    }
+    // Soft edges in steps too small to see make the files a third smaller.
+    const soft = g.getImageData(0, 0, W, H);
+    for (let i = 3; i < soft.data.length; i += 4) if (soft.data[i] < 250) soft.data[i] = Math.round(soft.data[i] / 8) * 8;
+    g.putImageData(soft, 0, 0);
+    return [1, 0.4].map((k) => {
+      const [c, s] = canvas(Math.round(W * k), Math.round(H * k));
+      s.drawImage(all, 0, 0, c.width, c.height);
+      return c.toDataURL('image/webp', 0.74).split(',')[1];
     });
-  }, [svg, W, H]);
+  }, [layers, W, H, light]);
   writeFileSync(`${OUT}${name}.webp`, Buffer.from(big, 'base64'));
   writeFileSync(`${OUT}small/${name}.webp`, Buffer.from(small, 'base64'));
 }
 // One limb each, trimmed to its edges, so the game can hang it on the figure.
 async function limb({ id, slot, art }) {
-  const drawn = pictures.find(([name]) => name === art.subject);
-  let [, h, inner] = drawn;
+  const drawn = pictures.find((p) => p.name === art.subject), { light, isFine } = drawn;
+  let { h, front: inner } = drawn;
   if (slot === 'arms' && id !== 'bronze-grasp') {
     reseed(seedOf(id));
     inner = oneArm(id === 'hands-of-the-maker' ? makerArm : SUBJECTS[id]);
@@ -204,26 +237,28 @@ async function limb({ id, slot, art }) {
   // The king's long robe ends at the shoulders here.
   if (id === 'hollow-king') h = 520;
   // Room on every side, because antlers and horns reach past the card's edge.
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 -60 620 ${h + 60}" width="620" height="${h + 60}"><defs>${paper}</defs><g filter="url(#paper)">${inner}</g></svg>`;
-  const data = await page.evaluate(async (svg) => {
+  const svg = svgOf(inner, `-60 -60 620 ${h + 60}`, 620, h + 60, isFine);
+  const data = await page.evaluate(async ([svg, light]) => {
     const img = new Image();
     img.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
     await img.decode();
-    const draw = (x, y, w, h, k) => {
+    const draw = (from, x, y, w, h, k) => {
       const c = Object.assign(document.createElement('canvas'), { width: Math.round(w * k), height: Math.round(h * k) });
       const g = c.getContext('2d', { willReadFrequently: true });
       g.imageSmoothingQuality = 'high';
-      g.drawImage(img, x, y, w, h, 0, 0, c.width, c.height);
+      g.drawImage(from, x, y, w, h, 0, 0, c.width, c.height);
       return c;
     };
-    const all = draw(0, 0, img.width, img.height, 1), px = all.getContext('2d').getImageData(0, 0, all.width, all.height).data;
+    const all = draw(img, 0, 0, img.width, img.height, 1);
+    if (light) window.shine(all.getContext('2d'), all.width, all.height, 1, light, false);
+    const px = all.getContext('2d').getImageData(0, 0, all.width, all.height).data;
     let [x1, y1, x2, y2] = [1e9, 1e9, 0, 0];
     for (let y = 0; y < all.height; y++) for (let x = 0; x < all.width; x++) {
       if (px[(y * all.width + x) * 4 + 3] < 110) continue;
       [x1, y1, x2, y2] = [Math.min(x1, x), Math.min(y1, y), Math.max(x2, x), Math.max(y2, y)];
     }
-    return draw(x1, y1, x2 - x1 + 1, y2 - y1 + 1, 0.8).toDataURL('image/webp', 0.82).split(',')[1];
-  }, svg);
+    return draw(all, x1, y1, x2 - x1 + 1, y2 - y1 + 1, 0.8).toDataURL('image/webp', 0.82).split(',')[1];
+  }, [svg, light]);
   writeFileSync(`${OUT}body/${id}.webp`, Buffer.from(data, 'base64'));
 }
 if (body) {

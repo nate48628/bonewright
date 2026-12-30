@@ -8,7 +8,7 @@ import { MqttLine } from '../js/online/mqtt.js';
 import { createSigner, NostrLine } from '../js/online/nostr.js';
 import { lockOf, Room, serversFor } from '../js/online/room.js';
 import { createKey, hex } from '../js/online/sign.js';
-import { complaints, internet, MqttServer, NostrServer, player, sleep, until } from './servers.js';
+import { complaints, internet, keeping, MqttServer, NostrServer, player, sleep, until } from './servers.js';
 
 const open = [];
 /** A phone in a fight, and what its storage holds. */
@@ -81,16 +81,17 @@ test('servers that keep nothing are enough while both games are open', async () 
 });
 
 test('an invite can be opened and accepted while the other game is closed, but nobody fights alone', async () => {
-  internet();
+  const servers = internet();
   let host = phone({ side: 'host' });
   host.join(player('knight', 'Ann'));
-  await until(() => host.room.lines.every((l) => l.ready), 'the invite is sent');
-  await sleep(200);
+  // The one with a password only speaks version 4, which cannot forget, so it is never asked to keep anything.
+  const { length } = serversFor(host.code).filter(([url]) => !new URL(url).username);
+  await until(() => keeping(servers) === length, 'the invite is sent');
   host.release();
   const guest = phone({ side: 'guest', code: host.code });
   await until(() => guest.phase === 'invited', 'the invite is found');
   guest.join(player('orc', 'Bo'));
-  await sleep(250);
+  await until(() => keeping(servers, 2) === length, 'the answer is sent');
   assert.equal(guest.phase, 'waiting');
   guest.release();
   host = phone(JSON.parse(host.seen.saved));

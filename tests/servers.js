@@ -312,4 +312,6 @@ export function internet(change = () => null) {
   globalThis.WebSocket = socketsTo(servers);
   return servers;
 }
+/** How many servers keep notes of n phones, for a phone that is not there when they were sent. */
+export const keeping = (servers, n = 1) => [...servers.values()].filter((s) => (s.kept ?? s.events).size >= n).length;
 export const complaints = (servers) => [...servers.values()].flatMap((s) => s.errors);

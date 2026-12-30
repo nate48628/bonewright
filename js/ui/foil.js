@@ -33,14 +33,15 @@ export const FOILS = {
     [0, 'rgba(120,200,255,0)'], [0.3, 'rgba(120,200,255,.22)'], [0.4, 'rgba(238,250,255,.6)'],
     [0.5, 'rgba(160,175,255,.26)'], [0.68, 'rgba(120,200,255,0)'], [1, 'rgba(120,200,255,0)'],
   ])),
-  // Rainbow that sits behind the Legendary subject, so its ink stays black.
-  spectrum: () => paint((g) => stripes(g, 28, 130, [
-    [0, 'rgba(255,80,130,.36)'], [0.2, 'rgba(255,215,80,.26)'], [0.4, 'rgba(80,245,170,.3)'],
-    [0.6, 'rgba(70,175,255,.36)'], [0.8, 'rgba(200,95,255,.36)'], [1, 'rgba(255,80,130,.36)'],
+  // A band of rainbow behind the Legendary subject, so its ink stays black. The golden
+  // scene shows between the bands.
+  spectrum: () => paint((g) => stripes(g, 28, 190, [
+    [0, 'rgba(255,90,130,0)'], [0.16, 'rgba(255,90,130,.26)'], [0.27, 'rgba(255,220,100,.2)'], [0.38, 'rgba(100,245,180,.22)'],
+    [0.49, 'rgba(90,185,255,.26)'], [0.6, 'rgba(205,110,255,.24)'], [0.76, 'rgba(255,90,130,0)'], [1, 'rgba(255,90,130,0)'],
   ])),
   // Embers and pale bone behind the Mythic subject.
   blood: () => paint((g) => stripes(g, 28, 170, [
-    [0, 'rgba(255,60,50,.42)'], [0.22, 'rgba(255,170,90,.3)'], [0.4, 'rgba(255,240,215,.4)'],
+    [0, 'rgba(255,60,50,.42)'], [0.22, 'rgba(255,170,90,.3)'], [0.4, 'rgba(255,240,215,.22)'],
     [0.58, 'rgba(200,30,70,.34)'], [0.8, 'rgba(120,20,60,.3)'], [1, 'rgba(255,60,50,.42)'],
   ])),
   // Narrow glints that pass in front of it.

@@ -71,7 +71,7 @@ test('the damage passive raises every hit by what its card says, and the buttons
     now.you.moves.forEach((m, i) => assert.ok(Math.abs(damageOf(s.battle, now, 'you', { ...m, power: m.power * 1000 }) / plain[i] - (1 + percent / 100)) < 0.001));
     s.battle.turn = 'you';
     const shown = damageOf(s.battle, now, 'you', now.you.moves[0]);
-    assert.equal(act(s, 0)[0].amount, shown);
+    assert.equal(act(s, 0, () => 1)[0].amount, shown, 'when it is no critical hit');
   }
 });
 

@@ -39,7 +39,7 @@ Tilt, installation, offline play and multiplayer need an `https://` address.
 
 Each push to `main` updates the site. The game loads new code when it is opened
 online. Replaced art shows the second time you open it. For offline play, open the
-game once online and leave it open for a minute while it saves the art (about 9 MB).
+game once online and leave it open for a minute while it saves the art (about 14 MB).
 
 ### Same Wi-Fi (quick look only)
 
@@ -340,7 +340,7 @@ with the wins and the cards it takes. It has its own save and never touches the 
 | File | Contents |
 | --- | --- |
 | `data/theme.js` | Title, rarity names, colours, icons |
-| `data/cards.js` | All 102 cards and the art they use |
+| `data/cards.js` | All 102 cards, and which background each one uses |
 | `data/opponents.js` | The five opponents: cards for low and high levels, share of the player's strength, rewards, pictures and movement |
 | `data/races.js` | The five races, which beats which, and their emblems |
 | `data/body.js` | How the character's limbs fit together |
@@ -357,9 +357,12 @@ Replace a WebP file in `art/` with one of the same name and shape, and its copy 
 `art/small/` too. After adding or removing files, run `node tools/art-list.mjs`,
 or they will be missing offline: the tests check this.
 
-`node tools/make-art.mjs [name ...]` drew the card placeholders and
+`node tools/make-art.mjs [name ...]` drew the cards and
 `node tools/make-packs.mjs` the packs. Both overwrite what is there, and need
-Playwright. The game itself does not.
+Playwright. The game itself does not. For the cards, `tools/art-more.mjs` holds the
+drawings, `tools/art-scenes.mjs` the backgrounds, `tools/art-finery.mjs` the gems and
+metalwork and `tools/shine.mjs` the light. After changing the drawing of a body part, run
+`node tools/make-art.mjs --body [card-id ...]` as well, so the character wears the new one.
 
 The shop is a 3D scene rendered with Blender: `tools/shop-products.mjs` prints the
 boxes and packs from the game's cards, `tools/make-shop-scene.py` renders them and
@@ -371,7 +374,17 @@ opponent pictures into layers, and `js/ui/portrait.js` moves them.
 ## Art direction
 
 - **Cards:** hand-drawn gothic cartoon. Wobbly ink, cross-hatching, loose colour
-  washes, crooked shapes and big hollow eyes.
+  washes, crooked shapes and big hollow eyes. The rarer a card, the finer its art:
+
+  | Rarity | Drawing | Background |
+  | --- | --- | --- |
+  | Common | Rough ink on stained paper | One of 3 bare graveyards |
+  | Uncommon | Cleaner, with a little warm light | One of 6 in moss green and bronze |
+  | Rare | Silver scrollwork, sapphires and cold light | One of 10 moonlit places, shared by two cards |
+  | Epic | Gold, amethysts and a violet glow | Its own |
+  | Legendary | Gold leaf, rubies and a golden outline | Its own, full height, under a band of rainbow foil |
+  | Mythic | Bone, gold and rubies | Its own, full height, in a frame of bones |
+
 - **Outside the cards:** semi-realistic people in a painted, cinematic style with
   clean linework. The shopkeeper and opponents were cut into moving
   layers from pictures supplied by the game's owner.
