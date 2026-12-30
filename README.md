@@ -154,8 +154,9 @@ single left arm with the hand at the top.
 rarity, level and effect (`js/core/best.js`). Cards of other races only fill what is
 left. **Equip strongest overall** picks from every race. The race screen shows the
 strength of the **Equip best** build as each race: damage per turn combined with
-toughness, where a new player has 100 (`js/core/strength.js`). **Undo** brings back
-the previous build until something else is changed.
+toughness, where a new player has 96 (`js/core/strength.js`). Before a card is equipped, the
+game shows how it would change that number: the power of an ability with an effect says
+little on its own. **Undo** brings back the previous build until something else is changed.
 
 ## Passives
 
@@ -228,11 +229,28 @@ never more, and still one turn each per round. It works the same for both sides.
     damage = power × part multiplier × race × (1 + attack / 100) × 100 / (100 + defense)
              × damage passive × 1.5 for a critical hit
 
-The buttons show exactly the damage that will be dealt, unless it is a critical hit. The same effect does not
-stack: the stronger one stays. Every turn is saved before it is shown. A win pays
-the listed prizes, and a loss pays shards for the full battle (see **Levels**). Giving up
-costs nothing and pays nothing. **Fight again** starts another fight with the same opponent
+The buttons show exactly the damage that will be dealt and what the effect adds, unless it is a
+critical hit. Every turn is saved before it is shown. A win pays the listed prizes, and a
+loss pays shards for the full battle (see **Levels**). Giving up costs nothing and pays nothing. **Fight again** starts another fight with the same opponent
 straight from the result.
+
+### Effects
+
+39 of the 50 abilities do more than hit:
+
+| Effect | What it does |
+| --- | --- |
+| Poison, burn, bleeding | Costs the target 75 to 130% of the hit again, spread over 2 or 3 turns |
+| Healing | Gives back 50 to 90% of the hit at once |
+| Attack −, defense −, defense +, speed − | Changes a stat by the number on the card, for 2 or 3 turns |
+
+A share is always of the damage really dealt, so these effects grow with levels, body parts,
+matching races and critical hits, like the hit itself. The same effect does not stack: the
+stronger one stays. An ability with an effect hits less hard than one without, and is worth
+about the same in the end. When to use it is the choice: in close simulated fights another
+move than the one with the biggest number is clearly better in 4 of 10 turns on level 1, and
+in nearly half of them on level 2. Opponents weigh this too (`chooseMove` in
+`js/core/battle.js`).
 
 ### Attack animations
 
@@ -311,17 +329,21 @@ stand-ins for them, in `tests/servers.js`.
 
 `node tools/balance.mjs [fights]` plays thousands of automatic battles in under a
 minute and prints five things: the win rate of every card against others of its
-rarity (45 to 57% is healthy), how often thoughtful play beats always tapping the
+rarity (44 to 57% is healthy), how often thoughtful play beats always tapping the
 biggest number, how many Standard packs it takes to beat each opponent on level 1 without
 Legendaries, how many fights and packs each level takes in whole games, and what each passive
 adds. A simulated player who opens every pack at once and equips the strongest cards
-typically needs 80 to 90 fights for each level and opens 65 to 110 packs on it. One game in
-ten takes more than 135 fights for level 1. Using only **Equip
-best** for the own race takes three to five times as many fights, because a few cards for one race are much
-weaker: the two buttons on the Character screen show the strength each would give, and the
-stronger one stands out. Run the tool after changing `data/cards.js`, `data/opponents.js` or
-`data/balance.js`. With few cards in a rarity, one that only fits a single slot can
-read high because decks holding it simply have more abilities: Abyssal Eye does.
+typically needs 80 to 100 fights for each level and opens 65 to 125 packs on it. One game in
+ten takes more than 125 fights for level 1. Always using the biggest number takes about 10%
+more fights. Using only **Equip best** for the own race takes two to six times as many,
+because a few cards for one race are much weaker: the two buttons on the Character screen
+show the strength each would give, and the stronger one stands out.
+
+Run the tool after changing `data/cards.js`, `data/opponents.js` or `data/balance.js`. There
+are only two Epic heads and two Epic torsos, so a small difference between two of them reads
+larger than it is. What an effect is worth next to a plain hit is set in `effectWorth` in
+`js/core/game.js`. **Equip best** and the strength number use it, and opponents are matched
+with that number, so it has to be right for the levels to stay fair.
 
 ## Sound
 

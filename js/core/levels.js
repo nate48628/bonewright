@@ -53,7 +53,7 @@ export function foeBuild(foe, rival) {
  * and shorter. Both sides have this much more health instead, which keeps them at
  * about five rounds without helping either.
  */
-export const healthScale = (rival) => Math.max(1, Math.round(Math.sqrt(rival / 230) * 20) / 20);
+export const healthScale = (rival) => Math.max(1, Math.round(Math.sqrt(rival / 260) * 20) / 20);
 
 /** The shards a battle fought to the end pays. They grow with the level. */
 export const shardsFor = ({ reward }, level, won) => Math.round((FULL_BATTLE_SHARDS + (won ? reward.shards : 0)) * (1 + LEVEL_REWARD * (level - 1)));

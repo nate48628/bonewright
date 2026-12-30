@@ -174,9 +174,10 @@ test('abilities use a free space first, then replace the weakest, and never repe
   for (const id of [k('old-curse'), k('abyssal-eye'), k('crow-peck')]) s.cards[id] = 1;
   assert.deepEqual(equipTarget(s, k('abyssal-eye')), { slot: 'head', index: 1, replaces: null });
   equip(s, k('old-curse'));
-  assert.equal(equipTarget(s, k('abyssal-eye')).replaces, k('old-curse'));
+  // It has less power than Crow Peck, but its effect makes up for that.
+  assert.equal(equipTarget(s, k('abyssal-eye')).replaces, k('crow-peck'));
   equip(s, k('abyssal-eye'));
-  assert.equal(findEquipped(s, k('old-curse')), null);
+  assert.equal(findEquipped(s, k('crow-peck')), null);
   assert.equal(equip(s, k('abyssal-eye')), false);
   assert.equal(equip(s, k('raven-eclipse')), false, 'not owned');
   assert.equal(equip(s, k('old-curse'), { slot: 'legs', index: 0 }), false, 'wrong slot');

@@ -9,11 +9,11 @@ import { rollPack } from '../js/core/packs.js';
 import { bestStrength, foeStrength, strengthOf, yourStrength } from '../js/core/strength.js';
 import { gift, seeded } from './helpers.js';
 
-test('a new player has a strength of 100, and opponents get stronger in order', () => {
+test('a new player has a strength of 96, and opponents get stronger in order', () => {
   const s = newGame();
   setRace(s, 'orc');
-  assert.equal(strengthOf(yourFighter(s)), 100);
-  assert.equal(yourStrength(s), 100);
+  assert.equal(strengthOf(yourFighter(s)), 96);
+  assert.equal(yourStrength(s), 96);
   const foes = OPPONENTS.map((o) => foeStrength(o));
   assert.equal(foes[0], strengthOf(foeFighter(OPPONENTS[0], 'orc')));
   assert.deepEqual(foes, [...foes].sort((a, b) => a - b));

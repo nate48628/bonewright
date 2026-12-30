@@ -7,7 +7,7 @@ import { PLACE_NAMES, SLOT_NAMES } from '../../data/theme.js';
 import { bestBuild, equipBest, sameBuild } from '../core/best.js';
 import { healthScale } from '../core/levels.js';
 import { cardOf, raceOf } from '../core/copies.js';
-import { abilityPowerIn, equip, findEquipped, isMatched, levelScale, partStats, passiveAt, totalStats, unequip } from '../core/game.js';
+import { abilityPowerIn, abilityWorth, equip, findEquipped, isMatched, levelScale, partStats, passiveAt, totalStats, unequip } from '../core/game.js';
 import { oneIn, RARITY_ORDER } from '../core/packs.js';
 import { yourFighter } from '../core/fighter.js';
 import { strengthOf, yourStrength } from '../core/strength.js';
@@ -119,7 +119,7 @@ function openPicker(slot, index) {
   const strength = (key) => passiveAt(cardOf(key), game.state.cards[key], isMatched(game.state, key));
   const here = () => (isPassive ? game.state.passive : isPart ? game.state.loadout[slot].part : game.state.loadout[slot].abilities[index]);
   const fits = (c) => (isPassive ? c.kind === 'passive' : isPart ? c.slot === slot : c.kind === 'ability' && c.slots.includes(slot));
-  const worth = (key) => (isPassive ? levelScale(game.state.cards[key]) * (isMatched(game.state, key) ? 2 : 1) : isPart ? RARITY_ORDER.indexOf(cardOf(key).rarity) * 1000 + Object.values(partStats(game.state, key)).reduce((a, b) => a + b) : abilityPowerIn(game.state, key, slot));
+  const worth = (key) => (isPassive ? levelScale(game.state.cards[key]) * (isMatched(game.state, key) ? 2 : 1) : isPart ? RARITY_ORDER.indexOf(cardOf(key).rarity) * 1000 + Object.values(partStats(game.state, key)).reduce((a, b) => a + b) : abilityWorth(game.state, key));
   const ids = Object.keys(game.state.cards).filter((key) => fits(cardOf(key))).sort((a, b) => worth(b) - worth(a) || a.localeCompare(b));
   let picked = here() ?? ids[0];
   const grid = el('div', 'grid'), info = el('div', 'info'), actions = el('div', 'actions');

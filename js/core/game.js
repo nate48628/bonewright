@@ -167,10 +167,29 @@ export function findEquipped(state, id) {
   return null;
 }
 
+/** What the body part on a limb multiplies its abilities by. */
+const partMultiplier = (state, slot) => PART_MULTIPLIER[cardOf(state.loadout[slot].part).rarity];
 /** Power of an ability once the body part it sits on is counted. */
-export function abilityPowerIn(state, id, slot) {
-  const part = cardOf(state.loadout[slot].part);
-  return tidy(cardOf(id).power * scale(state.cards[id] ?? 1, isMatched(state, id)) * PART_MULTIPLIER[part.rarity]);
+export const abilityPowerIn = (state, id, slot) => tidy(cardOf(id).power * scale(state.cards[id] ?? 1, isMatched(state, id)) * partMultiplier(state, slot));
+
+/**
+ * About how much an ability's effect adds to its hit, as a share of the hit. Measured by
+ * swapping every card for plain attacks in thousands of fights.
+ */
+export function effectWorth({ power, effect }) {
+  const [type, amount, turns] = effect ?? [];
+  // Some of it never lands, since the fight ends first.
+  if (['poison', 'burn', 'bleed'].includes(type)) return (amount / 100) * (1 - turns * 0.1);
+  if (type === 'heal') return (amount / 100) * 0.95;
+  // These change every hit alike, so next to a strong hit of their own they add a smaller share.
+  if (['weaken', 'sunder', 'guard'].includes(type)) return (turns * amount) / (30 * Math.sqrt(power));
+  return type === 'slow' ? 0.15 : 0;
+}
+
+/** About how much damage an ability is worth each time, with its effect and cooldown counted. */
+export function abilityWorth(state, id) {
+  const card = cardOf(id);
+  return (powerAt(card, state.cards[id] ?? 1, isMatched(state, id)) * (1 + effectWorth(card))) / (1 + card.cooldown * 0.1);
 }
 
 /**
@@ -184,8 +203,8 @@ export function equipTarget(state, id) {
   const other = findEquipped(state, id);
   if (other) return { slot: other.slot, index: other.index, replaces: other.key };
   const places = card.slots.flatMap((slot) => state.loadout[slot].abilities.map((replaces, index) => ({ slot, index, replaces })));
-  const worth = (p) => (p.replaces ? abilityPowerIn(state, p.replaces, p.slot) : -1);
-  const bonus = (p) => PART_MULTIPLIER[cardOf(state.loadout[p.slot].part).rarity];
+  const bonus = (p) => partMultiplier(state, p.slot);
+  const worth = (p) => (p.replaces ? abilityWorth(state, p.replaces) * bonus(p) : -1);
   return places.sort((a, b) => worth(a) - worth(b) || bonus(b) - bonus(a))[0];
 }
 

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CRIT_CHANCE, CRIT_DAMAGE, FULL_BATTLE_SHARDS, WINS_EACH } from '../data/balance.js';
-import { EFFECTS } from '../data/effects.js';
+import { EFFECTS, SHARE_OF_HIT } from '../data/effects.js';
 import { OPPONENTS } from '../data/opponents.js';
 import { RACES } from '../data/races.js';
-import { act, chooseMove, damageOf, fighters, leaveBattle, startBattle, statsNow } from '../js/core/battle.js';
+import { act, chooseMove, damageOf, effectOf, fighters, leaveBattle, startBattle, statsNow } from '../js/core/battle.js';
 import { foeFighter, foeLoadout } from '../js/core/fighter.js';
 import { cardOf, keyFor, raceOf } from '../js/core/copies.js';
 import { equip, newGame, packCount, setRace } from '../js/core/game.js';
@@ -135,15 +135,17 @@ test('every effect does what its card says, for as long as it says', () => {
     s.loadout[slot].abilities = [keyFor(card.id, 'knight'), null];
     const index = fighters(s).you.moves.findIndex((m) => m.name === card.name);
     s.battle.wait.you = fighters(s).you.moves.map(() => 0);
-    const [, amount, turns] = card.effect;
+    const [, written, turns] = card.effect;
     const plain = statsNow(s.battle, fighters(s), 'foe'), mine = statsNow(s.battle, fighters(s), 'you');
     const events = act(s, index, plainly);
+    // What a card gives as a percentage is a share of the damage it dealt.
+    const amount = SHARE_OF_HIT.includes(type) ? Math.round((events[0].amount * written) / 100) : written;
     if (type === 'heal') {
-      const healed = Math.round((events[0].amount * amount) / 100);
-      assert.deepEqual(events[1], { type: 'heal', to: 'you', amount: healed });
-      assert.equal(s.battle.hp.you, 50 + healed);
+      assert.deepEqual(events[1], { type: 'heal', to: 'you', amount });
+      assert.equal(s.battle.hp.you, 50 + amount);
       continue;
     }
+    assert.deepEqual(events[1], { type: 'effect', to: type === 'guard' ? 'you' : 'foe', effect: type, amount });
     let ticks = 0, helped = 0;
     for (let i = 0; i < 12; i++) {
       const all = fighters(s), side = s.battle.turn;
@@ -158,6 +160,36 @@ test('every effect does what its card says, for as long as it says', () => {
     assert.equal(helped, turns, `${type} helps for ${turns} turns`);
     if (['poison', 'burn', 'bleed'].includes(type)) assert.equal(ticks, amount, type);
     assert.deepEqual(s.battle.effects, { you: [], foe: [] });
+  }
+});
+
+test('poison, burns, bleeding and healing grow with the hit, and are what the button shows', () => {
+  for (const id of ['worm-bite', 'candle-burn', 'hungry-rat', 'bitter-broth']) {
+    const { slots, effect: [type, share] } = cardOf(id), [slot] = slots, key = keyFor(id, 'knight');
+    const use = ({ part, level = 1, random = plainly }) => {
+      const s = newGame('knight');
+      s.race = 'knight';
+      s.cards[key] = level;
+      if (part) {
+        s.cards[keyFor(part, 'knight')] = 1;
+        equip(s, keyFor(part, 'knight'));
+      }
+      for (const other of Object.values(s.loadout)) other.abilities = other.abilities.map((k) => (k === key ? null : k));
+      s.loadout[slot].abilities = [key, null];
+      startBattle(s, 'baker', 'knight'); // little defense, so rounding hides nothing
+      Object.assign(s.battle, { turn: 'you', hp: { ...s.battle.hp, you: 1 } });
+      const all = fighters(s), i = all.you.moves.findIndex((m) => m.key === key);
+      const shown = effectOf(all.you.moves[i], damageOf(s.battle, all, 'you', all.you.moves[i]));
+      const [hit, caused] = act(s, i, random);
+      assert.equal(caused.amount, Math.round((hit.amount * share) / 100), `${id}: the share its card gives`);
+      return { shown, caused: caused.amount };
+    };
+    const plain = use({});
+    assert.deepEqual(plain.shown.slice(0, 2), [type, plain.caused]);
+    const part = { head: 'hollow-king', torso: 'burning-reliquary', arms: 'hands-of-the-maker', legs: 'worldstrider' }[slot];
+    assert.ok(use({ part }).caused > plain.caused * 1.8, `${id} on a Legendary part`);
+    assert.ok(use({ level: 5 }).caused > plain.caused, `${id} at level 5`);
+    assert.ok(use({ random: () => 0 }).caused > plain.caused, `${id} with a critical hit`);
   }
 });
 

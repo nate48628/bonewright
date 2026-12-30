@@ -53,7 +53,7 @@ export const OPPONENTS = [
   {
     id: 'oracle', name: 'Greta', cardLevel: 1, share: 1, attuned: 6,
     loadouts: [
-      { head: ['thousand-eye-cowl', 'raven-eclipse', 'weeping-eye'], torso: ['clockheart-cage', 'cathedral-bell'], arms: ['moonsilver-claws', 'winters-needle'], legs: ['comet-spurs', 'midnight-hourglass'] },
+      { head: ['thousand-eye-cowl', 'raven-eclipse', 'weeping-eye'], torso: ['clockheart-cage', 'tempest-jar'], arms: ['moonsilver-claws', 'winters-needle'], legs: ['comet-spurs', 'midnight-hourglass'] },
       { head: ['thousand-eye-cowl', 'raven-eclipse', 'abyssal-eye'], torso: ['candle-choir', 'cathedral-bell', 'frost-key'], arms: ['moonsilver-claws', 'winters-needle', 'soul-harvest'], legs: ['widows-legs', 'midnight-hourglass', 'widows-web'] },
     ],
     reward: { shards: 20, packs: { gilded: 1 } },
@@ -62,7 +62,7 @@ export const OPPONENTS = [
   {
     id: 'demon', name: 'Maura', cardLevel: 1, share: 1.05, attuned: 9,
     loadouts: [
-      { head: ['thousand-eye-cowl', 'abyssal-eye'], torso: ['nightmare-cradle', 'cathedral-bell'], arms: ['tide-tentacles', 'crimson-grimoire', 'reapers-crescent'], legs: ['stormglass-greaves', 'widows-web'] },
+      { head: ['thousand-eye-cowl', 'abyssal-eye'], torso: ['nightmare-cradle', 'cathedral-bell'], arms: ['tide-tentacles', 'crimson-grimoire', 'reapers-crescent'], legs: ['goat-hooves', 'widows-web'] },
       { head: ['jester-of-ruin', 'abyssal-eye', 'raven-eclipse'], torso: ['nightmare-cradle', 'cathedral-bell'], arms: ['puppeteers-hands', 'crimson-grimoire', 'soul-harvest'], legs: ['widows-legs', 'widows-web', 'drowned-anchor'] },
     ],
     reward: { shards: 25, packs: { gilded: 2 } },

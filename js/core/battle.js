@@ -4,6 +4,7 @@
 // Only what changes is kept in state.battle. Both fighters are worked out again
 // from the cards, so a saved battle stays small and cannot disagree with them.
 import { CRIT_DAMAGE } from '../../data/balance.js';
+import { SHARE_OF_HIT } from '../../data/effects.js';
 import { OPPONENTS } from '../../data/opponents.js';
 import { foeFighter, yourFighter } from './fighter.js';
 import { foeBuild, healthScale, levelUp, recordWin, shardsFor, timesBeaten } from './levels.js';
@@ -26,15 +27,11 @@ export function fighters(state) {
   return all;
 }
 
-/** A fighter's stats right now, with effects counted. */
+/** A fighter's stats right now, with effects counted. They can fall below 0, so every effect counts in full. */
 export function statsNow(battle, all, side) {
   const { attack, defense, speed } = all[side].stats;
   const sum = (type) => battle.effects[side].filter((e) => e.type === type).reduce((n, e) => n + e.amount, 0);
-  return {
-    attack: Math.max(0, attack - sum('weaken')),
-    defense: Math.max(0, defense - sum('sunder') + sum('guard')),
-    speed: Math.max(0, speed - sum('slow')),
-  };
+  return { attack: attack - sum('weaken'), defense: defense - sum('sunder') + sum('guard'), speed: speed - sum('slow') };
 }
 
 /** How strong a permanent passive of this type is on a fighter, or 0. */
@@ -48,6 +45,13 @@ export function damageOf(battle, all, side, move) {
 
 /** How much a critical hit of this damage deals. */
 export const critOf = (damage) => Math.round(damage * CRIT_DAMAGE);
+
+/** What a move's effect does after a hit of this damage: [type, amount, turns], or null. */
+export function effectOf({ effect }, damage) {
+  if (!effect || !SHARE_OF_HIT.includes(effect[0])) return effect;
+  const [type, percent, turns] = effect;
+  return [type, Math.max(1, Math.round((damage * percent) / 100)), turns];
+}
 
 /** The faster side goes first each round. The player wins ties, unless ties says otherwise. */
 function faster(battle, all) {
@@ -99,15 +103,15 @@ export function takeTurn(battle, all, index, random) {
   battle.hp[to] -= damage;
   events.push({ type: 'hit', side, to, index, amount: damage, critical });
   if (move.effect) {
-    const [type, amount, turns] = move.effect;
+    const [type, amount, turns] = effectOf(move, damage);
     if (type === 'heal') {
-      const healed = Math.min(all[side].maxHp - battle.hp[side], Math.round((damage * amount) / 100));
+      const healed = Math.min(all[side].maxHp - battle.hp[side], amount);
       battle.hp[side] += healed;
       if (healed) events.push({ type: 'heal', to: side, amount: healed });
     } else if (battle.hp[to] > 0) {
       const holder = type === 'guard' ? side : to;
       addEffect(battle, holder, [type, amount, turns]);
-      events.push({ type: 'effect', to: holder, effect: type });
+      events.push({ type: 'effect', to: holder, effect: type, amount });
     }
   }
   if (battle.hp[to] > 0) {
@@ -178,34 +182,35 @@ export function leaveBattle(state) {
   return true;
 }
 
-/** What an opponent does: finish the fight if it can, else the most useful move. */
+/**
+ * What an opponent does: finish the fight if it can, else the most useful move. Everything a
+ * move does is counted in health, its own that is saved or the other side's that is lost.
+ */
 export function chooseMove(battle, all, side = 'foe') {
   const to = otherSide(side);
-  const has = (who, type, amount) => battle.effects[who].some((e) => e.type === type && e.amount >= amount);
-  const best = (who) => Math.max(...all[who].moves.map((m, i) => (battle.wait[who][i] ? 0 : damageOf(battle, all, who, m))));
-  let pick = -1, top = -1;
+  /** The biggest hit a side could make now, also with other effects than there are. */
+  const biggest = (who, effects = battle.effects) => Math.max(...all[who].moves.map((m, i) => (battle.wait[who][i] ? 0 : damageOf({ effects }, all, who, m))));
+  const mine = biggest(side), theirs = biggest(to);
+  const worthOf = ([type, amount, turns], left) => {
+    if (type === 'heal') return Math.min(all[side].maxHp - battle.hp[side], amount);
+    const holder = type === 'guard' ? side : to, old = battle.effects[holder].find((e) => e.type === type);
+    if (old && old.amount > amount) return 0;
+    if (DAMAGE_OVER_TIME.includes(type)) return Math.min(left, amount) - Math.min(left, old?.amount ?? 0);
+    if (type === 'slow') {
+      // Moving first only pays once somebody is about to fall.
+      const closing = battle.hp[to] <= 2 * mine || battle.hp[side] <= 2 * theirs;
+      const lead = statsNow(battle, all, to).speed - statsNow(battle, all, side).speed;
+      return lead >= 0 && lead < amount && closing ? theirs : 0;
+    }
+    const after = { ...battle.effects, [holder]: [...battle.effects[holder].filter((e) => e !== old), { type, amount, turns }] };
+    return (type === 'sunder' ? biggest(side, after) - mine : theirs - biggest(to, after)) * turns;
+  };
+  let pick = -1, top = -Infinity;
   all[side].moves.forEach((move, i) => {
     if (battle.wait[side][i]) return;
-    const damage = damageOf(battle, all, side, move);
-    let worth = damage >= battle.hp[to] ? 10_000 : damage;
-    if (worth < 10_000 && move.effect) {
-      const [type, amount, turns] = move.effect;
-      if (type === 'heal') worth += Math.min(all[side].maxHp - battle.hp[side], (damage * amount) / 100);
-      else if (!has(type === 'guard' ? side : to, type, amount)) {
-        const share = Math.min(0.5, amount / 100);
-        if (DAMAGE_OVER_TIME.includes(type)) worth += amount * 0.9;
-        if (type === 'weaken' || type === 'guard') worth += best(to) * share * turns;
-        if (type === 'sunder') worth += best(side) * share * turns;
-        if (type === 'slow') {
-          const mine = statsNow(battle, all, side).speed, theirs = statsNow(battle, all, to).speed;
-          // Moving first only pays once somebody is about to fall.
-          const closing = battle.hp[to] <= 2 * best(side) || battle.hp[side] <= 2 * best(to);
-          if (theirs >= mine && theirs - amount < mine) worth += best(to) * (closing ? 0.5 : 0.1);
-        }
-      }
-    }
+    const damage = damageOf(battle, all, side, move), left = battle.hp[to] - damage;
     // A long cooldown is a small cost, which settles close calls.
-    worth -= move.cooldown * 0.5;
+    const worth = (left <= 0 ? 10_000 : damage + (move.effect ? worthOf(effectOf(move, damage), left) : 0)) - move.cooldown * 0.5;
     if (worth > top) [pick, top] = [i, worth];
   });
   return pick;

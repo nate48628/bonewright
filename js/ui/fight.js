@@ -3,7 +3,7 @@
 // opponent is one of the game's own, or another player (js/online/match.js).
 import { effectShort, passiveShort } from '../../data/effects.js';
 import { RACES } from '../../data/races.js';
-import { act, chooseMove, damageOf, fighters, foeById, leaveBattle, otherSide, startBattle } from '../core/battle.js';
+import { act, chooseMove, damageOf, effectOf, fighters, foeById, leaveBattle, otherSide, startBattle } from '../core/battle.js';
 import { foeLoadout } from '../core/fighter.js';
 import { foeBuild, shardsFor, WINS_PER_LEVEL, winsThisLevel } from '../core/levels.js';
 import { cardOf } from '../core/copies.js';
@@ -156,7 +156,9 @@ export class Fight {
   move(move, index, yours) {
     const { battle } = this.match;
     const wait = battle.wait.you[index], damage = damageOf(battle, this.all, 'you', move), ends = damage >= battle.hp.foe;
-    const effect = move.effect ? effectShort(move.effect) : '';
+    const [type, amount] = effectOf(move, damage) ?? [];
+    // Healing stops at full health, so only what it really gives back is shown.
+    const effect = type ? effectShort([type, type === 'heal' ? Math.min(amount, this.all.you.maxHp - battle.hp.you) : amount]) : '';
     const b = button([el('span', 'move__name', move.name),
       wait ? el('span', 'move__wait', `Ready in ${wait}`) : el('span', 'move__damage', el('strong', '', String(damage)), ends ? ' wins' : ' damage'),
       el('span', 'move__effect', effect)], () => this.use(index), 'move');
@@ -218,7 +220,7 @@ export class Fight {
     const quick = settings.skipAnimations || quality.still;
     const wait = (ms) => new Promise((done) => setTimeout(done, quick ? ms * 0.55 : ms));
     const who = side === 'you' ? 'You use' : `${this.name} uses`;
-    const effect = events.some((e) => e.type === 'effect') ? `. ${effectShort(move.effect)}` : '';
+    const caused = events.find((e) => e.type === 'effect'), effect = caused ? `. ${effectShort([caused.effect, caused.amount])}` : '';
     const { critical } = events[0], toward = side === 'you' ? -1 : 1, look = lookOf(move);
     this.say(`${who} ${move.name}: ${events[0].amount} damage${effect}`);
     for (const e of events) {

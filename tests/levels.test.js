@@ -151,7 +151,7 @@ test('a player stays about as likely to win on every level, and fights stay as l
 });
 
 test('both sides get the same extra health, and battles pay more shards', () => {
-  assert.deepEqual([0, 100, 230, 460, 920].map(healthScale), [1, 1, 1, 1.4, 2]);
+  assert.deepEqual([0, 100, 260, 520, 1040].map(healthScale), [1, 1, 1, 1.4, 2]);
   const s = player(30);
   clear(s);
   startBattle(s, 'demon', 'orc');

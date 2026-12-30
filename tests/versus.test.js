@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame } from '../js/core/game.js';
+import { yourStrength } from '../js/core/strength.js';
 import { CODE_LENGTH, findCode, newCode, packPlayer, readPage, readPlayer, sharedRoll, showCode, startVersus, tidyName } from '../js/core/versus.js';
 
 const player = (race, name) => packPlayer({ ...newGame(race), race }, name);
@@ -28,7 +29,7 @@ test('a player sent to another phone arrives whole, and nothing else is sent', (
   const read = readPlayer(text);
   assert.equal(read.race, 'wizard');
   assert.deepEqual(read.loadout, state.loadout);
-  assert.equal(read.strength, 100);
+  assert.equal(read.strength, yourStrength(state));
 });
 
 test('a player that was tampered with is refused', () => {

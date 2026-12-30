@@ -20,7 +20,7 @@ export const EXTRA_SHARDS = { common: 1, uncommon: 1, rare: 3, epic: 10, legenda
 export const SELL_SHARDS = { common: 1, uncommon: 1, rare: 1, epic: 2, legendary: 10, mythic: 50 };
 
 // Battles. Everyone has this much health before body parts are added.
-export const BASE_HEALTH = 160;
+export const BASE_HEALTH = 150;
 export const BASIC_ATTACK = { name: 'Basic attack', power: 8 }; // always ready
 export const FULL_BATTLE_SHARDS = 5; // for every battle fought to the end, won or lost. A win pays its reward on top
 

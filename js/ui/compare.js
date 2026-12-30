@@ -4,15 +4,26 @@ import { PASSIVES } from '../../data/effects.js';
 import { PLACE_NAMES, SLOT_NAMES } from '../../data/theme.js';
 import { RACES } from '../../data/races.js';
 import { cardOf, raceOf } from '../core/copies.js';
-import { abilityPowerIn, equipTarget, findEquipped, isMatched, partStats, passiveAt, swapsBack } from '../core/game.js';
+import { abilityPowerIn, equip, equipTarget, findEquipped, isMatched, partStats, passiveAt, swapsBack } from '../core/game.js';
+import { yourStrength } from '../core/strength.js';
 import { critOdds, el } from './card.js';
 
+const way = (before, after) => ['is-worse', '', 'is-better'][Math.sign(after - before) + 1];
+const mark = (before, after) => (before === after ? null : el('span', 'change__mark', after > before ? ' ▲' : ' ▼'));
+
 function change(label, before, after, prefix = '', suffix = '') {
-  const better = Math.sign(after - before);
-  const row = el('div', `change ${['is-worse', '', 'is-better'][better + 1]}`,
+  return el('div', `change ${way(before, after)}`,
     el('dt', '', label),
-    el('dd', '', `${prefix}${before}${suffix} → ${prefix}${after}${suffix}`, better ? el('span', 'change__mark', better > 0 ? ' ▲' : ' ▼') : null));
-  return row;
+    el('dd', '', `${prefix}${before}${suffix} → ${prefix}${after}${suffix}`, mark(before, after)));
+}
+
+/** What it does to the whole build. Power alone says little about a card with an effect. */
+function compareStrength(state, id, target, ...first) {
+  const next = { ...state, loadout: structuredClone(state.loadout) };
+  equip(next, id, target);
+  const before = yourStrength(state), after = yourStrength(next);
+  if (before === after && !target.replaces) return null; // one more choice, in a space that was empty
+  return el('p', 'compare__title', ...first, 'Strength ', el('span', way(before, after), `${before} → ${after}`, mark(before, after)));
 }
 
 function comparePassives(state, id) {
@@ -23,7 +34,8 @@ function comparePassives(state, id) {
   };
   const rows = Object.entries(PASSIVES).filter(([type]) => amount(old, type) || amount(id, type)).map(([type, { compare }]) => change(compare, amount(old, type), amount(id, type), '', '%'));
   const title = !old ? 'Goes in your passive space' : cardOf(old) === cardOf(id) ? `Replaces the ${RACES[raceOf(old)].name} copy` : `Replaces ${cardOf(old).name}`;
-  return { equipped: false, target: { slot: 'passive', index: 0, replaces: old }, node: el('div', 'compare', el('p', 'compare__title', title), el('dl', 'changes', ...rows)) };
+  const target = { slot: 'passive', index: 0, replaces: old };
+  return { equipped: false, target, node: el('div', 'compare', el('p', 'compare__title', title), el('dl', 'changes', ...rows), compareStrength(state, id, target)) };
 }
 
 /** Without a target, this is about the place "Equip now" would choose. */
@@ -36,12 +48,12 @@ export function comparison(state, id, chosen) {
   const target = chosen ?? equipTarget(state, id);
   const old = target.replaces ? cardOf(target.replaces) : null;
   const list = el('dl', 'changes');
-  let crit = null;
+  const crit = [];
   if (card.kind === 'part') {
     const before = partStats(state, target.replaces), after = partStats(state, id);
     for (const [k, label] of [['health', 'Health'], ['attack', 'Attack'], ['defense', 'Defense'], ['speed', 'Speed']]) list.append(change(label, before[k], after[k]));
     list.append(change('Abilities', PART_MULTIPLIER[old.rarity], PART_MULTIPLIER[card.rarity], '×'));
-    if (old.rarity !== card.rarity) crit = el('p', 'compare__title', `Critical chance ${critOdds(old)} → ${critOdds(card)}`);
+    if (old.rarity !== card.rarity) crit.push(`Critical ${critOdds(old)} → ${critOdds(card)} · `);
   } else {
     list.append(change('Power', old ? abilityPowerIn(state, target.replaces, target.slot) : 0, abilityPowerIn(state, id, target.slot)));
     if (old) list.append(change('Cooldown', old.cooldown, card.cooldown));
@@ -61,5 +73,5 @@ export function comparison(state, id, chosen) {
     const from = SLOT_NAMES[now.slot].toLowerCase();
     title = back ? `Swaps places with ${old.name} (${from})` : `Moves here from ${from}${old ? `, replacing ${old.name}` : ''}`;
   }
-  return { equipped: false, target, node: el('div', 'compare', el('p', 'compare__title', title), list, ...(crit ? [crit] : [])) };
+  return { equipped: false, target, node: el('div', 'compare', el('p', 'compare__title', title), list, compareStrength(state, id, target, ...crit)) };
 }

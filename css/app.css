@@ -154,8 +154,8 @@
 .change dt { color: var(--bone-dim); font-size: 13px; }
 .change dd { margin: 0; white-space: nowrap; letter-spacing: -.01em; }
 .change__mark { font-size: 9px; vertical-align: 1px; }
-.is-better dd { color: #8fe0a8; }
-.is-worse dd { color: #ff9c8a; }
+.is-better dd, span.is-better { color: #8fe0a8; }
+.is-worse dd, span.is-worse { color: #ff9c8a; }
 
 /* Pack opening */
 .reveal { position: absolute; inset: 0; z-index: 5; padding-top: env(safe-area-inset-top); display: flex; flex-direction: column; overflow: hidden; background: var(--ground); }

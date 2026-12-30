@@ -1,16 +1,18 @@
 // One number for how good a build is in a fight, for the player and opponents.
 import { CRIT_DAMAGE } from '../../data/balance.js';
-import { bestBuild, effectWorth } from './best.js';
+import { bestBuild } from './best.js';
+import { cardOf } from './copies.js';
 import { foeFighter, yourFighter } from './fighter.js';
+import { effectWorth } from './game.js';
 import { RACES } from '../../data/races.js';
 
 const TURNS = 8; // about as many turns as a hard fight gives a side
 const ROUNDS = 5; // how often a healing passive helps in a usual one
-const SCALE = 1.36; // makes a new player's build 100
+const SCALE = 1.31; // a new player's build comes to 96, and one with every card at level 5 to about 900
 
 /** Damage per turn, using the best ability that is ready each time. */
 function damagePerTurn({ moves, stats }) {
-  const worth = moves.map((m) => m.power * (1 + stats.attack / 100) * (1 + m.crit * (CRIT_DAMAGE - 1)) + effectWorth(m.effect ?? undefined, m.power));
+  const worth = moves.map((m) => m.power * (1 + (m.effect ? effectWorth(cardOf(m.key)) : 0)) * (1 + stats.attack / 100) * (1 + m.crit * (CRIT_DAMAGE - 1)));
   const wait = moves.map(() => 0);
   let sum = 0;
   for (let turn = 0; turn < TURNS; turn++) {
