@@ -373,16 +373,15 @@
 .fight__result .fight__hint { color: var(--bone-dim); font-weight: 400; font-size: 16px; }
 .fight__hint .pips { vertical-align: 1px; margin-right: 4px; }
 .fight__hurt { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 24px #a5180f; }
-.pop { position: absolute; left: 50%; top: -4%; z-index: 2; margin-left: -60px; width: 120px; text-align: center; font: 600 54px/1 var(--title); color: #fff0e0; text-shadow: 0 3px 0 #3a0d08, 0 0 14px #000; pointer-events: none; animation: pop .9s ease-out both; }
+.pop { position: absolute; left: 50%; top: -4%; z-index: 3; margin-left: -60px; width: 120px; text-align: center; font: 600 54px/1 var(--title); color: #fff0e0; text-shadow: 0 3px 0 #3a0d08, 0 0 14px #000; pointer-events: none; animation: pop .9s ease-out both; }
 @keyframes pop { 0% { transform: scale(.4); opacity: 0; } 18% { transform: scale(1.2); opacity: 1; } 32% { transform: none; } 70% { opacity: 1; } 100% { transform: translateY(-34px); opacity: 0; } }
 /* A critical hit: gold, larger, and it stays a little longer. */
 .pop.is-critical { font-size: 74px; color: #ffc648; text-shadow: 0 4px 0 #5c1408, 0 0 22px #ff5a1e; animation-duration: 1.35s; }
 .pop__critical { position: absolute; left: 0; right: 0; bottom: 92%; font-size: 30px; white-space: nowrap; }
-/* The ability's picture flies from one figure to the other. */
-.cast { position: absolute; left: 50%; bottom: min(12%, 60px); width: min(38cqh, 170px); margin-left: calc(min(38cqh, 170px) / -2); z-index: 2; pointer-events: none; animation: cast .6s ease-in both; }
-.cast--you { --way: -1; }
-.cast--foe { --way: 1; }
-@keyframes cast { 0% { transform: translateX(calc(var(--way) * -26cqw)) scale(.35); opacity: 0; } 25% { opacity: 1; } 58% { transform: translateX(calc(var(--way) * 24cqw)) scale(1); opacity: 1; } 100% { transform: translateX(calc(var(--way) * 27cqw)) scale(1.35); opacity: 0; } }
+/* What flies between the figures (js/ui/attacks.js). */
+.attack { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.attack > * { position: absolute; left: 0; top: 0; max-width: none; }
+.attack__glow { aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, #fff8e0, var(--glow) 34%, transparent); }
 
 /* Fights between players */
 .fight__arena, .arena { background: radial-gradient(70% 34% at 50% 92%, #5a3a2a, transparent), radial-gradient(90% 70% at 50% 30%, #2b2740, #12141d 70%, #0b0d12); }
@@ -482,7 +481,6 @@ dialog::backdrop { background: rgb(4 6 8 / .82); }
 .body--you { right: 20px; }
 .body--foe { left: 20px; }
 .foe__stage .body { left: auto; right: 16px; }
-.fight__stage { container-type: size; }
 .body.is-beaten { transform: rotate(-9deg) scale(1, .84); opacity: .7; }
 .body.is-beaten .limb__idle, .body.is-beaten .limb__aura, .body.is-beaten .spark { animation: none; }
 .body.is-beaten .limb__strike { transition: transform .5s ease-in; }

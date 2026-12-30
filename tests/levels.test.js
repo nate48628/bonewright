@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CARDS_NEEDED, WINS_EACH } from '../data/balance.js';
+import { CARDS_NEEDED, FULL_BATTLE_SHARDS, WINS_EACH } from '../data/balance.js';
 import { CARDS } from '../data/cards.js';
 import { OPPONENTS } from '../data/opponents.js';
 import { RACES } from '../data/races.js';
@@ -150,7 +150,7 @@ test('a player stays about as likely to win on every level, and fights stay as l
   }
 });
 
-test('both sides get the same extra health, and wins pay more shards', () => {
+test('both sides get the same extra health, and battles pay more shards', () => {
   assert.deepEqual([0, 100, 230, 460, 920].map(healthScale), [1, 1, 1, 1.4, 2]);
   const s = player(30);
   clear(s);
@@ -158,10 +158,12 @@ test('both sides get the same extra health, and wins pay more shards', () => {
   const { you, foe } = fighters(s), scale = healthScale(s.rival);
   assert.deepEqual([you.maxHp, foe.maxHp], [you, foe].map((f) => Math.round(f.stats.health * scale)));
   for (const o of OPPONENTS) {
-    assert.equal(shardsFor(o, 1), o.reward.shards);
-    for (let level = 1; level < 40; level++) assert.ok(shardsFor(o, level + 1) > shardsFor(o, level));
+    assert.deepEqual([true, false].map((won) => shardsFor(o, 1, won)), [FULL_BATTLE_SHARDS + o.reward.shards, FULL_BATTLE_SHARDS]);
+    for (const won of [true, false]) for (let level = 1; level < 40; level++) assert.ok(shardsFor(o, level + 1, won) > shardsFor(o, level, won));
   }
-  assert.equal(shardsFor(OPPONENTS.at(-1), 3), 35);
+  // Losing to the strongest on purpose must never pay as well as beating the weakest.
+  for (let level = 1; level < 40; level++) assert.ok(shardsFor(OPPONENTS.at(-1), level, false) * 2 <= shardsFor(OPPONENTS[0], level, true));
+  assert.deepEqual([true, false].map((won) => shardsFor(OPPONENTS.at(-1), 3, won)), [42, 7]);
 });
 
 test('the last win of a level keeps its fight as it was, also after closing the game', () => {
@@ -176,7 +178,7 @@ test('the last win of a level keeps its fight as it was, also after closing the 
   s.battle.hp.foe = 1;
   s.battle.turn = 'you';
   act(s, 0);
-  assert.deepEqual([s.level, s.battle.level, s.battle.rival, s.battle.before, s.shards - shards], [3, 2, rival, WINS_EACH - 1, 30]);
+  assert.deepEqual([s.level, s.battle.level, s.battle.rival, s.battle.before, s.shards - shards], [3, 2, rival, WINS_EACH - 1, 36]);
   assert.equal(fighters(s).foe.maxHp, hp);
   assert.deepEqual(checkSave(structuredClone(s)), s);
 });

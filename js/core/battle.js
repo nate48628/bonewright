@@ -3,7 +3,7 @@
 //
 // Only what changes is kept in state.battle. Both fighters are worked out again
 // from the cards, so a saved battle stays small and cannot disagree with them.
-import { CRIT_DAMAGE, LOSS_SHARDS } from '../../data/balance.js';
+import { CRIT_DAMAGE } from '../../data/balance.js';
 import { OPPONENTS } from '../../data/opponents.js';
 import { foeFighter, yourFighter } from './fighter.js';
 import { foeBuild, healthScale, levelUp, recordWin, shardsFor, timesBeaten } from './levels.js';
@@ -163,19 +163,15 @@ export function act(state, index, random = secureRandom) {
 
 /** Pays at once, so closing the game on the last hit loses nothing. */
 function finish(state) {
-  const { battle } = state;
-  if (battle.result === 'lost') {
-    state.shards += LOSS_SHARDS;
-    return;
-  }
-  const foe = foeById(battle.foe);
-  state.shards += shardsFor(foe, battle.level);
+  const { battle } = state, foe = foeById(battle.foe), won = battle.result === 'won';
+  state.shards += shardsFor(foe, battle.level, won);
+  if (!won) return;
   state.wins[foe.id] = (state.wins[foe.id] ?? 0) + 1;
   if (recordWin(state, foe.id)) for (const [type, n] of Object.entries(foe.reward.packs)) state.packs[type] += n;
   levelUp(state);
 }
 
-/** Leaves the result screen, or gives up, which pays nothing. */
+/** Leaves the result screen, or gives up, which costs and pays nothing. */
 export function leaveBattle(state) {
   if (!state.battle) return false;
   state.battle = null;

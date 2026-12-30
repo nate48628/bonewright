@@ -258,7 +258,7 @@ export function battleScreen({ onFight }) {
     info.replaceChildren(
       statList({ ...stats, health: Math.round(stats.health * healthScale(rival)) }),
       el('p', 'foe__strength', 'Average strength ', el('b', '', String(foeStrength(foe, build))), ...(game.state.race ? [' · Yours ', el('b', '', String(yourStrength(game.state)))] : [])),
-      el('p', 'foe__reward', `Each win: ${shardText(shardsFor(foe, level))}`),
+      el('p', 'foe__reward', `Win: ${shardText(shardsFor(foe, level, true))} · Loss: ${shardText(shardsFor(foe, level, false))}`),
       ...(race ? [nextPrize()] : []),
     );
   };

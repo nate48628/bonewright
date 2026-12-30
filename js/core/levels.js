@@ -4,7 +4,7 @@
 //
 // Everything here is measured with strengthOf, for the player and the opponents
 // alike, so a level is as hard for a player with few cards as for one with many.
-import { CARDS_NEEDED, LEVEL_REWARD, WINS_EACH } from '../../data/balance.js';
+import { CARDS_NEEDED, FULL_BATTLE_SHARDS, LEVEL_REWARD, WINS_EACH } from '../../data/balance.js';
 import { OPPONENTS } from '../../data/opponents.js';
 import { RACES } from '../../data/races.js';
 import { firstBuild } from './fighter.js';
@@ -55,8 +55,8 @@ export function foeBuild(foe, rival) {
  */
 export const healthScale = (rival) => Math.max(1, Math.round(Math.sqrt(rival / 230) * 20) / 20);
 
-/** The shards every win pays. They grow with the level. */
-export const shardsFor = ({ reward }, level) => Math.round(reward.shards * (1 + LEVEL_REWARD * (level - 1)));
+/** The shards a battle fought to the end pays. They grow with the level. */
+export const shardsFor = ({ reward }, level, won) => Math.round((FULL_BATTLE_SHARDS + (won ? reward.shards : 0)) * (1 + LEVEL_REWARD * (level - 1)));
 
 /** Notes a win with the player's race. Returns true if it was the last one needed with it. */
 export function recordWin(state, foeId) {

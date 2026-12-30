@@ -88,10 +88,10 @@ can choose a rarity.
 Standard packs cost 50 shards and hold 10 cards. Gilded packs cost 200 and hold 5, with
 better odds and no Commons. New players start with 100 shards, enough for two Standard
 packs. After that packs have to be earned: some are bought with shards, some are the prize
-for a last win (see **Levels**), and some come from card sets. That makes about three packs
-for every four wins on level 1, and a little more than one for each win later. The first
-opponent can be beaten with the starting cards, and even a loss pays 2 shards, so nobody
-gets stuck.
+for a last win (see **Levels**), and some come from card sets. That makes nearly one pack
+for every win on level 1, and a little more than one later. The first opponent can be
+beaten with the starting cards, and every battle fought to the end pays shards, even a lost
+one, so nobody gets stuck.
 
 Packs can be bought 1, 5 or 10 at a time, or as many as the shards allow, up to 100
 (`MOST_BOUGHT` in `data/odds.js`). They are paid for as they are torn, so going back costs
@@ -181,11 +181,13 @@ are:
 - **Different cards found:** 85 of the 102 for level 1, 90 for level 2 and 92 for each level
   after that. No level waits for a Legendary or a Mythic: there are 92 cards up to Epic.
 
-Every win pays shards: 5 for Erica, 10, 15, 20, and 25 for Maura on level 1, and 20% of that
-more on each level. The third win over an opponent with the same race also pays packs:
-a Standard one for Erica and Britt, a Gilded one for Molly and Greta, and two for Maura. That
-is once for each race on each level. The numbers are `WINS_EACH` and `CARDS_NEEDED` in
-`data/balance.js`, and `reward` in `data/opponents.js`.
+Every battle fought to the end pays 5 shards on level 1, won or lost. A win adds 5 for Erica,
+10, 15, 20, and 25 for Maura. Each level pays 20% of that more. The third win over an
+opponent with the same race also pays packs: a Standard one for Erica and Britt, a Gilded
+one for Molly and Greta, and two for Maura. That is once for each race on each level. The
+numbers are `WINS_EACH`, `CARDS_NEEDED` and `FULL_BATTLE_SHARDS` in `data/balance.js`, and
+`reward` in `data/opponents.js`. Losing on purpose never pays as well as winning: the tests
+check it.
 
 The rules are in `js/core/levels.js`, and work like this so that every level is about as
 hard:
@@ -228,8 +230,21 @@ never more, and still one turn each per round. It works the same for both sides.
 
 The buttons show exactly the damage that will be dealt, unless it is a critical hit. The same effect does not
 stack: the stronger one stays. Every turn is saved before it is shown. A win pays
-the listed prizes and a loss pays 2 shards. Giving up pays nothing. **Fight again** starts
-another fight with the same opponent straight from the result.
+the listed prizes, and a loss pays shards for the full battle (see **Levels**). Giving up
+costs nothing and pays nothing. **Fight again** starts another fight with the same opponent
+straight from the result.
+
+### Attack animations
+
+`data/attacks.js` lists how each of the 50 abilities attacks, in 16 ways: slash, stab, smash,
+lash, throw, volley, bite, swoop, flame, gaze, ring, spell, snare, out of the ground, out of
+the sky, and the punch of the basic attack. Each way has its own movement for the attacker,
+for the one that is hit and for the ability's card picture, and its own sound. Effects show
+on whoever has them, and again each time they hurt or heal: bubbles for poison, flames for
+burn, claw marks for bleeding, a shackle for less speed, a shield that breaks for less
+defense. `js/ui/attacks.js` moves the pictures, and `node tools/make-attacks.mjs [name ...]`
+drew the small ones in `art/fx/`. With full effects off none of it is shown, and with the
+pack animations off attacks are reduced to a short lunge.
 
 ### Critical hits
 
@@ -300,8 +315,8 @@ rarity (45 to 57% is healthy), how often thoughtful play beats always tapping th
 biggest number, how many Standard packs it takes to beat each opponent on level 1 without
 Legendaries, how many fights and packs each level takes in whole games, and what each passive
 adds. A simulated player who opens every pack at once and equips the strongest cards
-typically needs 80 to 100 fights for each level and opens 55 to 100 packs on it. One game in
-ten takes more than 155 fights for level 1. Using only **Equip
+typically needs 80 to 90 fights for each level and opens 65 to 110 packs on it. One game in
+ten takes more than 135 fights for level 1. Using only **Equip
 best** for the own race takes three to five times as many fights, because a few cards for one race are much
 weaker: the two buttons on the Character screen show the strength each would give, and the
 stronger one stands out. Run the tool after changing `data/cards.js`, `data/opponents.js` or
@@ -330,11 +345,13 @@ with the wins and the cards it takes. It has its own save and never touches the 
 | `data/races.js` | The five races, which beats which, and their emblems |
 | `data/body.js` | How the character's limbs fit together |
 | `data/effects.js` | What ability effects and passives do, in words |
+| `data/attacks.js` | How each ability attacks: movement, sound and what it breaks into |
 | `data/odds.js` | Pack types: size, price, odds and art |
 | `data/balance.js` | Balance numbers, critical hits, how long a level is, card set prizes, what duplicates and sold cards pay |
 | `data/items.js`, `data/celebrations.js` | The shards shop: items, prices and movements |
 | `art/` | Card backgrounds and transparent subjects, `card-back.webp`, `shop.webp` (behind the shopkeeper), `shop-counter.webp` (in front), `keeper-*.webp` (her layers), `pack-*.webp` (foil packs and their highlights), `foe-*.webp` (opponents) |
 | `art/small/` | The same card art at 40% size, for grids |
+| `art/fx/` | Small pictures for attacks and effects |
 
 Replace a WebP file in `art/` with one of the same name and shape, and its copy in
 `art/small/` too. After adding or removing files, run `node tools/art-list.mjs`,
@@ -372,9 +389,6 @@ Needs Node 20 or newer and installs nothing.
 
 Not planned yet, and not in the game:
 
-- **A cost for giving up a fight.** It costs nothing, and the opponent's race is drawn
-  again each time, so a patient player can quit until the match-up suits them. It
-  could count as a loss or cost a few shards.
 - **Combos and limited-use abilities.** On hold.
 - **Fights against strangers.** Moves and cards would have to be checked by a server,
   because anyone can change the save on their own phone.

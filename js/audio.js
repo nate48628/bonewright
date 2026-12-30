@@ -164,6 +164,17 @@ const SOUNDS = {
   hurt: () => { hiss({ hold: 0.18, peak: 0.85, from: 1300, to: 260 }); tone(260, { hold: 0.14, peak: 0.35, to: 90 }); tone(90, { hold: 0.24, peak: 0.6, to: 40 }); },
   // Added to a critical hit: a crack, then a bright ring.
   critical: () => { hiss({ hold: 0.07, peak: 1, from: 6200, to: 1500, q: 0.7 }); tone(70, { hold: 0.42, peak: 0.75, to: 32 }); [784, 1175, 1568].forEach((f, i) => bell(f, 0.03 + i * 0.045, 0.15, 0.9)); },
+  // On the way, for how an ability attacks (data/attacks.js). hit is when it lands, in seconds.
+  swing: (hit) => hiss({ at: hit * 0.45, hold: 0.13, attack: 0.07, peak: 0.42, from: 600, to: 2800, q: 1.4 }),
+  hurl: (hit) => { hiss({ at: hit * 0.2, hold: hit * 0.6, attack: 0.08, peak: 0.24, from: 1500, to: 520, q: 1.6 }); tone(520, { at: hit * 0.2, hold: hit * 0.7, attack: 0.05, peak: 0.05, to: 240 }); },
+  snap: (hit) => { tone(150, { hold: hit * 0.7, attack: 0.09, peak: 0.14, type: 'sawtooth', to: 74 }); [0, 0.035].forEach((d) => hiss({ at: hit - 0.02 + d, hold: 0.03, peak: 0.6, from: 3200, to: 1700, q: 3 })); },
+  wings: (hit) => [0, 1, 2, 3].forEach((i) => hiss({ at: i * hit * 0.23, hold: 0.07, attack: 0.03, peak: 0.34, from: 420, to: 900, q: 1.2 })),
+  whoosh: (hit) => { hiss({ at: hit * 0.3, hold: 0.24, attack: 0.12, peak: 0.42, from: 260, to: 1500, q: 0.7 }); tone(120, { at: hit * 0.3, hold: 0.25, attack: 0.1, peak: 0.12, to: 210 }); },
+  stare: (hit) => { [220, 223].forEach((f) => tone(f, { hold: 0.22, attack: hit * 0.8, peak: 0.075, type: 'sawtooth', to: f * 3 })); tone(1320, { at: hit * 0.8, hold: 0.3, attack: 0.02, peak: 0.06, to: 1180 }); },
+  chime: (hit, pitch) => { bell(pitch, hit * 0.3, 0.2, 1.1); bell(pitch * 1.06, hit * 0.75, 0.12, 0.8); },
+  croak: (hit) => [0.3, 0.62].forEach((at) => [0, 0.03, 0.06, 0.09].forEach((d, i) => tone(150 + i * 14, { at: hit * at + d, hold: 0.025, peak: 0.24, type: 'sawtooth', to: 96 }))),
+  hex: (hit) => { [233, 277, 330, 392].forEach((f, i) => tone(f, { at: i * hit * 0.16, hold: 0.36, attack: 0.05, peak: 0.075, type: 'triangle', to: f * 1.03 })); hiss({ hold: hit * 0.5, attack: hit * 0.5, peak: 0.08, from: 3000, to: 7000 }); },
+  rumble: (hit) => { hiss({ hold: 0.2, attack: hit * 0.8, peak: 0.7, from: 90, to: 240, q: 0.8 }); tone(46, { hold: 0.2, attack: hit * 0.8, peak: 0.34, to: 62 }); },
   // Added to a hit, for what the ability does.
   poison: () => [310, 260, 350, 220].forEach((f, i) => tone(f, { at: 0.04 + i * 0.07, hold: 0.09, peak: 0.13, to: f * 1.7 })),
   burn: () => { hiss({ hold: 0.55, attack: 0.05, peak: 0.42, from: 700, to: 2600, q: 0.6 }); [0.1, 0.19, 0.24, 0.36].forEach((at) => hiss({ at, hold: 0.02, peak: 0.24, from: 4200 })); },

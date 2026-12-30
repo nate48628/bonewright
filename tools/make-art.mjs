@@ -9,7 +9,7 @@
 import { mkdirSync, writeFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { INK, reseed, between, pen, form, scratch, blob, spiral, eye, stitches, tree, grave, curlHill, sky, ground } from './ink.mjs';
+import { INK, reseed, between, paper, pen, form, scratch, blob, spiral, eye, stitches, tree, grave, curlHill, sky, ground } from './ink.mjs';
 import { makerArm, oneArm, SUBJECTS, SCENES, TALL } from './art-more.mjs';
 import { writeList } from './art-list.mjs';
 import { CARDS } from '../data/cards.js';
@@ -168,13 +168,6 @@ for (const [id, [h, draw]] of Object.entries(SCENES)) {
   reseed(seedOf(id)); pictures.push([id, h, draw(), true]);
 }
 
-// ===== print =====
-// Watercolour mottling and slightly rough edges, baked into the picture.
-const paper = `<filter id="paper" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
-<feTurbulence type="fractalNoise" baseFrequency=".055" numOctaves="2" seed="4" result="wob"/><feDisplacementMap in="SourceGraphic" in2="wob" scale="4.5" xChannelSelector="R" yChannelSelector="G" result="art"/>
-<feTurbulence type="fractalNoise" baseFrequency=".014 .02" numOctaves="4" seed="9"/><feColorMatrix values="0 0 0 0 .1  0 0 0 0 .06  0 0 0 0 .1  0 0 0 1.5 -.72" result="wash"/><feComposite in="wash" in2="art" operator="in" result="wash2"/>
-<feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="2"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 .95  0 0 0 0 .85  0 0 0 1 -.6"/><feComposite in2="art" operator="in" result="grain"/>
-<feMerge><feMergeNode in="art"/><feMergeNode in="wash2"/><feMergeNode in="grain"/></feMerge></filter>`;
 mkdirSync(OUT + 'small', { recursive: true });
 const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch();

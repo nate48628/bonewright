@@ -11,6 +11,11 @@ export const rand = () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 export const between = (a, b) => a + rand() * (b - a);
+/** Draws several things with the same wobble, so that they lie exactly on each other. */
+export const together = (...draw) => {
+  const start = seed;
+  return draw.map((f) => { seed = start; return f(); }).join('');
+};
 const n = (v) => Math.round(v * 10) / 10;
 
 function drift(amount) { // slow, smooth random walk along a line
@@ -138,3 +143,14 @@ export function sky(w, h, top, low, { moon = null, hatch = '#000', o = 0.32 } = 
   return out + `<g opacity="${o}">` + scratch(null, [-10, -10, w + 10, h * 0.42], { angle: 14, gap: 13, w: 3, color: hatch }) + scratch(null, [-10, -10, w * 0.4, h * 0.6], { angle: 74, gap: 16, w: 3, color: hatch }) + '</g>';
 }
 export const ground = (w, h, y, fill, shade) => form(`-30,${y + 10}! ${w * 0.2},${y - 12} ${w * 0.45},${y + 8} ${w * 0.75},${y - 14} ${w + 30},${y + 6}! ${w + 30},${h + 40}! -30,${h + 40}!`, fill, { shade, shadeBox: [0, y + 26, w + 30, h + 40], angle: 8, gap: 12 });
+
+// ---------- print ----------
+// Watercolour mottling and slightly rough edges, baked into the picture.
+/** Wobbly edges, stains and grain. The rarer a card, the finer its paper. */
+const onPaper = (wobble, stain, grain) => `<filter id="paper" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency=".055" numOctaves="2" seed="4" result="wob"/><feDisplacementMap in="SourceGraphic" in2="wob" scale="${wobble}" xChannelSelector="R" yChannelSelector="G" result="art"/>
+<feTurbulence type="fractalNoise" baseFrequency=".014 .02" numOctaves="4" seed="9"/><feColorMatrix values="0 0 0 0 .1  0 0 0 0 .06  0 0 0 0 .1  0 0 0 ${stain}" result="wash"/><feComposite in="wash" in2="art" operator="in" result="wash2"/>
+<feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="2"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 .95  0 0 0 0 .85  0 0 0 ${grain}"/><feComposite in2="art" operator="in" result="grain"/>
+<feMerge><feMergeNode in="art"/><feMergeNode in="wash2"/><feMergeNode in="grain"/></feMerge></filter>`;
+export const paper = onPaper(4.5, '1.5 -.72', '1 -.6');
+export const finePaper = onPaper(3.4, '.62 -.27', '.8 -.5');

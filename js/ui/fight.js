@@ -3,15 +3,16 @@
 // opponent is one of the game's own, or another player (js/online/match.js).
 import { effectShort, passiveShort } from '../../data/effects.js';
 import { RACES } from '../../data/races.js';
-import { act, chooseMove, damageOf, fighters, foeById, leaveBattle, startBattle } from '../core/battle.js';
+import { act, chooseMove, damageOf, fighters, foeById, leaveBattle, otherSide, startBattle } from '../core/battle.js';
 import { foeLoadout } from '../core/fighter.js';
 import { foeBuild, shardsFor, WINS_PER_LEVEL, winsThisLevel } from '../core/levels.js';
 import { cardOf } from '../core/copies.js';
 import { canBuy, matchup, packCount } from '../core/game.js';
-import { LOSS_SHARDS, WINS_EACH } from '../../data/balance.js';
+import { WINS_EACH } from '../../data/balance.js';
 import { buzz, hush, play, playMusic } from '../audio.js';
 import { settings } from '../settings.js';
 import { game } from '../store.js';
+import { attack, drain, lookOf, mark, prepare } from './attacks.js';
 import { bodyOf, flinch, strike, walkIn } from './body.js';
 import { artUrl, el, emblem, rarityOf } from './card.js';
 import { celebrate } from './celebrate.js';
@@ -75,7 +76,7 @@ export class Fight {
     this.reopened = Boolean(battle.result);
     this.bars = { you: this.bar('Your health'), foe: this.bar(`${this.name}, health`) };
     this.round = el('span', 'fight__round');
-    this.quit = button('Give up', () => confirmFirst('Give up?', match.solo ? `You get nothing, and ${this.name}’s race will be drawn again.` : `${this.name} wins this fight.`, 'Give up', () => (match.solo ? this.leave('battle') : match.giveUp())), 'chip');
+    this.quit = button('Give up', () => confirmFirst('Give up?', match.solo ? `It costs nothing, and ${this.name}’s race will be drawn again. But only a full battle pays: ${shardText(shardsFor(match.opponent, battle.level, false))}, even if you lose.` : `${this.name} wins this fight.`, 'Give up', () => (match.solo ? this.leave('battle') : match.giveUp())), 'chip');
     this.log = el('div', 'fight__log', matchupLine(this.all.you.race, this.all.foe.race));
     this.log.setAttribute('aria-live', 'polite');
     this.bodies = { foe: bodyOf(match.foe.loadout, `${this.name}’s`, match.foe.passive), you: bodyOf(match.you.loadout, 'Your', match.you.passive) };
@@ -103,6 +104,7 @@ export class Fight {
     });
     document.querySelector('.app').append(this.node);
     this.node.showModal();
+    if (!quality.still) prepare([...this.all.you.moves, ...this.all.foe.moves]);
     playMusic('fight');
     if (!battle.result) {
       play('fight');
@@ -217,17 +219,23 @@ export class Fight {
     const wait = (ms) => new Promise((done) => setTimeout(done, quick ? ms * 0.55 : ms));
     const who = side === 'you' ? 'You use' : `${this.name} uses`;
     const effect = events.some((e) => e.type === 'effect') ? `. ${effectShort(move.effect)}` : '';
-    const { critical } = events[0];
+    const { critical } = events[0], toward = side === 'you' ? -1 : 1, look = lookOf(move);
     this.say(`${who} ${move.name}: ${events[0].amount} damage${effect}`);
     for (const e of events) {
       if (!this.active || this.node !== node) return;
-      if (e.type === 'effect') continue;
+      const holder = this.bodies[e.to];
+      if (e.type === 'effect') {
+        if (!quick) mark(this.stage, holder, e.effect, look, 150); // the hit itself comes first
+        continue;
+      }
       if (e.type === 'hit') {
-        if (!quality.still) strike(this.bodies[side], move.slot, side === 'you' ? -1 : 1);
-        if (move.key && !quick) {
-          this.cast(move, side);
-          await wait(330);
-        } else await wait(120);
+        if (!quality.still) strike(this.bodies[side], move.slot, toward, look);
+        if (quick) await wait(120);
+        else {
+          attack(this.stage, this.bodies[side], holder, move, look, critical);
+          if (look.sound) play(look.sound, look.hit / 1000, look.pitch);
+          await wait(look.hit);
+        }
         if (!this.active || this.node !== node) return;
         play(side === 'you' ? 'strike' : 'hurt');
         if (critical) {
@@ -238,20 +246,22 @@ export class Fight {
         if (move.effect && move.effect[0] !== 'heal' && events.some((x) => x.type === 'effect')) play(move.effect[0]);
         if (critical) buzz([70, 30, 110]);
         else if (side === 'foe') buzz(35);
-        if (!quality.still) this.shake(side === 'you' ? this.scene : this.node, critical ? 2.2 : 1);
+        if (!quality.still) this.shake(side === 'you' ? this.scene : this.node, (look.weight ?? 1) * (critical ? 2.2 : 1));
         if (side === 'foe') this.flash();
-        if (!quality.still) flinch(this.bodies[e.to], side === 'you' ? -1 : 1);
+        if (!quality.still) flinch(holder, toward, look.recoil);
       } else {
+        if (e.type === 'heal' && !quick) drain(this.stage, this.bodies[otherSide(e.to)], holder, 380);
         await wait(380);
         if (!this.active || this.node !== node) return;
+        if (!quick) mark(this.stage, holder, e.type);
         if (e.type === 'mend') this.say(`${cardOf(this.match[e.to].passive).name}: ${e.to === 'you' ? 'you heal' : `${this.name} heals`} ${e.amount} health`);
         if (OVER_TIME[e.type]) this.say(`${OVER_TIME[e.type]}: ${e.to === 'you' ? 'you lose' : `${this.name} loses`} ${e.amount} health`);
         play(HEALS.includes(e.type) ? 'heal' : 'tick');
       }
       this.setHealth(e.to, this.hp[e.to] + (HEALS.includes(e.type) ? e.amount : -e.amount));
-      this.number(this.bodies[e.to], e);
+      this.number(holder, e);
     }
-    await wait((side === 'you' ? 620 : 520) + (critical ? 450 : 0));
+    await wait((side === 'you' ? 560 : 460) + (critical ? 450 : 0));
   }
 
   say(text) {
@@ -262,15 +272,6 @@ export class Fight {
     const n = el('span', `pop ${HEALS.includes(type) ? 'is-good' : ''}${critical ? 'is-critical' : ''}`, `${HEALS.includes(type) ? '+' : '−'}${amount}`, critical ? el('span', 'pop__critical', 'Critical!') : null);
     target.append(n);
     setTimeout(() => n.remove(), critical ? 1350 : 900);
-  }
-
-  /** The ability's picture lunges at its target. */
-  cast(move, side) {
-    const img = el('img', `cast cast--${side}`);
-    img.src = artUrl(cardOf(move.key).art.subject);
-    img.alt = '';
-    this.stage.append(img);
-    setTimeout(() => img.remove(), 620);
   }
 
   shake(node, size = 1) {
@@ -319,7 +320,7 @@ export class Fight {
     holdBack(...buttons);
     this.bottom.replaceChildren(
       el('div', `fight__result ${raised ? 'is-raised' : ''}`, el('h2', '', raised ? `Level ${level}!` : won ? 'You win' : 'You lose'),
-        el('p', '', shardText(won ? shardsFor(match.opponent, battle.level) : LOSS_SHARDS), ...(paid ? [` and ${packText(packs)}`] : [])),
+        el('p', '', shardText(shardsFor(match.opponent, battle.level, won)), won ? '' : ' for a full battle', ...(paid ? [` and ${packText(packs)}`] : [])),
         ...hints.map((h) => el('p', 'fight__hint', ...[h].flat()))),
       el('div', 'actions', ...buttons),
     );

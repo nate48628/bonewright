@@ -1,5 +1,6 @@
 // A character, yours or an opponent's, built from its body parts. Each limb
 // is its card's own drawing, and moves and glows according to its rarity.
+import { FIGURES, LANDS, RECOILS } from '../../data/attacks.js';
 import { FIGURE, FIT } from '../../data/body.js';
 import { SLOTS } from '../../data/balance.js';
 import { cardOf } from '../core/copies.js';
@@ -46,8 +47,7 @@ export function createBody(parts, whose = 'Your', passive = null) {
 
 const figureOf = (body) => body.querySelector('.body__figure');
 
-// How each limb strikes: how it winds up, then where it lands. The whole figure
-// lunges at the same time.
+// How each limb strikes: how it winds up, then where it lands. The figure moves with it.
 const STRIKES = {
   head: ['translateY(8%) rotate(-10deg)', 'translateY(-26%) scale(1.22) rotate(8deg)'],
   torso: ['translateY(5%) scale(.95)', 'translateY(-16%) scale(1.2)'],
@@ -55,18 +55,19 @@ const STRIKES = {
   wing: ['rotate(28deg)', 'rotate(-34deg) scale(1.1)'],
   legs: ['translateY(3%)', 'translateY(-20%) scale(1.1) rotate(-9deg)'],
 };
-/** toward is the side the other fighter stands on: -1 for left, 1 for right. */
-export function strike(body, slot, toward) {
-  const at = (x, turn) => ({ transform: `translateX(${x * toward}%) rotate(${turn * toward}deg)` });
+/** toward is the side the other fighter stands on: -1 for left, 1 for right. It lands after hit milliseconds. */
+export function strike(body, slot, toward, { figure, hit }) {
+  const time = { duration: hit / LANDS, easing: 'ease-in-out' };
   body.style.zIndex = 1; // in front of the one it hits
-  figureOf(body).animate([at(0, 0), { ...at(-12, -5), offset: 0.3 }, { ...at(62, 9), offset: 0.55 }, { ...at(62, 9), offset: 0.66 }, at(0, 0)], { duration: 640, easing: 'ease-in-out' }).finished.catch(() => {}).then(() => body.style.removeProperty('z-index'));
+  figureOf(body).animate([{ transform: 'none' }, ...FIGURES[figure].map(([offset, x, y, turn]) => ({ offset, transform: `translate(${x * toward}%, ${y}%) rotate(${turn * toward}deg)` })), { transform: 'none' }], time).finished.catch(() => {}).then(() => body.style.removeProperty('z-index'));
   for (const node of body.querySelectorAll(`.limb--${slot} .limb__strike`)) {
-    const [back, hit] = STRIKES[node.closest('.limb--wing') ? 'wing' : slot];
-    node.animate([{ transform: 'none' }, { transform: back, offset: 0.3 }, { transform: hit, offset: 0.55 }, { transform: hit, offset: 0.68 }, { transform: 'none' }], { duration: 640, easing: 'ease-in-out' });
+    const [back, forward] = STRIKES[node.closest('.limb--wing') ? 'wing' : slot];
+    node.animate([{ transform: 'none' }, { transform: back, offset: 0.3 }, { transform: forward, offset: LANDS }, { transform: forward, offset: 0.68 }, { transform: 'none' }], time);
   }
 }
-export function flinch(body, away) {
-  figureOf(body).animate([0, 16, 11, -3, 0].map((x) => ({ transform: `translateX(${x * away}%) rotate(${(x * away) / 1.5}deg)` })), { duration: 420, easing: 'ease-out' });
+export function flinch(body, away, recoil) {
+  const steps = [[0, 0, 0], ...RECOILS[recoil], [0, 0, 0]].map(([x, y, turn, wide = 1, tall = 1]) => ({ transform: `translate(${x * away}%, ${y}%) rotate(${turn * away}deg) scale(${wide}, ${tall})` }));
+  figureOf(body).animate(steps, { duration: recoil === 'back' ? 420 : 500, easing: 'ease-out' });
 }
 
 /** Walks in from its own side of the screen: -1 for left, 1 for right. */

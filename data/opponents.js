@@ -11,9 +11,9 @@
 // loadouts from weakest to strongest, and keep Legendaries and Mythics out of them.
 // A loadout lists, for each slot, the body part and then its abilities.
 // attuned is how many of those cards, in order, match the race it drew.
-// reward.shards is what every win pays on level 1. reward.packs comes on top of the last
-// win that a level needs with each race (WINS_EACH in data/balance.js), with the pack
-// types in data/odds.js.
+// reward.shards is what every win pays on level 1, on top of what any full battle pays
+// (FULL_BATTLE_SHARDS in data/balance.js). reward.packs comes with the last win that a level
+// needs with each race (WINS_EACH), with the pack types in data/odds.js.
 // appearance.art names the pictures: art/foe-<art>.webp (the figure), -bg (what is
 // behind), -lids (closed eyes) and -face (small). Positions are fractions of the
 // picture. neck is where the head turns, sway and speed set how much and how fast

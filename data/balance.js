@@ -22,7 +22,7 @@ export const SELL_SHARDS = { common: 1, uncommon: 1, rare: 1, epic: 2, legendary
 // Battles. Everyone has this much health before body parts are added.
 export const BASE_HEALTH = 160;
 export const BASIC_ATTACK = { name: 'Basic attack', power: 8 }; // always ready
-export const LOSS_SHARDS = 2;
+export const FULL_BATTLE_SHARDS = 5; // for every battle fought to the end, won or lost. A win pays its reward on top
 
 // Game levels. Each takes this many wins over every opponent with every race, and this
 // many different cards found: one number for each level, and the last for all that follow.
@@ -30,7 +30,7 @@ export const LOSS_SHARDS = 2;
 // After changing these, look at how long whole games take with tools/balance.mjs.
 export const WINS_EACH = 3;
 export const CARDS_NEEDED = [85, 90, 92];
-export const LEVEL_REWARD = 0.2; // how many more shards a win pays on each level
+export const LEVEL_REWARD = 0.2; // how many more shards battles pay on each level
 
 // Card sets: all cards of one rarity, attuned to one race. Owning a whole set pays this
 // many Gilded packs, once. So does finding every card in the game, of any race.

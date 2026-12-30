@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CRIT_CHANCE, CRIT_DAMAGE, LOSS_SHARDS, WINS_EACH } from '../data/balance.js';
+import { CRIT_CHANCE, CRIT_DAMAGE, FULL_BATTLE_SHARDS, WINS_EACH } from '../data/balance.js';
 import { EFFECTS } from '../data/effects.js';
 import { OPPONENTS } from '../data/opponents.js';
 import { RACES } from '../data/races.js';
@@ -170,7 +170,7 @@ test('the same effect does not stack', () => {
   assert.deepEqual(s.battle.effects.foe, [{ type: 'bleed', amount: 30, turns: 3 }], 'the stronger one stays');
 });
 
-test('a win pays once, a loss pays a little, giving up pays nothing', () => {
+test('every battle fought to the end pays once, a win more, and giving up nothing', () => {
   for (const [foe, result] of [['demon', 'lost'], ['oracle', 'won']]) {
     const s = begin(foe);
     const { reward } = OPPONENTS.find((o) => o.id === foe);
@@ -179,8 +179,8 @@ test('a win pays once, a loss pays a little, giving up pays nothing', () => {
     s.battle.turn = result === 'won' ? 'you' : 'foe';
     act(s, 0);
     assert.equal(s.battle.result, result);
-    assert.equal(s.shards - before, result === 'won' ? reward.shards : LOSS_SHARDS);
-    assert.deepEqual([packCount(s), LOSS_SHARDS < reward.shards], [0, true], 'packs only come with the last win');
+    assert.equal(s.shards - before, FULL_BATTLE_SHARDS + (result === 'won' ? reward.shards : 0));
+    assert.equal(packCount(s), 0, 'packs only come with the last win');
     assert.deepEqual(s.wins, result === 'won' ? { [foe]: 1 } : {});
     const paid = structuredClone(s);
     assert.equal(act(s, 0), false);
