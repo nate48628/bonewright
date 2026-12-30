@@ -39,7 +39,7 @@ Tilt, installation, offline play and multiplayer need an `https://` address.
 
 Each push to `main` updates the site. The game loads new code when it is opened
 online. Replaced art shows the second time you open it. For offline play, open the
-game once online and leave it open for a minute while it saves the art (about 14 MB).
+game once online and leave it open for a minute while it saves the art (about 15 MB).
 
 ### Same Wi-Fi (quick look only)
 

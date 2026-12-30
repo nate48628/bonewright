@@ -25,6 +25,8 @@ const only = process.argv.slice(2).filter((a) => a !== '--body');
 const seedOf = (id) => [...id].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7);
 const rarityOf = Object.fromEntries(CARDS.map((c) => [c.id, c.rarity]));
 const pictures = [];
+/** x, y and size for drawings that would be cut off at a side of their picture. */
+const FIT = { 'jester-of-ruin': [12.5, 12.5, 0.95], 'last-sunfall': [0, 25, 1], 'bog-venom': [7.5, 19, 0.97], 'toad-chorus': [1, 5, 0.98], 'chain-lash': [-5, 0, 1] };
 /** Rarer cards have fine details over the drawing, and light or more details behind it. */
 function subjectOf(id, h, draw) {
   const drawing = draw(), front = FRONT[id]?.() ?? '';
@@ -133,7 +135,7 @@ card('raven-eclipse', 500,
   null,
   () => {
     const feather = (l, w, f) => form(`0,${-w} ${l * 0.5},${-w * 1.1} ${l * 0.86},${-w * 0.7} ${l},${w * 0.1}! ${l * 0.8},${w * 0.5} ${l * 0.84},${w * 0.9}! ${l * 0.4},${w} 0,${w}`, f, { shade: '#120718', shadeBox: [l * 0.1, 0, l, w * 2], angle: 12, gap: 8, w: 5 }) + pen(`6,0 ${l * 0.85},0`, { w: 2.5, color: '#b78ad0' });
-    const wing = () => [...Array(8)].map((_, i) => place(feather([150, 186, 214, 232, 238, 230, 208, 172][i] * between(0.92, 1.05), 18, '#38204e'), 36 + i * 3, 30 - i * 5, 34 - i * 13 + between(-3, 3))).join('') + [...Array(5)].map((_, i) => place(feather(between(84, 112), 16, '#6a4289'), 26, 20 - i * 7, 36 - i * 20)).join('');
+    const wing = () => [...Array(8)].map((_, i) => place(feather([128, 152, 170, 184, 188, 182, 166, 142][i] * between(0.92, 1.05), 18, '#38204e'), 36 + i * 3, 30 - i * 5, 34 - i * 13 + between(-3, 3))).join('') + [...Array(5)].map((_, i) => place(feather(between(84, 112), 16, '#6a4289'), 26, 20 - i * 7, 36 - i * 20)).join('');
     const leg = (x, k) => pen(`${x},352 ${x + 4 * k},392 ${x - 2 * k},428`, { w: 9 }) + pen(`${x - 2 * k},426 ${x - 24},446 ${x - 32},440`, { w: 7 }) + pen(`${x - 2 * k},426 ${x},452`, { w: 7 }) + pen(`${x - 2 * k},426 ${x + 22},444 ${x + 32},438`, { w: 7 });
     return place(wing(), 250, 220) + place(wing(), 250, 220, 0, -1, 1) + leg(232, -1) + leg(272, 1) +
       form('250,150 300,176 322,240 308,310 286,346! 280,336! 268,372! 256,350! 244,378! 232,350! 218,364! 214,336! 194,310 178,246 200,180', '#331c48', { shade: '#1b0c28', shadeBox: [272, 150, 330, 380], w: 8 }) + [[222, 246], [256, 240], [236, 278], [272, 274], [250, 308]].map(([x, y]) => pen(`${x - 14},${y - 6} ${x},${y + 14} ${x + 14},${y - 8}`, { w: 4, color: '#9a6cb8' })).join('') +
@@ -194,7 +196,9 @@ const svgOf = (inner, box, w, h, isFine) => (inner ? `<svg xmlns="http://www.w3.
 // Full size for the focused card, and a small copy so grids stay light.
 async function bake({ name, h, front, behind, light, isScene, isFine }) {
   const W = isScene ? 720 : 780, H = Math.round((W * h) / 500), box = `0 0 500 ${h}`;
-  const layers = [svgOf(behind, box, W, H, isFine), svgOf(isScene ? `<g transform="translate(-12 -${h * 0.024}) scale(1.048)">${front}</g>` : front, box, W, H, isFine)];
+  // A background is a little larger, which hides the rough sides of the paper.
+  const [x, y, size] = isScene ? [-12, h * -0.024, 1.048] : FIT[name] ?? [0, 0, 1];
+  const layers = [behind, front].map((inner) => svgOf(inner && place(inner, x, y, 0, size), box, W, H, isFine));
   const [big, small] = await page.evaluate(async ([layers, W, H, light]) => {
     const canvas = (w, h) => {
       const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d', { willReadFrequently: true });
@@ -212,9 +216,9 @@ async function bake({ name, h, front, behind, light, isScene, isFine }) {
       if (i && light) window.shine(l, W, H, W / 500, light, true);
       g.drawImage(layer, 0, 0);
     }
-    // Soft edges in steps too small to see make the files a third smaller.
+    // Soft edges in steps too small to see make the files a quarter smaller. Steps of 8 show rings.
     const soft = g.getImageData(0, 0, W, H);
-    for (let i = 3; i < soft.data.length; i += 4) if (soft.data[i] < 250) soft.data[i] = Math.round(soft.data[i] / 8) * 8;
+    for (let i = 3; i < soft.data.length; i += 4) if (soft.data[i] < 250) soft.data[i] = Math.round(soft.data[i] / 3) * 3;
     g.putImageData(soft, 0, 0);
     return [1, 0.4].map((k) => {
       const [c, s] = canvas(Math.round(W * k), Math.round(H * k));
