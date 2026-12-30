@@ -358,9 +358,10 @@
 .move { position: relative; overflow: hidden; padding: 5px 7px; display: flex; flex-direction: column; text-align: left; font-size: 14px; line-height: 1; border-radius: 7px; border: 1px solid var(--rarity, var(--edge)); background: #1a252b; }
 .move img { position: absolute; right: -10px; top: 6px; width: 62px; height: 62px; object-fit: contain; opacity: .38; }
 .move > span { position: relative; text-shadow: 0 1px 2px #0b1013, 0 0 4px #0b1013; }
-.move__name { flex: 1; font-weight: 600; }
+.move__name { flex: 1; font-weight: 600; line-height: .95; }
+.move__damage { line-height: 17px; } /* low, so a name on two lines still leaves room for the effect */
 .move__damage strong { font-size: 19px; }
-.move__effect { min-height: 14px; margin-top: 2px; color: #ffd98a; }
+.move__effect { min-height: 14px; margin-top: 1px; color: #ffd98a; }
 .move__wait { color: var(--bone-dim); }
 .move:disabled { cursor: default; }
 .move:has(.move__wait) { opacity: .5; }
