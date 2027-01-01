@@ -195,6 +195,21 @@
 .fx--flash { background: radial-gradient(circle, #fff, color-mix(in srgb, var(--rarity) 70%, #fff)); z-index: 3; }
 .fx-rays { position: absolute; left: 50%; top: 50%; width: 760px; height: 760px; margin: -380px; opacity: 0; pointer-events: none; will-change: transform, opacity; }
 
+/* A god pack. The torn pack stays where it was, and the words come out of it. */
+.god { position: absolute; inset: 0; display: grid; place-items: center; container-type: size; }
+.god > * { grid-area: 1 / 1; }
+.god .pack { height: min(84cqh, 440px); }
+.god__card { --high: min(28cqw, 27cqh); height: var(--high); aspect-ratio: 5 / 7; border-radius: 6px; background: url("../art/card-back.webp") center / cover; box-shadow: 0 0 0 2px #ffd35e, 0 0 16px 3px rgb(255 190 70 / .75); transform: rotate(var(--turn)) translateY(calc(var(--high) * -1.2)); }
+.god__words { position: relative; z-index: 4; padding: 0 14px; text-align: center; }
+.god__words::before { content: ""; position: absolute; inset: -40% -14%; z-index: -1; background: radial-gradient(closest-side, rgb(0 0 0 / .85), transparent); }
+.god__words h1 { font: 600 min(25cqw, 108px)/.84 var(--title); color: #ffd35e; text-shadow: 0 5px 0 #5a2a06, 0 0 36px rgb(255 190 70 / .9); }
+.god__words p { margin-top: 16px; font-weight: 600; font-size: 20px; color: #fff2cf; text-shadow: 0 1px 4px #000; }
+.info__god { text-wrap: balance; display: inline-block; padding: 7px 14px 9px; border-radius: 14px; background: rgb(5 6 9 / .8); }
+.reveal__god { display: block; color: #ffd35e; line-height: 1.1; }
+.summary__god { grid-column: 1 / -1; text-align: center; line-height: 1.2; color: var(--bone-dim); }
+.summary__god h1 { font: 600 40px/1 var(--title); color: #ffd35e; text-shadow: 0 3px 0 #5a2a06, 0 0 22px rgb(255 190 70 / .6); }
+.summary__cell.is-god .summary__card { outline: 2px solid #ffd35e; outline-offset: 3px; border-radius: 5px; }
+
 .summary { position: absolute; inset: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 10px; align-content: safe center; padding: 10px 14px; }
 .summary__cell { text-align: center; font-size: 14px; line-height: 1.15; font-weight: 600; --w: 100%; }
 .summary__card { aspect-ratio: 5 / 7; margin-bottom: 6px; }
@@ -228,7 +243,8 @@
 .loadout--foe h2 { grid-column: 1 / -1; }
 .loadout .thumb { text-align: center; }
 .socket { aspect-ratio: 5 / 7; border: 2px dashed var(--edge); border-radius: 6px; display: grid; place-items: center; text-align: center; padding: 8px; font-size: 14px; color: var(--bone-dim); }
-.socket--mythic { border-color: #7a2a34; color: #ff9c98; }
+.socket--passive { border-color: #7a2a34; color: #ff9c98; }
+.socket--companion { border-color: #35597c; color: #9ccdf5; }
 .loadout__about { grid-column: 2 / -1; align-self: center; font-size: 15px; line-height: 1.35; color: var(--bone-dim); }
 .note { text-align: center; font-size: 14px; color: var(--bone-dim); text-wrap: balance; }
 
@@ -376,6 +392,8 @@
 .fight__hurt { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 24px #a5180f; }
 .pop { position: absolute; left: 50%; top: -4%; z-index: 3; margin-left: -60px; width: 120px; text-align: center; font: 600 54px/1 var(--title); color: #fff0e0; text-shadow: 0 3px 0 #3a0d08, 0 0 14px #000; pointer-events: none; animation: pop .9s ease-out both; }
 @keyframes pop { 0% { transform: scale(.4); opacity: 0; } 18% { transform: scale(1.2); opacity: 1; } 32% { transform: none; } 70% { opacity: 1; } 100% { transform: translateY(-34px); opacity: 0; } }
+/* What a companion adds to the hit before it. */
+.pop.is-small { top: 20%; font-size: 40px; }
 /* A critical hit: gold, larger, and it stays a little longer. */
 .pop.is-critical { font-size: 74px; color: #ffc648; text-shadow: 0 4px 0 #5c1408, 0 0 22px #ff5a1e; animation-duration: 1.35s; }
 .pop__critical { position: absolute; left: 0; right: 0; bottom: 92%; font-size: 30px; white-space: nowrap; }
@@ -387,7 +405,8 @@
 /* Fights between players */
 .fight__arena, .arena { background: radial-gradient(70% 34% at 50% 92%, #5a3a2a, transparent), radial-gradient(90% 70% at 50% 30%, #2b2740, #12141d 70%, #0b0d12); }
 .fight__arena { position: absolute; inset: -12px; }
-.fight.fight--versus .body { height: min(70%, 74vw, 300px); }
+.fight.fight--versus .body { height: min(70%, 66vw, 290px); }
+.fight--versus .pet { --out: -10%; }
 .fight.fight--versus .body--you { right: 12px; }
 .fight.fight--versus .body--foe { left: 12px; }
 .fight__net { position: absolute; left: 0; right: 0; bottom: 6px; z-index: 3; text-align: center; font-weight: 600; color: #ffd98a; text-shadow: 0 1px 3px #000; }
@@ -471,6 +490,31 @@ dialog::backdrop { background: rgb(4 6 8 / .82); }
 @keyframes limb-torso { from { transform: none; } to { transform: scale(1.02, 1.03); } }
 @keyframes aura { from { opacity: .35; } to { opacity: .8; } }
 @keyframes spark { 0% { transform: none; opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(6px, -80px) scale(.3); opacity: 0; } }
+/* The companion, at the feet of its owner and a little in front. It looks to the left. */
+.pet { --size: 60%; --out: -24%; position: absolute; left: var(--out); bottom: -2%; width: var(--size); aspect-ratio: 1; }
+.pet :is(.pet__move, .pet__turn, .pet__idle) { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 50% 92%; }
+/* The pictures have 2% of room on every side. */
+.pet img { position: absolute; inset: -2%; width: 104%; height: 104%; }
+.pet__shadow { position: absolute; left: 6%; right: 6%; bottom: 1%; height: 13%; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / .75), transparent); }
+.pet__aura { position: absolute; inset: -6%; background: radial-gradient(closest-side, var(--rarity), transparent); opacity: .22; }
+.pet--epic .pet__aura { opacity: .42; }
+.pet--legendary .pet__aura { inset: -14%; opacity: .58; }
+.pet img, .pet__idle { --x: 0%; --y: 0%; --turn: 0deg; --wide: 1; --tall: 1; }
+.pet .pet__idle { --wide: .985; --tall: 1.03; animation: pet 1.7s ease-in-out infinite alternate; }
+.pet--hovers { bottom: 4%; }
+.pet--hovers .pet__shadow { left: 18%; right: 18%; bottom: -14%; opacity: .7; }
+.pet--hovers .pet__idle { --wide: 1; --tall: 1; --y: -8%; --turn: 1.5deg; animation-duration: 1.2s; }
+.pet .is-moving { animation: pet 1s ease-in-out infinite alternate; }
+@keyframes pet { from { transform: rotate(calc(var(--turn) * -1)); } to { transform: translate(var(--x), var(--y)) rotate(var(--turn)) scale(var(--wide), var(--tall)); } }
+@keyframes pet-joy { from { transform: none; } to { transform: translateY(-24%) rotate(5deg); } }
+.pet__due { position: absolute; left: 50%; bottom: -1px; translate: -50% 0; padding: 2px 7px 3px; border-radius: 9px; background: rgb(11 16 19 / .88); color: var(--bone-dim); font-size: 13px; line-height: 1; font-weight: 600; white-space: nowrap; }
+.pet__due.is-ready { color: #1b1408; background: #ffd98a; }
+.body--foe .pet { left: auto; right: var(--out); }
+.body--foe .pet__turn { transform: scaleX(-1); }
+.is-winner .pet__move { animation: pet-joy .34s ease-out infinite alternate; }
+.is-beaten .pet * { animation: none; }
+.hero .pet { --out: -3%; cursor: pointer; }
+.low-effects .pet *, .lite .pet img { animation: none; }
 .low-effects .body__passive, .lite .body__passive, .low-effects .limb__idle, .low-effects .limb__aura, .low-effects .spark, .lite .limb__aura, .lite .spark { animation: none; }
 .hero { flex: none; display: grid; grid-template-columns: 148px 1fr; gap: 10px; align-items: center; padding: 10px 12px 10px 8px; border-bottom: 1px solid var(--edge); }
 .hero .you { padding: 0 0 4px; gap: 9px; }

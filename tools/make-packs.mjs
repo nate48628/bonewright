@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { writeList } from './art-list.mjs';
+import { writeVersion } from './offline.mjs';
 import { form, pen, points, reseed, scratch, stitches } from './ink.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -162,4 +162,4 @@ for (const id of Object.keys(FOILS)) {
 await paint(appIcon(0.8), 1024, 1024, [['icons/sabre-512.png', 512], ['icons/sabre-192.png', 192], ['icons/sabre-180.png', 180]], 'image/png');
 await paint(appIcon(0.55), 1024, 1024, [['icons/sabre-maskable-512.png', 512]], 'image/png');
 await browser.close();
-writeList();
+writeVersion();

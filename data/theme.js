@@ -3,7 +3,7 @@ export const GAME = {
   // Also in index.html and manifest.webmanifest, and printed on the packs in the
   // shop picture (see README). Saves are stored under an older name on purpose.
   title: 'Bone-er-Battles',
-  version: '0.14.0',
+  version: '0.15.0',
 };
 
 // Ordered lowest to highest. `icon` is SVG path data in a 24 x 24 box: every
@@ -26,10 +26,11 @@ export const RARITIES = [
 
 export const SLOT_NAMES = { head: 'Head', torso: 'Torso', arms: 'Arms', legs: 'Legs' };
 /** Every place a card can be equipped. */
-export const PLACE_NAMES = { ...SLOT_NAMES, passive: 'Passive' };
+export const PLACE_NAMES = { ...SLOT_NAMES, companion: 'Companion', passive: 'Passive' };
 
 // What the shopkeeper says. One line is picked each visit. {found} and {left} are how
-// many different cards the player has and how many are missing.
+// many different cards the player has and how many are missing, and {god} is the chance of
+// a god pack.
 export const SHOP_LINES = [
   'Red ones are cheap. Gold ones are better. Choose.',
   'No refunds. No arguments. No ghosts, mostly.',
@@ -39,4 +40,7 @@ export const SHOP_LINES = [
   '{found} found, {left} missing. I am not saying which.',
   'Still {left} cards short? Then why are you standing there?',
   'Nobody has ever finished the collection. {left} to go.',
+  '{god} of these is a god pack. No, I cannot tell which.',
+  'Lights went out last week. Somebody had torn a god pack.',
+  'Something in the back row is meowing. Packs do not meow.',
 ];

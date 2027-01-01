@@ -25,11 +25,12 @@ test('the picture list and the version in sw.js belong to the files as they are 
   assert.ok(readFileSync(new URL('sw.js', root), 'utf8').includes(`VERSION = '${version()}'`), 'run: node tools/offline.mjs');
 });
 
-test('there are 100 parts and abilities, half of each, spread evenly over slots, and 2 Mythic passives', () => {
+test('there are 100 parts and abilities, half of each, spread evenly over slots, 12 companions, and 2 Mythic passives', () => {
   const wanted = { common: 32, uncommon: 28, rare: 20, epic: 12, legendary: 8 };
-  assert.equal(CARDS.length, 102);
-  assert.equal(new Set(CARDS.map((c) => c.id)).size, 102);
-  assert.equal(new Set(CARDS.map((c) => c.name)).size, 102);
+  assert.equal(CARDS.length, 114);
+  assert.equal(new Set(CARDS.map((c) => c.id)).size, 114);
+  assert.equal(new Set(CARDS.map((c) => c.name)).size, 114);
+  assert.deepEqual(['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'].map((r) => CARDS.filter((c) => c.kind === 'companion' && c.rarity === r).length), [0, 0, 6, 4, 2, 0], 'companions are Rare or better');
   assert.deepEqual(CARDS.filter((c) => c.rarity === 'mythic').map((c) => [c.kind, c.passive[0]]), [['passive', 'mend'], ['passive', 'might']]);
   assert.ok(CARDS.every((c) => (c.kind === 'passive') === (c.rarity === 'mythic')));
   for (const [rarity, total] of Object.entries(wanted)) {
@@ -48,7 +49,8 @@ test('every card is well formed and has its pictures', () => {
     if (c.kind === 'passive') assert.ok(c.passive[1] > 0 && passiveText(c.passive).includes(`${c.passive[1]}%`) && passiveShort(c.passive), c.id);
     else if (c.kind === 'part') assert.ok(c.slot in SLOT_NAMES && Object.values(c.stats).every((v) => v >= 0), c.id);
     else {
-      assert.ok(c.slots.length && c.slots.every((s) => s in SLOT_NAMES) && c.power > 0 && c.cooldown >= 0, c.id);
+      if (c.kind === 'companion') assert.ok(c.power > 0 && Number.isInteger(c.every) && c.every >= 1 && c.every <= 3 && c.stats.health > 0, c.id);
+      else assert.ok(c.slots.length && c.slots.every((s) => s in SLOT_NAMES) && c.power > 0 && c.cooldown >= 0, c.id);
       if (c.effect) assert.ok(c.effect[0] in EFFECTS && !EFFECTS[c.effect[0]](...c.effect.slice(1)).includes('undefined'), c.id);
     }
   }

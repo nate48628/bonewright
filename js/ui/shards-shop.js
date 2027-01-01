@@ -14,7 +14,7 @@ export const shards = (n) => el('span', 'price', el('span', 'shards__icon'), n.t
 export function openShardsShop() {
   const { state } = game;
   let picked = ITEMS.find((i) => i.id === state.wearing.celebration) ?? ITEMS[0], stop = null;
-  const body = bodyOf(state.loadout, 'Your', state.passive);
+  const body = bodyOf(state, 'Your');
   const purse = el('p', 'shards'), about = el('div', 'info'), actions = el('div', 'actions');
   const tiles = ITEMS.map((item) => {
     const b = button('', () => {

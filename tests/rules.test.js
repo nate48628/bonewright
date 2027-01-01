@@ -4,7 +4,7 @@ import { CARDS } from '../data/cards.js';
 import { baseOf, cardOf, keyFor, raceOf } from '../js/core/copies.js';
 import { ATTUNED, EXTRA_SHARDS, SELL_SHARDS, SLOTS, STARTER } from '../data/balance.js';
 import { abilityPowerIn, addCard, canBuy, costOf, equip, equipTarget, findEquipped, newGame, openPack, packCount, payment, powerAt, statsAt, totalStats, matchup, unequip, setRace, sell, canSell, partStats } from '../js/core/game.js';
-import { PACK_TYPES } from '../data/odds.js';
+import { GOD_PACK, PACK_TYPES } from '../data/odds.js';
 import { OPPONENTS } from '../data/opponents.js';
 import { RACES } from '../data/races.js';
 import { checkSave } from '../js/core/save.js';
@@ -49,7 +49,9 @@ test('every copy pays shards at once, and raises the level to 5', () => {
 
 test('no pack pays for itself, even if every card in it is a duplicate', () => {
   for (const [type, { price, size, odds }] of Object.entries(PACK_TYPES)) {
-    const back = size * Object.entries(odds).reduce((sum, [rarity, p]) => sum + p * EXTRA_SHARDS[rarity], 0);
+    const paid = (mix, cards) => cards * Object.entries(mix).reduce((sum, [rarity, p]) => sum + p * EXTRA_SHARDS[rarity], 0);
+    const god = paid({ legendary: 1 }, GOD_PACK.legendaries) + paid(GOD_PACK.odds, size - GOD_PACK.legendaries);
+    const back = paid(odds, size) * (1 - GOD_PACK.chance) + god * GOD_PACK.chance;
     assert.ok(back < price * 0.35, `${type} costs ${price} and pays back ${back}`);
   }
   for (const r of RARITY_ORDER) assert.ok(SELL_SHARDS[r] <= EXTRA_SHARDS[r], 'selling a new card never pays more');
@@ -184,11 +186,12 @@ test('abilities use a free space first, then replace the weakest, and never repe
 });
 
 test('opponents are valid, get stronger, and pay more', () => {
-  const total = (o) => totalStats(Object.values(o.loadouts[0]).map((x) => statsAt(cardOf(x[0]), o.cardLevel)));
+  const total = (o) => totalStats(SLOTS.map((slot) => statsAt(cardOf(o.loadouts[0][slot][0]), o.cardLevel)));
   for (const o of OPPONENTS) {
-    for (const loadout of o.loadouts) {
+    for (const { companion, ...loadout } of o.loadouts) {
       const ids = Object.values(loadout).flat();
       assert.equal(new Set(ids).size, ids.length, `${o.id} uses a card twice`);
+      assert.ok(!companion || (cardOf(companion)?.kind === 'companion' && cardOf(companion).rarity !== 'legendary'), `${o.id} ${companion}`);
       assert.deepEqual(Object.keys(loadout), SLOTS);
       for (const [slot, [part, ...abilities]] of Object.entries(loadout)) {
         assert.equal(cardOf(part)?.slot, slot, `${o.id} ${part}`);

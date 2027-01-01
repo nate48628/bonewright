@@ -21,7 +21,9 @@ export function pictures() {
   return Object.fromEntries(names.filter((f) => /\.(webp|png|svg|jpe?g)$/.test(f)).sort().map((f) => [f, hash(read(`art/${f}`))]));
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+/** Writes both down. The tools that draw pictures do this too. */
+export function writeVersion() {
   writeFileSync(new URL('art/list.json', root), `${JSON.stringify(pictures(), null, 1)}\n`);
   writeFileSync(new URL('sw.js', root), read('sw.js').toString().replace(/VERSION = '\w*'/, `VERSION = '${version()}'`));
 }
+if (process.argv[1] === fileURLToPath(import.meta.url)) writeVersion();

@@ -43,7 +43,7 @@ function giveAll(s, level) {
 }
 
 function open() {
-  const choices = [[null, 'Real odds'], ...RARITIES.map((r) => [r.id, r.name]), ['mixed', 'Every rarity']];
+  const choices = [[null, 'Real odds'], ...RARITIES.map((r) => [r.id, r.name]), ['mixed', 'Every rarity'], ['companion', 'Companions'], ['god', 'God packs']];
   const buttons = choices.map(([value, label]) => {
     const b = button(label, () => {
       forced = value;

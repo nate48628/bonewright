@@ -24,7 +24,7 @@ test('names are short and have no surprises in them', () => {
 test('a player sent to another phone arrives whole, and nothing else is sent', () => {
   const state = { ...newGame('wizard'), race: 'wizard', shards: 777 };
   const text = packPlayer(state, 'Ann'), data = JSON.parse(text);
-  assert.deepEqual(Object.keys(data).sort(), ['cards', 'cheer', 'loadout', 'name', 'passive', 'race', 'seed']);
+  assert.deepEqual(Object.keys(data).sort(), ['cards', 'cheer', 'companion', 'loadout', 'name', 'passive', 'race', 'seed']);
   assert.ok(text.length < 2500);
   const read = readPlayer(text);
   assert.equal(read.race, 'wizard');

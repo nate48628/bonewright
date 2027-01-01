@@ -1,13 +1,14 @@
 // Opening a pack, or several together: tear, flip each card from lowest to highest,
-// summary.
+// summary. A god pack shows itself before its cards.
 // The cards are rolled and saved in one step before the first animation, and
 // the place in the pack is saved at every flip.
 import { CARDS } from '../../data/cards.js';
 import { RACES } from '../../data/races.js';
 import { MAX_LEVEL } from '../../data/balance.js';
-import { PACK_TYPES } from '../../data/odds.js';
+import { GOD_PACK, PACK_TYPES } from '../../data/odds.js';
 import { cardOf, raceOf } from '../core/copies.js';
 import { canBuy, costOf, equip, isMatched, RECORDED } from '../core/game.js';
+import { GOD_PACK_ONE_IN, godPacks } from '../core/packs.js';
 import { firstFinds, openPacks, setPrize } from '../core/sets.js';
 import { buzz, hush, play, playMusic } from '../audio.js';
 import { RARITIES } from '../../data/theme.js';
@@ -37,6 +38,7 @@ const PACE = {
   mythic: { build: 8200, flip: 1300, rest: 2400 },
 };
 const isBig = (rarity) => ['epic', 'legendary', 'mythic'].includes(rarity);
+const GOD_COLOR = RARITIES.find((r) => r.id === 'legendary').color;
 
 export class Reveal {
   constructor({ onDone }) {
@@ -215,6 +217,8 @@ export class Reveal {
     this.info.replaceChildren();
     this.row();
     const ms = settings.skipAnimations ? 120 : 420;
+    // A god pack only loses its strip: the rest is still needed.
+    const stays = !this.pile && godPacks(game.state.reveal).length > 0;
     const all = packs.flatMap((pack, i) => {
       const top = pack.querySelector('.pack__top'), rest = pack.querySelector('.pack__rest');
       // In a pile each follows the one in front of it, and flies its own way.
@@ -222,7 +226,7 @@ export class Reveal {
       return [
         // The strip peels away with the sound, then comes off.
         this.animate(top, [{ transform: top.style.transform || 'none', opacity: 1 }, { transform: `translateY(-26px) rotate(${side * 24}deg)`, opacity: 1, offset: 0.6 }, { transform: `translate(${far}px, -260px) rotate(${side * (70 + i * 40)}deg)`, opacity: 0 }], { duration: ms, delay, fill: 'forwards' }),
-        this.animate(rest, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(30%) scale(.9)', opacity: 0 }], { duration: ms * 0.4, delay: delay + ms * 0.6, fill: 'forwards' }),
+        ...(stays ? [] : [this.animate(rest, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(30%) scale(.9)', opacity: 0 }], { duration: ms * 0.4, delay: delay + ms * 0.6, fill: 'forwards' })]),
       ];
     });
     if (this.pile) {
@@ -231,14 +235,76 @@ export class Reveal {
     }
     await Promise.all(all);
     this.pile = null;
-    this.resume();
+    this.resume(packs);
   }
 
-  // ---------- 2. cards ----------
-  resume() {
+  /** Shows the cards that are saved but not seen yet. packs are the ones just torn open, if any were. */
+  resume(packs = []) {
     this.open();
-    this.showNext();
+    const { reveal } = game.state;
+    this.gods = godPacks(reveal);
+    if (this.gods.length && !reveal.next) this.showGodPack(packs);
+    else this.showNext();
   }
+
+  // ---------- 2. a god pack ----------
+  async showGodPack(packs) {
+    const { lowEffects, skipAnimations } = settings, { reveal } = game.state, gods = this.gods.length, many = reveal.packs > 1;
+    this.phase = 'busy';
+    this.hurried = skipAnimations || !packs.length;
+    const dark = el('div', 'fx fx--dark'), rays = el('canvas', 'fx-rays'), flash = el('div', 'fx fx--flash');
+    const words = el('div', 'god__words', el('h1', '', gods > 1 ? `${gods} god packs` : 'God pack'), el('p', '', `${GOD_PACK_ONE_IN} packs`));
+    const pack = many ? null : packs[0], layer = el('div', 'god', dark, rays, ...(pack ? [pack] : []), flash);
+    // Its cards, face down, in an arch over the words.
+    const count = PACK_TYPES[reveal.type].size, cards = Array.from({ length: count }, (_, i) => {
+      const node = el('div', 'god__card');
+      node.style.setProperty('--turn', `${(i / (count - 1) - 0.5) * 148}deg`);
+      return node;
+    });
+    layer.style.setProperty('--rarity', GOD_COLOR);
+    layer.addEventListener('click', () => this.tap());
+    this.body.replaceChildren(layer);
+    this.count.textContent = '';
+    this.info.replaceChildren(el('p', 'info__status', ''));
+    this.row(button('Skip', () => this.hurry()));
+
+    // Everything goes dark, and light breaks out of the pack.
+    const ms = lowEffects ? 700 : 2300;
+    if (!this.hurried) {
+      hush(ms / 1000 + 7);
+      play('godRise');
+      buzz([20, 140, 25, 120, 30, 100, 40, 80, 50, 60, 60, 40, 80, 30, 100]);
+    }
+    this.animate(dark, [{ opacity: 0 }, { opacity: 0.97 }], { duration: ms * 0.3 });
+    if (!lowEffects) {
+      paintRays(rays, GOD_COLOR);
+      this.animate(rays, [{ opacity: 0, transform: 'scale(.2) rotate(0deg)' }, { opacity: 1, transform: 'scale(1.15) rotate(60deg)' }], { duration: ms });
+      if (pack) this.shake(ms, 11, pack);
+    }
+    await this.wait(ms);
+
+    play('god');
+    buzz([200, 60, 200, 60, 200, 60, 500]);
+    this.hurried = skipAnimations;
+    if (pack) this.animate(pack, [{ transform: 'none', opacity: 1 }, { transform: 'scale(1.8)', opacity: 0 }], { duration: 260, fill: 'forwards' });
+    if (!lowEffects) this.animate(flash, [{ opacity: 1 }, { opacity: 0 }], { duration: 1500 });
+    flash.before(...cards, words);
+    for (const [i, card] of cards.entries()) this.animate(card, [{ transform: 'rotate(0deg) translateY(0) scale(.3)', opacity: 0 }, {}], { duration: 520, delay: 90 + i * 34, easing: 'cubic-bezier(.2,1.4,.4,1)' });
+    this.animate(words, [{ transform: 'scale(2.8)', opacity: 0 }, { transform: 'scale(.93)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], { duration: 560 });
+    if (quality.extras && !skipAnimations) rays.animate([{ transform: 'scale(1.15) rotate(60deg)' }, { transform: 'scale(1.15) rotate(420deg)' }], { duration: 48_000, iterations: Infinity });
+    const which = !many ? 'Every card' : gods > 1 ? `${gods} of these ${reveal.packs} packs. Every card in them` : `One of these ${reveal.packs} packs. Every card in it`;
+    this.info.replaceChildren(el('p', 'info__status info__god', `${which} is Epic or better, and at least ${GOD_PACK.legendaries} are Legendary.`));
+    const next = button('See the cards', () => this.tap(), 'button button--main');
+    this.row(next);
+    holdBack(next);
+    // Somebody who was tapping quickly still gets to see it.
+    this.phase = 'rest';
+    setTimeout(() => {
+      if (this.phase === 'rest') this.phase = 'god';
+    }, 700);
+  }
+
+  // ---------- 3. cards ----------
 
   /** How long things take under Flip all: shorter with many cards, 1 for one pack. */
   get pace() {
@@ -255,7 +321,7 @@ export class Reveal {
     this.card = cardOf(this.result.id);
     const rarity = rarityOf(this.card);
     if (this.focus.node.parentElement !== this.body) this.body.replaceChildren(this.focus.node);
-    this.count.textContent = `Card ${this.index + 1} of ${reveal.cards.length}`;
+    this.count.replaceChildren(`Card ${this.index + 1} of ${reveal.cards.length}`, ...(this.gods.includes(this.result.pack) ? [el('span', 'reveal__god', 'God pack')] : []));
     const back = el('div', `back back--${rarity.id}`, el('div', 'back__glow'), el('div', 'back__face'));
     this.focus.showOther(back);
     this.focus.node.style.setProperty('--rarity', rarity.color);
@@ -396,13 +462,13 @@ export class Reveal {
     await this.wait(rise);
   }
 
-  shake(ms, size) {
+  shake(ms, size, node = this.focus.holder) {
     const steps = Math.round(ms / 45);
     const frames = Array.from({ length: steps }, (_, i) => {
       const s = (i / steps) ** 2 * size;
       return { transform: `translate(${((i % 2) * 2 - 1) * s}px, ${Math.sin(i * 1.7) * s * 0.6}px) scale(${1 + (i / steps) * 0.07})` };
     });
-    this.animate(this.focus.holder, frames, { duration: ms, easing: 'linear', fill: 'none' });
+    this.animate(node, frames, { duration: ms, easing: 'linear', fill: 'none' });
   }
 
   outcome(result, first) {
@@ -415,7 +481,7 @@ export class Reveal {
     const { id } = result;
     const { reveal } = game.state, firsts = firstFinds(game.state), first = firsts[this.index];
     const found = reveal.found + firsts.slice(0, this.index + 1).filter(Boolean).length;
-    const status = first ? `New card! ${found} of ${CARDS.length} found`
+    const status = first ? `New ${card.kind === 'companion' ? 'companion' : 'card'}! ${found} of ${CARDS.length} found`
       : result.isNew ? `New ${RACES[raceOf(id)].name} copy${isMatched(game.state, id) ? ', matches your race' : ''}`
       : `Duplicate: ${result.raised ? `now level ${result.level}` : `already level ${MAX_LEVEL}`}, sold for ${shardText(result.shards)}`;
     if (result.shards) play('shards');
@@ -438,17 +504,18 @@ export class Reveal {
   tap() {
     if (this.phase === 'back') this.flip();
     else if (this.phase === 'busy') this.hurry();
-    else if (this.phase === 'face') this.showNext();
+    else if (this.phase === 'face' || this.phase === 'god') this.showNext();
   }
 
-  // ---------- 3. summary ----------
+  // ---------- 4. summary ----------
   showSummary() {
     this.phase = 'summary';
     this.focus.clear();
     const { reveal } = game.state, firsts = firstFinds(game.state);
     this.count.textContent = reveal.packs > 1 ? `Packs ${reveal.pack} to ${reveal.pack + reveal.packs - 1}` : `Pack ${reveal.pack}`;
     const best = reveal.cards.map((r, i) => [r, firsts[i]]).reverse();
-    const grid = el('div', 'summary');
+    const grid = el('div', 'summary'), gods = this.gods.length, many = reveal.packs > 1;
+    if (gods) grid.append(el('div', 'summary__god', el('h1', '', gods > 1 ? `${gods} god packs` : 'God pack'), ...(many ? [el('p', '', `${gods > 1 ? 'Their' : 'Its'} cards have a golden frame.`)] : [])));
     // Many packs can mean hundreds of cards: each is only built as it comes near.
     const near = new IntersectionObserver((entries) => {
       for (const { isIntersecting, target } of entries) {
@@ -461,7 +528,7 @@ export class Reveal {
     for (const [r, first] of best) {
       const place = el('div', 'summary__card');
       place.result = r;
-      grid.append(el('div', 'summary__cell', place, el('span', first ? 'is-first' : r.isNew ? 'is-new' : '', this.outcome(r, first))));
+      grid.append(el('div', `summary__cell ${many && this.gods.includes(r.pack) ? 'is-god' : ''}`, place, el('span', first ? 'is-first' : r.isNew ? 'is-new' : '', this.outcome(r, first))));
       near.observe(place);
     }
     this.body.replaceChildren(grid);

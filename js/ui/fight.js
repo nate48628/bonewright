@@ -3,8 +3,8 @@
 // opponent is one of the game's own, or another player (js/online/match.js).
 import { effectShort, passiveShort } from '../../data/effects.js';
 import { RACES } from '../../data/races.js';
-import { act, chooseMove, damageOf, effectOf, fighters, foeById, leaveBattle, otherSide, startBattle } from '../core/battle.js';
-import { foeLoadout } from '../core/fighter.js';
+import { act, chooseMove, companionActs, companionWaits, damageOf, effectOf, fighters, foeById, leaveBattle, otherSide, startBattle } from '../core/battle.js';
+import { foeCompanion, foeLoadout } from '../core/fighter.js';
 import { foeBuild, shardsFor, WINS_PER_LEVEL, winsThisLevel } from '../core/levels.js';
 import { cardOf } from '../core/copies.js';
 import { canBuy, matchup, packCount } from '../core/game.js';
@@ -12,10 +12,11 @@ import { WINS_EACH } from '../../data/balance.js';
 import { buzz, hush, play, playMusic } from '../audio.js';
 import { settings } from '../settings.js';
 import { game } from '../store.js';
-import { attack, drain, lookOf, mark, prepare } from './attacks.js';
+import { attack, drain, join, lookOf, mark, prepare } from './attacks.js';
 import { bodyOf, flinch, strike, walkIn } from './body.js';
 import { artUrl, el, emblem, rarityOf } from './card.js';
 import { celebrate } from './celebrate.js';
+import { leap, strikeOf } from './companion.js';
 import { button, holdBack } from './dom.js';
 import { confirmFirst } from './panels.js';
 import { showPortrait } from './portrait.js';
@@ -29,7 +30,8 @@ const OVER_TIME = { poison: 'Poison', burn: 'Burn', bleed: 'Bleeding' };
 
 /** A fight against one of the game's own opponents. It is kept in the save. */
 function soloMatch() {
-  const { battle } = game.state, opponent = foeById(battle.foe), all = fighters(game.state);
+  const { battle, loadout, companion, passive, wearing } = game.state, opponent = foeById(battle.foe), all = fighters(game.state);
+  const { cards } = foeBuild(opponent, battle.rival);
   const play = async (index) => {
     const events = game.commit((s) => act(s, index));
     return events && { index, events };
@@ -41,8 +43,8 @@ function soloMatch() {
     name: opponent.name,
     look: opponent.appearance,
     about: `Level ${battle.level}`,
-    you: { loadout: game.state.loadout, passive: game.state.passive, cheer: game.state.wearing.celebration },
-    foe: { loadout: foeLoadout(opponent, battle.race, foeBuild(opponent, battle.rival).cards), passive: null, cheer: null },
+    you: { loadout, companion, passive, cheer: wearing.celebration },
+    foe: { loadout: foeLoadout(opponent, battle.race, cards), companion: foeCompanion(battle.race, cards), passive: null, cheer: null },
     get battle() {
       return game.state.battle;
     },
@@ -79,8 +81,16 @@ export class Fight {
     this.quit = button('Give up', () => confirmFirst('Give up?', match.solo ? `It costs nothing, and ${this.name}’s race will be drawn again. But only a full battle pays: ${shardText(shardsFor(match.opponent, battle.level, false))}, even if you lose.` : `${this.name} wins this fight.`, 'Give up', () => (match.solo ? this.leave('battle') : match.giveUp())), 'chip');
     this.log = el('div', 'fight__log', matchupLine(this.all.you.race, this.all.foe.race));
     this.log.setAttribute('aria-live', 'polite');
-    this.bodies = { foe: bodyOf(match.foe.loadout, `${this.name}’s`, match.foe.passive), you: bodyOf(match.you.loadout, 'Your', match.you.passive) };
-    for (const side of ['foe', 'you']) this.bodies[side].classList.add(`body--${side}`);
+    this.bodies = { foe: bodyOf(match.foe, `${this.name}’s`), you: bodyOf(match.you, 'Your') };
+    this.pets = {};
+    for (const side of ['foe', 'you']) {
+      this.bodies[side].classList.add(`body--${side}`);
+      const pet = this.bodies[side].querySelector('.pet');
+      if (!pet) continue;
+      pet.due = el('span', 'pet__due');
+      pet.append(pet.due);
+      this.pets[side] = pet;
+    }
     this.scene = match.solo ? showPortrait(match.look) : el('div', 'fight__arena');
     this.net = el('p', 'fight__net', 'Connection lost. Trying again…');
     this.net.hidden = true;
@@ -111,6 +121,7 @@ export class Fight {
       if (!quality.still) {
         walkIn(this.bodies.foe, -1);
         walkIn(this.bodies.you, 1);
+        for (const { due } of Object.values(this.pets)) due.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, delay: 850, fill: 'backwards' });
       }
     }
     this.render();
@@ -146,7 +157,14 @@ export class Fight {
     this.round.textContent = `Round ${battle.round}`;
     for (const side of ['you', 'foe']) {
       this.setHealth(side, battle.hp[side]);
-      const { passive } = this.all[side];
+      const { passive } = this.all[side], pet = this.pets[side];
+      if (pet) {
+        // When the companion strikes next, in the same words as for an ability.
+        const rounds = companionWaits(battle, this.all[side], side);
+        pet.due.textContent = rounds ? `In ${rounds}` : 'Ready';
+        pet.due.classList.toggle('is-ready', !rounds);
+        pet.due.hidden = Boolean(battle.result);
+      }
       this.bars[side].effects.replaceChildren(...(passive ? [el('span', 'is-passive', `${passiveShort(passive)}, always`)] : []), ...battle.effects[side].map((e) => el('span', ['guard'].includes(e.type) ? 'is-good' : 'is-bad', `${effectShort([e.type, e.amount])}, ${e.turns} ${e.turns === 1 ? 'turn' : 'turns'}`)));
     }
     const yours = battle.turn === 'you' && !battle.result && !this.busy;
@@ -155,12 +173,15 @@ export class Fight {
 
   move(move, index, yours) {
     const { battle } = this.match;
-    const wait = battle.wait.you[index], damage = damageOf(battle, this.all, 'you', move), ends = damage >= battle.hp.foe;
+    const wait = battle.wait.you[index], damage = damageOf(battle, this.all, 'you', move), { you } = this.all;
+    // Together with the companion it can be enough.
+    const more = damage < battle.hp.foe && companionActs(battle, you) ? damageOf(battle, this.all, 'you', you.companion) : 0;
+    const ends = damage + more >= battle.hp.foe;
     const [type, amount] = effectOf(move, damage) ?? [];
     // Healing stops at full health, so only what it really gives back is shown.
     const effect = type ? effectShort([type, type === 'heal' ? Math.min(amount, this.all.you.maxHp - battle.hp.you) : amount]) : '';
     const b = button([el('span', 'move__name', move.name),
-      wait ? el('span', 'move__wait', `Ready in ${wait}`) : el('span', 'move__damage', el('strong', '', String(damage)), ends ? ' wins' : ' damage'),
+      wait ? el('span', 'move__wait', `Ready in ${wait}`) : el('span', 'move__damage', el('strong', '', String(damage)), ends ? `${more ? ` +${more}` : ''} wins` : ' damage'),
       el('span', 'move__effect', effect)], () => this.use(index), 'move');
     if (move.key) {
       const card = cardOf(move.key), img = el('img');
@@ -220,14 +241,17 @@ export class Fight {
     const quick = settings.skipAnimations || quality.still;
     const wait = (ms) => new Promise((done) => setTimeout(done, quick ? ms * 0.55 : ms));
     const who = side === 'you' ? 'You use' : `${this.name} uses`;
-    const caused = events.find((e) => e.type === 'effect'), effect = caused ? `. ${effectShort([caused.effect, caused.amount])}` : '';
-    const { critical } = events[0], toward = side === 'you' ? -1 : 1, look = lookOf(move);
-    this.say(`${who} ${move.name}: ${events[0].amount} damage${effect}`);
-    for (const e of events) {
+    const { critical } = events[0], toward = side === 'you' ? -1 : 1, look = lookOf(move), { companion } = this.all[side];
+    // An effect that a hit starts comes right after it.
+    const caused = (i) => (events[i + 1]?.type === 'effect' ? events[i + 1] : null);
+    const result = (i) => `${events[i].amount} damage${caused(i) ? `. ${effectShort([caused(i).effect, caused(i).amount])}` : ''}`;
+    let last = look, joined = 0;
+    this.say(`${who} ${move.name}: ${result(0)}`);
+    for (const [i, e] of events.entries()) {
       if (!this.active || this.node !== node) return;
       const holder = this.bodies[e.to];
       if (e.type === 'effect') {
-        if (!quick) mark(this.stage, holder, e.effect, look, 150); // the hit itself comes first
+        if (!quick) mark(this.stage, holder, e.effect, last, 150); // the hit itself comes first
         continue;
       }
       if (e.type === 'hit') {
@@ -242,15 +266,30 @@ export class Fight {
         play(side === 'you' ? 'strike' : 'hurt');
         if (critical) {
           play('critical');
-          this.say(`Critical hit! ${move.name}: ${e.amount} damage${effect}`);
+          this.say(`Critical hit! ${move.name}: ${result(i)}`);
         }
-        // Healing has its own sound, once the health comes back.
-        if (move.effect && move.effect[0] !== 'heal' && events.some((x) => x.type === 'effect')) play(move.effect[0]);
+        if (caused(i)) play(caused(i).effect);
         if (critical) buzz([70, 30, 110]);
         else if (side === 'foe') buzz(35);
         if (!quality.still) this.shake(side === 'you' ? this.scene : this.node, (look.weight ?? 1) * (critical ? 2.2 : 1));
         if (side === 'foe') this.flash();
         if (!quality.still) flinch(holder, toward, look.recoil);
+      } else if (e.type === 'companion') {
+        last = strikeOf(companion.key);
+        joined = 160;
+        if (quick) await wait(300);
+        else {
+          leap(this.pets[side], holder, last);
+          join(this.stage, this.pets[side], holder, last, cardOf(companion.key).rarity === 'legendary' ? rarityOf(cardOf(companion.key)).color : null);
+          play(last.sound, last.hit / 1000);
+          await wait(last.hit);
+        }
+        if (!this.active || this.node !== node) return;
+        this.say(`${side === 'you' ? 'Your' : `${this.name}’s`} ${companion.name}: ${result(i)}`);
+        play('nip');
+        if (caused(i)) play(caused(i).effect);
+        if (side === 'foe') buzz(20);
+        if (!quality.still) flinch(holder, toward, 'shudder');
       } else {
         if (e.type === 'heal' && !quick) drain(this.stage, this.bodies[otherSide(e.to)], holder, 380);
         await wait(380);
@@ -263,7 +302,7 @@ export class Fight {
       this.setHealth(e.to, this.hp[e.to] + (HEALS.includes(e.type) ? e.amount : -e.amount));
       this.number(holder, e);
     }
-    await wait((side === 'you' ? 560 : 460) + (critical ? 450 : 0));
+    await wait((side === 'you' ? 560 : 460) + (critical ? 450 : 0) + joined);
   }
 
   say(text) {
@@ -271,7 +310,7 @@ export class Fight {
   }
 
   number(target, { type, amount, critical }) {
-    const n = el('span', `pop ${HEALS.includes(type) ? 'is-good' : ''}${critical ? 'is-critical' : ''}`, `${HEALS.includes(type) ? '+' : '−'}${amount}`, critical ? el('span', 'pop__critical', 'Critical!') : null);
+    const n = el('span', `pop ${HEALS.includes(type) ? 'is-good' : ''}${critical ? 'is-critical' : ''}${type === 'companion' ? 'is-small' : ''}`, `${HEALS.includes(type) ? '+' : '−'}${amount}`, critical ? el('span', 'pop__critical', 'Critical!') : null);
     target.append(n);
     setTimeout(() => n.remove(), critical ? 1350 : 900);
   }

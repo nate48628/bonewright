@@ -14,6 +14,12 @@ export const effectText = (effect) => (effect ? EFFECTS[effect[0]](effect[1], ef
 // The amount of these is a percentage of the damage the hit deals, so they grow with it.
 export const SHARE_OF_HIT = ['poison', 'burn', 'bleed', 'heal'];
 
+// Companions strike by themselves, and every is how many rounds apart.
+const ORDINAL = [, '', '2nd ', '3rd '];
+export const everyText = (every) => `every ${ORDINAL[every]}round`;
+/** The rounds it strikes in, as a list. */
+export const roundsText = (every) => (every === 1 ? 'All' : `${[1, 2, 3].map((n) => n * every).join(', ')}…`);
+
 // Permanent passives: always on in battle, without using a turn. Only Mythic cards
 // have one. text is for the card, short for small labels, numbers for the card's
 // table, and compare names what changes when it is swapped for another.

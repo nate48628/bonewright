@@ -9,18 +9,18 @@
 // 4. Levels: whole games, by a player who opens every pack at once and fights anyone
 //    who is not hopeless. Shows how long each level takes and how many packs it pays.
 //    All numbers are from the middle: half of the games were above, half below.
-// 5. Passives: how often a player wins with each against equal opponents, and
-//    without one. The two should help about as much.
+// 5. Companions and passives: how often a player wins with each against equal opponents,
+//    and without one. Those of one rarity should help about as much.
 import { ABILITIES_PER_PART, PART_MULTIPLIER, SLOTS, WINS_EACH } from '../data/balance.js';
 import { CARDS } from '../data/cards.js';
 import { OPPONENTS } from '../data/opponents.js';
 import { RACES } from '../data/races.js';
 import { RARITIES } from '../data/theme.js';
 import { act, begin, chooseMove, damageOf, fighters, startBattle, takeTurn } from '../js/core/battle.js';
-import { bestLoadout, equipBest as equipStrongest } from '../js/core/best.js';
+import { bestBuild, buildOf, equipBest as equipStrongest } from '../js/core/best.js';
 import { cardOf, keyFor, raceOf } from '../js/core/copies.js';
 import { yourFighter } from '../js/core/fighter.js';
-import { newGame, openPack, payment, setRace } from '../js/core/game.js';
+import { newGame, openPack, OWN_SPACE, payment, setRace } from '../js/core/game.js';
 import { allRaceStrength, foeBuild, timesBeaten } from '../js/core/levels.js';
 import { openPacks } from '../js/core/sets.js';
 import { foeStrength, yourStrength } from '../js/core/strength.js';
@@ -66,7 +66,7 @@ function deck(rarity) {
 function fighterOf(cards) {
   const key = (id) => (id ? keyFor(id, pick(races.slice(0, 2))) : null);
   const loadout = Object.fromEntries(SLOTS.map((slot) => [slot, { part: key(cards[slot][0]), abilities: [key(cards[slot][1]), key(cards[slot][2])] }]));
-  const made = yourFighter({ race: races[0], loadout, passive: null, cards: {} });
+  const made = yourFighter({ race: races[0], loadout, companion: null, passive: null, cards: {} });
   return Object.assign(made, { maxHp: Math.round(made.stats.health) });
 }
 /** Says whether the first one won. */
@@ -106,7 +106,7 @@ for (const { id: rarity, name } of RARITIES.filter((r) => PART_MULTIPLIER[r.id])
 /** Equips the strongest cards owned, apart from Legendaries and Mythics. */
 function equipBest(state) {
   const cards = Object.fromEntries(Object.entries(state.cards).filter(([key]) => !['legendary', 'mythic'].includes(cardOf(key).rarity)));
-  state.loadout = bestLoadout({ ...state, cards }, false);
+  Object.assign(state, bestBuild({ ...state, cards }, false));
 }
 
 console.log('\n3. Progress: chance to win on level 1 by Standard packs opened, without Legendaries');
@@ -150,7 +150,7 @@ for (const [who, raceFirst] of [['strongest cards', false], ['own race first', t
       if (builds[race]) Object.assign(state, structuredClone(builds[race].cards));
       else {
         equipStrongest(state, raceFirst);
-        builds[race] = { cards: structuredClone({ loadout: state.loadout, passive: state.passive }), strength: yourStrength(state) };
+        builds[race] = { cards: structuredClone(buildOf(state)), strength: yourStrength(state) };
       }
       return builds[race].strength;
     };
@@ -188,19 +188,23 @@ for (const [who, raceFirst] of [['strongest cards', false], ['own race first', t
   });
 }
 
-console.log('\n5. Passives: chance to beat opponents matched to the player without one');
+console.log('\n5. Companions and passives: chance to beat opponents matched to the player without one');
 for (const packs of [20, 200]) {
-  const wins = {};
-  const passives = [null, ...CARDS.filter((c) => c.kind === 'passive').map((c) => c.id)];
+  const wins = {}, extras = [null, ...CARDS.filter((c) => OWN_SPACE.includes(c.kind))];
   for (let p = 0; p < players; p++) {
     const state = newGame();
     setRace(state, races[p % races.length]);
     for (let i = 0; i < packs; i++) gift(state);
     equipBest(state);
+    state.companion = null;
     const strength = yourStrength(state);
-    for (const id of passives) {
-      state.passive = id && keyFor(id, state.race);
-      if (id) state.cards[state.passive] = 1;
+    for (const extra of extras) {
+      for (const space of OWN_SPACE) state[space] = null;
+      const id = extra?.id ?? 'none', key = extra && keyFor(id, state.race);
+      if (extra) {
+        state[extra.kind] = key;
+        state.cards[key] = 1;
+      }
       for (const foe of real) for (const race of races) {
         Object.assign(state, { battle: null, beaten: {}, rival: Math.round(strength / foe.share) });
         startBattle(state, foe.id, race);
@@ -208,5 +212,5 @@ for (const packs of [20, 200]) {
       }
     }
   }
-  console.log(`   ${String(packs).padStart(3)} packs: ${passives.map((id) => `${id ?? 'none'} ${percent(wins[id], players * real.length * races.length)}`).join(', ')}`);
+  console.log(`   ${String(packs).padStart(3)} packs: ${Object.entries(wins).map(([id, n]) => `${id} ${percent(n, players * real.length * races.length)}`).join(', ')}`);
 }

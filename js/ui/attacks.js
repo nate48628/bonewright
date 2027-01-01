@@ -1,6 +1,6 @@
 // What attacks look like. Each way to attack moves the ability's own card picture and adds
 // small drawings from art/fx/. An effect shows on whoever has it, when it starts and every
-// time it hurts or heals. The figures themselves move in body.js.
+// time it hurts or heals. The figures themselves move in body.js, and companions in companion.js.
 import { ATTACKS, WAYS } from '../../data/attacks.js';
 import { cardOf } from '../core/copies.js';
 import { artUrl, el, rarityOf } from './card.js';
@@ -32,7 +32,8 @@ const some = (list) => (quality.lite ? list.slice(0, 2) : list);
 
 /**
  * Everything one attack shows. It is laid out as if the attacker stood on the left, and
- * mirrored as a whole for one on the right.
+ * mirrored as a whole for one on the right. Heights are those of the target, as an attacker
+ * is as tall as that, or a companion.
  */
 class Scene {
   constructor(stage, from, to, wait = 0) {
@@ -41,8 +42,9 @@ class Scene {
     const isMirrored = middle(b) < middle(a);
     this.x = isMirrored ? box.width - middle(a) : middle(a);
     this.gap = Math.abs(middle(b) - middle(a));
-    this.y = a.top + a.height / 2 - box.top;
-    this.h = a.height;
+    this.y = b.top + b.height / 2 - box.top;
+    this.h = b.height;
+    this.from = { dx: 0, y: (a.top + a.height / 2 - b.top - b.height / 2) / b.height, h: a.height / b.height };
     this.wait = wait;
     this.node = el('div', 'attack');
     this.node.setAttribute('aria-hidden', 'true');
@@ -113,11 +115,27 @@ class Scene {
 const HAND = { dx: 0.36, y: -0.3 };
 const GRAND = { epic: 1.1, legendary: 1.22 };
 
-/** The path of something thrown between two times: up is how high it flies. */
-const thrown = (from, to, up, { turn = 0, spin = 0, y = 0, small = 0.5 } = {}) => [0, 0.17, 0.34, 0.5, 0.67, 0.84, 1].map((p) => ({
-  t: from + (to - from) * p, x: p, dx: 0.2 * (1 - p), y: -0.18 * (1 - p) + y * p - up * 4 * p * (1 - p), turn: turn + spin * p, size: small + (1 - small) * p, o: p ? 1 : 0,
+/** The path of something thrown between two times: up is how high it flies, and hand where it starts. */
+const thrown = (from, to, up, { turn = 0, spin = 0, y = 0, small = 0.5, hand = { dx: 0.2, y: -0.18 } } = {}) => [0, 0.17, 0.34, 0.5, 0.67, 0.84, 1].map((p) => ({
+  t: from + (to - from) * p, x: p, dx: hand.dx * (1 - p), y: hand.y * (1 - p) + y * p - up * 4 * p * (1 - p), turn: turn + spin * p, size: small + (1 - small) * p, o: p ? 1 : 0,
 }));
 const gone = (t) => ({ t: t + 50, size: 1.2, o: 0 });
+
+/** Jaws that open around the target and snap shut, as wide as this, in figure heights. */
+function jaws(s, hit, width) {
+  const gap = width / 0.8;
+  for (const way of [-1, 1]) s.draw('jaw', width, [
+    { t: hit * 0.5, x: 1, y: way * 0.4 * gap, tall: -way, size: 0.7, o: 0, ease: 'ease-out' },
+    { t: hit * 0.74, y: way * 0.47 * gap, size: 1, o: 1, ease: 'cubic-bezier(.7,0,1,.7)' },
+    { t: hit, y: way * 0.17 * gap }, { t: hit + 120 }, { t: hit + 330, y: way * 0.42 * gap, o: 0 },
+  ]);
+}
+function feathers(s, hit) {
+  for (const [i, dx] of some([-0.2, 0.16, 0]).entries()) s.draw('feather', 0.3, [
+    { t: hit + i * 40, x: 1, dx: dx / 3, y: -0.1, turn: i * 70, size: 0.6, o: 0, ease: 'ease-out' },
+    { t: hit + 130 + i * 40, dx, y: -0.24, turn: i * 70 + 50, size: 1, o: 1 }, { t: hit + 390 + i * 40, dx: dx * 1.5 + 0.06, y: 0.1, turn: i * 70 - 20 }, { t: hit + 620 + i * 40, dx: dx * 1.5 - 0.05, y: 0.34, turn: i * 70 + 60, o: 0 },
+  ]);
+}
 
 // One function for each way in data/attacks.js. hit is when the attack lands.
 const SHOW = {
@@ -200,11 +218,7 @@ const SHOW = {
       { t: hit * 0.92, x: 1, dx: -0.42, y: 0.02, turn: 6, size: 1.1 },
       { t: hit + 130 }, { t: hit + 320, dx: -0.6, turn: 0, o: 0 },
     ], { flip });
-    for (const way of [-1, 1]) s.draw('jaw', 0.8, [
-      { t: hit * 0.5, x: 1, y: way * 0.4, tall: -way, size: 0.7, o: 0, ease: 'ease-out' },
-      { t: hit * 0.74, y: way * 0.47, size: 1, o: 1, ease: 'cubic-bezier(.7,0,1,.7)' },
-      { t: hit, y: way * 0.17 }, { t: hit + 120 }, { t: hit + 330, y: way * 0.42, o: 0 },
-    ]);
+    jaws(s, hit, 0.8);
   },
 
   // Up, down on the target and away.
@@ -215,10 +229,7 @@ const SHOW = {
       { t: hit, x: 1, dx: 0, y: -0.04, turn: 26, size: 1.08 }, { t: hit + 110, dx: 0.24, y: -0.12, turn: -12 }, { t: hit + 330, dx: 0.8, y: -0.9, turn: -32, size: 0.8, o: 0 },
     ], { flip });
     s.burst('star', 0.46, hit);
-    for (const [i, dx] of some([-0.2, 0.16, 0]).entries()) s.draw('feather', 0.3, [
-      { t: hit + i * 40, x: 1, dx: dx / 3, y: -0.1, turn: i * 70, size: 0.6, o: 0, ease: 'ease-out' },
-      { t: hit + 130 + i * 40, dx, y: -0.24, turn: i * 70 + 50, size: 1, o: 1 }, { t: hit + 390 + i * 40, dx: dx * 1.5 + 0.06, y: 0.1, turn: i * 70 - 20 }, { t: hit + 620 + i * 40, dx: dx * 1.5 - 0.05, y: 0.34, turn: i * 70 + 60, o: 0 },
-    ]);
+    feathers(s, hit);
   },
 
   // The light flares up and spits fire.
@@ -299,6 +310,32 @@ const SHOW = {
   },
 };
 
+// What the strike of a companion shows, see data/companions.js. A pounce is the creature
+// itself, so only its mark is drawn here.
+const STRIKES = {
+  pounce(s, { hit, mark }) {
+    if (mark === 'jaw') return jaws(s, hit, 0.42);
+    if (mark !== 'feather') return s.burst(mark, 0.54, hit, { dx: 0.02 });
+    s.burst('star', 0.44, hit);
+    feathers(s, hit);
+  },
+  spit(s, { hit, up, piece, mark }) {
+    const turn = piece === 'flame' ? -90 : 0;
+    s.draw(piece, 0.3, [...thrown(hit * 0.45, hit, up, { turn, spin: turn ? 0 : 200, hand: s.mouth }), gone(hit)]);
+    s.burst(mark, 0.54, hit);
+  },
+  breath(s, { hit, piece, mark }) {
+    for (const i of some([0, 1, 2, 3, 4, 5])) {
+      const from = hit * 0.42 + i * 48, to = hit + i * 48, y = [0, -0.14, 0.13, -0.05, 0.08, 0][i];
+      s.draw(piece, 0.42, [
+        { t: from, ...s.mouth, turn: -90, size: 0.25, o: 0, ease: 'ease-in' }, { t: from + 40, size: 0.5, o: 1, ease: 'ease-in' },
+        { t: to, x: 1, dx: 0, y, size: 1.15 }, { t: to + 90, size: 1.7, o: 0 },
+      ]);
+    }
+    s.burst(mark, 0.6, hit);
+  },
+};
+
 const SHARDS = { left: 'polygon(0 0,54% 0,43% 24%,57% 44%,44% 64%,55% 82%,49% 100%,0 100%)', right: 'polygon(100% 0,54% 0,43% 24%,57% 44%,44% 64%,55% 82%,49% 100%,100% 100%)' };
 // What an effect looks like on its holder, from the moment it works.
 const MARKS = {
@@ -345,6 +382,16 @@ export function attack(stage, from, to, move, look, critical) {
   if (key) Object.assign(scene, { picture: pictureOf(move), rarity: rarityOf(cardOf(key)) });
   if (GRAND[scene.rarity?.id]) scene.glow(look.hit, scene.rarity.color);
   SHOW[look.way](scene, look);
+  scene.end();
+}
+
+/** Shows what comes out of a companion, and what it does to the target after strike.hit milliseconds. */
+export function join(stage, pet, to, { mouth = [50, 50], ...strike }, color) {
+  const scene = new Scene(stage, pet, to), { y, h } = scene.from;
+  // It looks at its target, whichever side it stands on.
+  scene.mouth = { dx: ((50 - mouth[0]) / 100) * h, y: y + ((mouth[1] - 50) / 100) * h };
+  if (color) scene.glow(strike.hit, color);
+  STRIKES[strike.way](scene, strike);
   scene.end();
 }
 

@@ -5,7 +5,7 @@ import { MOST_BOUGHT, PACK_TYPES } from '../../data/odds.js';
 import { RACES, STRONG, WEAK } from '../../data/races.js';
 import { baseOf, cardOf, keyFor, raceOf } from './copies.js';
 import { nothingWorn } from './items.js';
-import { RARITY_ORDER, rollPack } from './packs.js';
+import { isGodPack, RARITY_ORDER, rollPack } from './packs.js';
 
 export const SAVE_VERSION = 3;
 
@@ -26,8 +26,9 @@ export function newGame(race = 'knight') {
     cards, // copy (see copies.js): level, 1 to 5
     found: Object.keys(cards).map(baseOf), // ids of every card ever owned, even if sold
     loadout,
+    companion: null, // the creature that fights along
     passive: null, // the permanent passive in use, a Mythic card
-    legends: [], // every Legendary and Mythic ever pulled: { id (a copy), pack, date, type (of the pack) }
+    legends: [], // every Legendary and Mythic ever pulled: { id (a copy), pack, date, type (of the pack), god (only if it was a god pack) }
     reveal: null, // packs opened together, whose cards are saved but not all shown yet
     battle: null, // a fight in progress, see battle.js
     wins: {}, // opponent id: times beaten
@@ -69,10 +70,10 @@ export const passiveAt = ({ passive: [type, amount] }, level, matched = false) =
 
 /** Whether a copy is attuned to the player's race, and so gets the bonus. */
 export const isMatched = (state, key) => raceOf(key) === state.race;
-/** The stats a body part gives this player. */
+/** The stats a body part or a companion gives this player. */
 export const partStats = (state, key) => statsAt(cardOf(key), state.cards[key] ?? 1, isMatched(state, key));
 
-/** Adds up the stats of several body parts, on top of the health everyone has. */
+/** Adds up the stats of several cards, on top of the health everyone has. */
 export function totalStats(all) {
   const total = { health: BASE_HEALTH, attack: 0, defense: 0, speed: 0 };
   for (const stats of all) for (const [k, v] of Object.entries(stats)) total[k] = tidy(total[k] + v);
@@ -134,10 +135,10 @@ export function openPack(state, type = 'standard', { roll = rollPack, now = new 
   state.packs[type] = Math.max(0, state.packs[type] - count);
   const first = state.opened + 1, found = state.found.length, results = [];
   for (let i = 0; i < count; i++) {
-    const pack = ++state.opened;
-    for (const id of roll(type)) {
+    const pack = ++state.opened, ids = roll(type), god = isGodPack(ids) && { god: true };
+    for (const id of ids) {
       results.push({ ...addCard(state, id), pack });
-      if (RECORDED.includes(cardOf(id).rarity)) state.legends.push({ id, pack, date: now.toISOString(), type });
+      if (RECORDED.includes(cardOf(id).rarity)) state.legends.push({ id, pack, date: now.toISOString(), type, ...god });
     }
   }
   // Shown lowest rarity first, over all the packs together. The sort is stable, so
@@ -151,13 +152,16 @@ export function openPack(state, type = 'standard', { roll = rollPack, now = new 
 }
 
 // ---------- equipping ----------
+/** Kinds of card with one space of their own, which the state keeps under the same name. */
+export const OWN_SPACE = ['companion', 'passive'];
+
 /**
  * Where a card is in use, and which copy. Two copies of one card can never be
  * equipped together, so this finds a copy for another race too.
  */
 export function findEquipped(state, id) {
   const same = (key) => key !== null && baseOf(key) === baseOf(id);
-  if (same(state.passive)) return { slot: 'passive', index: 0, key: state.passive };
+  for (const slot of OWN_SPACE) if (same(state[slot])) return { slot, index: 0, key: state[slot] };
   for (const slot of SLOTS) {
     const { part, abilities } = state.loadout[slot];
     if (same(part)) return { slot, index: -1, key: part };
@@ -199,7 +203,7 @@ export function abilityWorth(state, id) {
 export function equipTarget(state, id) {
   const card = cardOf(id);
   if (card.kind === 'part') return { slot: card.slot, index: -1, replaces: state.loadout[card.slot].part };
-  if (card.kind === 'passive') return { slot: 'passive', index: 0, replaces: state.passive };
+  if (OWN_SPACE.includes(card.kind)) return { slot: card.kind, index: 0, replaces: state[card.kind] };
   const other = findEquipped(state, id);
   if (other) return { slot: other.slot, index: other.index, replaces: other.key };
   const places = card.slots.flatMap((slot) => state.loadout[slot].abilities.map((replaces, index) => ({ slot, index, replaces })));
@@ -217,10 +221,9 @@ export function equip(state, id, target) {
   const from = findEquipped(state, id);
   if (!state.cards[id] || (from?.key === id && !target)) return false;
   const { slot, index } = target ?? equipTarget(state, id);
-  if ((card.kind === 'passive') !== (slot === 'passive')) return false;
-  if (card.kind === 'passive') {
-    if (from?.key === id) return false;
-    state.passive = id;
+  if (OWN_SPACE.includes(card.kind) || OWN_SPACE.includes(slot)) {
+    if (card.kind !== slot || from?.key === id) return false;
+    state[slot] = id;
     return true;
   }
   if (card.kind === 'part') {
@@ -242,11 +245,11 @@ export function swapsBack(state, id, { slot, index }) {
   return from && old && cardOf(old).slots.includes(from.slot) ? old : null;
 }
 
-/** Empties an ability space or the passive's. Body parts can only be swapped. */
+/** Empties the space of an ability, the companion or the passive. Body parts can only be swapped. */
 export function unequip(state, slot, index) {
-  if (slot === 'passive') {
-    if (!state.passive) return false;
-    state.passive = null;
+  if (OWN_SPACE.includes(slot)) {
+    if (!state[slot]) return false;
+    state[slot] = null;
     return true;
   }
   if (!state.loadout[slot].abilities[index]) return false;

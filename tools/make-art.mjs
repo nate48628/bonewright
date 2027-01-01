@@ -7,6 +7,8 @@
 //   node tools/make-art.mjs [card-id ...]      (needs Playwright with Chromium)
 //   node tools/make-art.mjs --body             the limbs of the player's character,
 //                                              cut out from the same drawings
+//   node tools/make-art.mjs --pets             the companions as they stand next to it,
+//                                              each moving part by itself
 import { mkdirSync, writeFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -14,14 +16,15 @@ import { INK, reseed, between, finePaper, paper, pen, form, scratch, blob, spira
 import { makerArm, oneArm, SUBJECTS, SCENES, TALL } from './art-more.mjs';
 import { SCENES as FINE_SCENES } from './art-scenes.mjs';
 import { BEHIND, FRONT } from './art-finery.mjs';
+import { petOnCard, PETS } from './art-pets.mjs';
 import { defs } from './ornament.mjs';
 import { SHINE, shine } from './shine.mjs';
-import { writeList } from './art-list.mjs';
+import { writeVersion } from './offline.mjs';
 import { CARDS } from '../data/cards.js';
 
 const OUT = fileURLToPath(new URL('../art/', import.meta.url));
-const body = process.argv.includes('--body');
-const only = process.argv.slice(2).filter((a) => a !== '--body');
+const body = process.argv.includes('--body'), pets = process.argv.includes('--pets');
+const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const seedOf = (id) => [...id].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7);
 const rarityOf = Object.fromEntries(CARDS.map((c) => [c.id, c.rarity]));
 const pictures = [];
@@ -30,7 +33,7 @@ const FIT = { 'jester-of-ruin': [12.5, 12.5, 0.95], 'last-sunfall': [0, 25, 1], 
 /** Rarer cards have fine details over the drawing, and light or more details behind it. */
 function subjectOf(id, h, draw) {
   const drawing = draw(), front = FRONT[id]?.() ?? '';
-  pictures.push({ name: id, h, front: drawing + front, behind: BEHIND[id]?.() ?? '', light: SHINE[rarityOf[id]], isFine: id in FRONT });
+  pictures.push({ name: id, h, front: drawing + front, behind: BEHIND[id]?.() ?? '', light: SHINE[rarityOf[id]], isFine: id in FRONT || id in PETS });
 }
 const scene = (name, h, svg, isFine = false) => pictures.push({ name, h, front: svg, behind: '', isScene: true, isFine });
 /** The cards drawn here. Without a background, theirs is in art-scenes.mjs. */
@@ -181,6 +184,11 @@ for (const [id, draw] of Object.entries(SUBJECTS)) {
   reseed(seedOf(id));
   subjectOf(id, TALL.has(id) ? 700 : 500, draw);
 }
+for (const id of Object.keys(PETS)) {
+  if (only.length && !only.includes(id)) continue;
+  reseed(seedOf(id) + 1);
+  subjectOf(id, rarityOf[id] === 'legendary' ? 700 : 500, () => petOnCard(id, rarityOf[id]));
+}
 for (const [scenes, isFine] of [[SCENES, false], [FINE_SCENES, true]]) for (const [id, [h, draw]] of Object.entries(scenes)) {
   if (only.length && !only.includes(id)) continue;
   reseed(seedOf(id));
@@ -265,12 +273,37 @@ async function limb({ id, slot, art }) {
   }, [svg, light]);
   writeFileSync(`${OUT}body/${id}.webp`, Buffer.from(data, 'base64'));
 }
-if (body) {
+// One part of a companion, in its place in the square they all share, with a little room
+// around it, so nothing is cut off where a tail or a flame reaches further.
+async function petPart(id, name, draw, finery) {
+  const svg = svgOf(draw() + finery(), '-10 -10 520 520', 520, 520, true);
+  const data = await page.evaluate(async ([svg, light]) => {
+    const img = new Image();
+    img.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    await img.decode();
+    const all = Object.assign(document.createElement('canvas'), { width: 520, height: 520 }), g = all.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0);
+    window.shine(g, 520, 520, 1, light, false);
+    const c = Object.assign(document.createElement('canvas'), { width: 354, height: 354 }), s = c.getContext('2d');
+    s.imageSmoothingQuality = 'high';
+    s.drawImage(all, 0, 0, 354, 354);
+    return c.toDataURL('image/webp', 0.82).split(',')[1];
+  }, [svg, SHINE[rarityOf[id]]]);
+  writeFileSync(`${OUT}pet/${id}-${name}.webp`, Buffer.from(data, 'base64'));
+}
+if (pets) {
+  mkdirSync(OUT + 'pet', { recursive: true });
+  for (const [id, parts] of Object.entries(PETS)) {
+    if (only.length && !only.includes(id)) continue;
+    reseed(seedOf(id) + 1);
+    for (const part of parts) await petPart(id, ...part);
+  }
+} else if (body) {
   mkdirSync(OUT + 'body', { recursive: true });
   for (const card of CARDS) if (card.kind === 'part' && (!only.length || only.includes(card.id))) await limb(card);
 } else for (const picture of pictures) await bake(picture);
 await browser.close();
-writeList();
+writeVersion();
 const missing = CARDS.filter((c) => !readdirSync(OUT).includes(`${c.id}.webp`)).map((c) => c.id);
 if (missing.length) console.log('no picture yet for:', missing.join(', '));
 console.log(`Pictures written to ${OUT}${body ? 'body/' : ''}`);

@@ -32,17 +32,17 @@ const newSeed = (random = secureRandom) => Array.from({ length: 16 }, () => Math
 
 /** Only what the other phone needs: a name, a race and the equipped cards. */
 export function packPlayer(state, name) {
-  const { race, loadout, passive } = state;
-  const keys = [passive, ...SLOTS.flatMap((slot) => [loadout[slot].part, ...loadout[slot].abilities])].filter(Boolean);
-  return JSON.stringify({ name: tidyName(name), race, loadout, passive, cards: Object.fromEntries(keys.map((key) => [key, state.cards[key]])), cheer: state.wearing.celebration, seed: newSeed() });
+  const { race, loadout, companion, passive } = state;
+  const keys = [companion, passive, ...SLOTS.flatMap((slot) => [loadout[slot].part, ...loadout[slot].abilities])].filter(Boolean);
+  return JSON.stringify({ name: tidyName(name), race, loadout, companion, passive, cards: Object.fromEntries(keys.map((key) => [key, state.cards[key]])), cheer: state.wearing.celebration, seed: newSeed() });
 }
 
 /** What another phone sent is checked as strictly as a save. Throws if it is not valid. */
 export function readPlayer(text) {
   const data = JSON.parse(text);
-  const { race, loadout, passive, cards } = checkSave({ ...newGame(), race: data.race, loadout: data.loadout, passive: data.passive, cards: data.cards });
+  const { race, loadout, companion, passive, cards } = checkSave({ ...newGame(), race: data.race, loadout: data.loadout, companion: data.companion, passive: data.passive, cards: data.cards });
   if (!race || !/^[0-9a-f]{16}$/.test(data.seed)) throw new Error('This player is damaged.');
-  const player = { name: tidyName(data.name), race, loadout, passive, cards, seed: data.seed, cheer: Object.hasOwn(CELEBRATIONS, data.cheer ?? '') ? data.cheer : null };
+  const player = { name: tidyName(data.name), race, loadout, companion, passive, cards, seed: data.seed, cheer: Object.hasOwn(CELEBRATIONS, data.cheer ?? '') ? data.cheer : null };
   return { ...player, strength: strengthOf(yourFighter(player)) };
 }
 

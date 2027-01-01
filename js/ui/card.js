@@ -1,6 +1,6 @@
 import { RARITIES, SLOT_NAMES } from '../../data/theme.js';
 import { ATTUNED, CRIT_CHANCE, PART_MULTIPLIER } from '../../data/balance.js';
-import { effectText, PASSIVES, passiveText } from '../../data/effects.js';
+import { effectText, PASSIVES, passiveText, roundsText } from '../../data/effects.js';
 import { RACES } from '../../data/races.js';
 import { raceOf } from '../core/copies.js';
 import { isMatched, passiveAt, powerAt, statsAt } from '../core/game.js';
@@ -61,7 +61,7 @@ export const critOdds = (card) => `${Number((CRIT_CHANCE[card.rarity] * 100).toF
 export const slotList = (card) => card.slots.map((s) => SLOT_NAMES[s].toLowerCase()).join(' or ');
 
 export function describe(card) {
-  return card.kind === 'part' ? `${SLOT_NAMES[card.slot]} part` : card.kind === 'passive' ? 'Permanent passive' : 'Ability';
+  return card.kind === 'part' ? `${SLOT_NAMES[card.slot]} part` : { passive: 'Permanent passive', companion: 'Companion' }[card.kind] ?? 'Ability';
 }
 
 function numbers(card, level, matched) {
@@ -69,6 +69,7 @@ function numbers(card, level, matched) {
   const [type, amount] = card.passive ? passiveAt(card, level, matched) : [];
   const pairs = type ? PASSIVES[type].numbers(amount) : card.kind === 'part'
     ? [['Health', stats.health], ['Attack', stats.attack], ['Defense', stats.defense], ['Speed', stats.speed]]
+    : card.kind === 'companion' ? [['Power', powerAt(card, level, matched)], ['Rounds', roundsText(card.every)], ['Health', `+${stats.health}`]]
     : [['Power', powerAt(card, level, matched)], ['Cooldown', card.cooldown ? `${card.cooldown} ${card.cooldown === 1 ? 'turn' : 'turns'}` : 'None']];
   const list = el('dl', 'card__numbers');
   for (const [label, value] of pairs) list.append(el('div', '', el('dt', '', label), el('dd', '', String(value))));
@@ -84,7 +85,7 @@ function rules(card, level, race, matched) {
   const note = race ? raceNote(race, matched) : null;
   if (card.kind === 'passive') return [el('p', '', passiveText(passiveAt(card, level, matched))), el('p', 'card__fits', 'Always on. ', note)];
   if (card.kind === 'part') return [el('p', '', `Abilities deal ×${PART_MULTIPLIER[card.rarity]}, critical chance ${critOdds(card)}.`), note && el('p', 'card__fits', note)];
-  return [card.effect ? el('p', '', effectText(card.effect)) : null, el('p', 'card__fits', `Fits ${slotList(card)}. `, note)];
+  return [card.effect ? el('p', '', effectText(card.effect)) : null, el('p', 'card__fits', card.kind === 'companion' ? 'Strikes by itself. ' : `Fits ${slotList(card)}. `, note)];
 }
 
 // Frame shapes are painted over the picture instead of clipping it, because a

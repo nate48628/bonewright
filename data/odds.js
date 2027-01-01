@@ -1,6 +1,12 @@
 // The only odds in the game. Every pack reads this file, and so does the odds
-// page players see. The odds of a pack must add up to 1.
+// page players see. All odds are per card, except that of a god pack, and those of a
+// pack must add up to 1.
 const STANDARD = { common: 0.6499, uncommon: 0.25, rare: 0.085, epic: 0.014, legendary: 0.001, mythic: 0.0001 };
+
+// Any pack can turn out to be a god pack, whatever its type and whoever opens it. chance is
+// for each pack. So many of its cards are always Legendary, and the others have these odds
+// instead of those of the pack.
+export const GOD_PACK = { chance: 1 / 500, legendaries: 2, odds: { epic: 0.65, legendary: 0.3, mythic: 0.05 } };
 
 // The most that can be bought at once: every card is saved, and shown one by one.
 export const MOST_BOUGHT = 100;

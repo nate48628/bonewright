@@ -4,7 +4,7 @@ import { PASSIVES } from '../../data/effects.js';
 import { PLACE_NAMES, SLOT_NAMES } from '../../data/theme.js';
 import { RACES } from '../../data/races.js';
 import { cardOf, raceOf } from '../core/copies.js';
-import { abilityPowerIn, equip, equipTarget, findEquipped, isMatched, partStats, passiveAt, swapsBack } from '../core/game.js';
+import { abilityPowerIn, equip, equipTarget, findEquipped, isMatched, OWN_SPACE, partStats, passiveAt, powerAt, swapsBack } from '../core/game.js';
 import { yourStrength } from '../core/strength.js';
 import { critOdds, el } from './card.js';
 
@@ -26,16 +26,32 @@ function compareStrength(state, id, target, ...first) {
   return el('p', 'compare__title', ...first, 'Strength ', el('span', way(before, after), `${before} → ${after}`, mark(before, after)));
 }
 
-function comparePassives(state, id) {
-  const old = state.passive;
-  const amount = (key, type) => {
-    const [kind, n] = key ? passiveAt(cardOf(key), state.cards[key], isMatched(state, key)) : [];
-    return kind === type ? n : 0;
-  };
-  const rows = Object.entries(PASSIVES).filter(([type]) => amount(old, type) || amount(id, type)).map(([type, { compare }]) => change(compare, amount(old, type), amount(id, type), '', '%'));
-  const title = !old ? 'Goes in your passive space' : cardOf(old) === cardOf(id) ? `Replaces the ${RACES[raceOf(old)].name} copy` : `Replaces ${cardOf(old).name}`;
-  const target = { slot: 'passive', index: 0, replaces: old };
-  return { equipped: false, target, node: el('div', 'compare', el('p', 'compare__title', title), el('dl', 'changes', ...rows), compareStrength(state, id, target)) };
+/** A number where less is better. */
+function lessIsBetter(row, before, after) {
+  if (before !== after) row.className = `change ${after < before ? 'is-better' : 'is-worse'}`;
+  return row;
+}
+
+// What changes for each kind of card that has a space of its own.
+const OWN_ROWS = {
+  passive(state, old, id) {
+    const amount = (key, type) => {
+      const [kind, n] = key ? passiveAt(cardOf(key), state.cards[key], isMatched(state, key)) : [];
+      return kind === type ? n : 0;
+    };
+    return Object.entries(PASSIVES).filter(([type]) => amount(old, type) || amount(id, type)).map(([type, { compare }]) => change(compare, amount(old, type), amount(id, type), '', '%'));
+  },
+  companion(state, old, id) {
+    const power = (key) => (key ? powerAt(cardOf(key), state.cards[key], isMatched(state, key)) : 0), health = (key) => (key ? partStats(state, key).health : 0);
+    const [before, after] = [old ?? id, id].map((key) => cardOf(key).every);
+    return [change('Power', power(old), power(id)), lessIsBetter(change('Rounds apart', before, after), before, after), change('Health', health(old), health(id), '+')];
+  },
+};
+function compareOwn(state, id) {
+  const { kind } = cardOf(id), old = state[kind];
+  const title = !old ? `Goes in your ${kind} space` : cardOf(old) === cardOf(id) ? `Replaces the ${RACES[raceOf(old)].name} copy` : `Replaces ${cardOf(old).name}`;
+  const target = { slot: kind, index: 0, replaces: old };
+  return { equipped: false, target, node: el('div', 'compare', el('p', 'compare__title', title), el('dl', 'changes', ...OWN_ROWS[kind](state, old, id)), compareStrength(state, id, target)) };
 }
 
 /** Without a target, this is about the place "Equip now" would choose. */
@@ -44,7 +60,7 @@ export function comparison(state, id, chosen) {
   const place = findEquipped(state, id);
   const now = place?.key === id ? place : null;
   if (now && !chosen) return { equipped: true, node: el('p', 'compare__title', `Equipped: ${PLACE_NAMES[now.slot].toLowerCase()}`) };
-  if (card.kind === 'passive') return comparePassives(state, id);
+  if (OWN_SPACE.includes(card.kind)) return compareOwn(state, id);
   const target = chosen ?? equipTarget(state, id);
   const old = target.replaces ? cardOf(target.replaces) : null;
   const list = el('dl', 'changes');
@@ -56,12 +72,7 @@ export function comparison(state, id, chosen) {
     if (old.rarity !== card.rarity) crit.push(`Critical ${critOdds(old)} → ${critOdds(card)} · `);
   } else {
     list.append(change('Power', old ? abilityPowerIn(state, target.replaces, target.slot) : 0, abilityPowerIn(state, id, target.slot)));
-    if (old) list.append(change('Cooldown', old.cooldown, card.cooldown));
-    // A longer cooldown is the worse direction.
-    const cooldown = list.children[1];
-    if (cooldown && old.cooldown !== card.cooldown) {
-      cooldown.className = `change ${card.cooldown < old.cooldown ? 'is-better' : 'is-worse'}`;
-    }
+    if (old) list.append(lessIsBetter(change('Cooldown', old.cooldown, card.cooldown), old.cooldown, card.cooldown));
   }
   const where = SLOT_NAMES[target.slot].toLowerCase();
   const other = place && !now ? `the ${RACES[raceOf(place.key)].name} copy` : null;

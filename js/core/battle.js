@@ -59,6 +59,15 @@ function faster(battle, all) {
   return lead > 0 || (lead === 0 && battle.ties !== 'foe') ? 'you' : 'foe';
 }
 
+/** Whether this side's companion strikes after its turn in this round. */
+export const companionActs = ({ round }, { companion }) => Boolean(companion) && round % companion.every === 0;
+
+/** In how many rounds it strikes: 0 is with this side's next turn. */
+export function companionWaits({ round, second, turn }, { companion }, side) {
+  const next = second && turn !== side ? round + 1 : round; // it has already had its turn in this round
+  return (companion.every - (next % companion.every)) % companion.every;
+}
+
 /** What changes in a fight, as it is before the first turn. */
 export function begin(battle, all) {
   Object.assign(battle, { round: 1, turn: 'you', second: false, hp: {}, wait: {}, effects: { you: [], foe: [] }, result: null });
@@ -98,12 +107,13 @@ export function takeTurn(battle, all, index, random) {
   const side = battle.turn, to = otherSide(side), move = all[side].moves[index];
   if (!move || battle.wait[side][index] > 0) return false;
   const events = [];
-  const critical = random() < move.crit, full = damageOf(battle, all, side, move);
-  const damage = Math.min(battle.hp[to], critical ? critOf(full) : full);
-  battle.hp[to] -= damage;
-  events.push({ type: 'hit', side, to, index, amount: damage, critical });
-  if (move.effect) {
-    const [type, amount, turns] = effectOf(move, damage);
+  /** Takes the damage of a hit, and does what its effect says. */
+  const land = (by, full, event) => {
+    const damage = Math.min(battle.hp[to], full);
+    battle.hp[to] -= damage;
+    events.push({ ...event, side, to, amount: damage });
+    if (!by.effect) return;
+    const [type, amount, turns] = effectOf(by, damage);
     if (type === 'heal') {
       const healed = Math.min(all[side].maxHp - battle.hp[side], amount);
       battle.hp[side] += healed;
@@ -113,7 +123,12 @@ export function takeTurn(battle, all, index, random) {
       addEffect(battle, holder, [type, amount, turns]);
       events.push({ type: 'effect', to: holder, effect: type, amount });
     }
-  }
+  };
+  const critical = random() < move.crit, full = damageOf(battle, all, side, move);
+  land(move, critical ? critOf(full) : full, { type: 'hit', index, critical });
+  // The companion joins in. It is never critical, so nothing about it is left to chance.
+  const { companion } = all[side];
+  if (battle.hp[to] > 0 && companionActs(battle, all[side])) land(companion, damageOf(battle, all, side, companion), { type: 'companion' });
   if (battle.hp[to] > 0) {
     // Damage over time lands at the end of its holder's turn.
     for (const e of battle.effects[side]) {
@@ -191,6 +206,8 @@ export function chooseMove(battle, all, side = 'foe') {
   /** The biggest hit a side could make now, also with other effects than there are. */
   const biggest = (who, effects = battle.effects) => Math.max(...all[who].moves.map((m, i) => (battle.wait[who][i] ? 0 : damageOf({ effects }, all, who, m))));
   const mine = biggest(side), theirs = biggest(to);
+  // What the companion adds this turn, whichever move it is.
+  const helped = companionActs(battle, all[side]) ? damageOf(battle, all, side, all[side].companion) : 0;
   const worthOf = ([type, amount, turns], left) => {
     if (type === 'heal') return Math.min(all[side].maxHp - battle.hp[side], amount);
     const holder = type === 'guard' ? side : to, old = battle.effects[holder].find((e) => e.type === type);
@@ -208,7 +225,7 @@ export function chooseMove(battle, all, side = 'foe') {
   let pick = -1, top = -Infinity;
   all[side].moves.forEach((move, i) => {
     if (battle.wait[side][i]) return;
-    const damage = damageOf(battle, all, side, move), left = battle.hp[to] - damage;
+    const damage = damageOf(battle, all, side, move), left = battle.hp[to] - damage - helped;
     // A long cooldown is a small cost, which settles close calls.
     const worth = (left <= 0 ? 10_000 : damage + (move.effect ? worthOf(effectOf(move, damage), left) : 0)) - move.cooldown * 0.5;
     if (worth > top) [pick, top] = [i, worth];

@@ -2,9 +2,10 @@
 import { CRIT_CHANCE, CRIT_DAMAGE } from '../../data/balance.js';
 import { GAME, RARITIES } from '../../data/theme.js';
 import { RACES } from '../../data/races.js';
-import { PACK_TYPES } from '../../data/odds.js';
+import { CARDS } from '../../data/cards.js';
+import { GOD_PACK, PACK_TYPES } from '../../data/odds.js';
 import { OPPONENTS } from '../../data/opponents.js';
-import { oddsFor } from '../core/packs.js';
+import { GOD_PACK_ONE_IN, kindOdds, oddsFor } from '../core/packs.js';
 import { newGame } from '../core/game.js';
 import { exportSave, importSave } from '../core/save.js';
 import { playMusic } from '../audio.js';
@@ -24,23 +25,31 @@ function atLeastOne(odds, size) {
   return chance > 0.9999 ? 'over 99.99%' : percent(Number(chance.toFixed(4)));
 }
 
+const oddsRow = (r, ...cells) => {
+  const row = el('tr', '', el('th', '', rarityIcon(r), r.name), ...cells.map((c) => el('td', '', c)));
+  row.style.setProperty('--rarity', r.color);
+  return row;
+};
+
 export function openOdds() {
   const tables = Object.entries(PACK_TYPES).map(([type, { name, size, price }]) => {
     const odds = oddsFor(type);
-    const rows = RARITIES.filter((r) => odds[r.id] > 0).map((r) => {
-      const row = el('tr', '', el('th', '', rarityIcon(r), r.name), el('td', '', percent(odds[r.id])), el('td', '', atLeastOne(odds[r.id], size)));
-      row.style.setProperty('--rarity', r.color);
-      return row;
-    });
+    const rows = RARITIES.filter((r) => odds[r.id] > 0).map((r) => oddsRow(r, percent(odds[r.id]), atLeastOne(odds[r.id], size)));
     return el('section', 'odds', el('h2', '', name), el('p', '', `${size} cards. ${price} shards${OPPONENTS.some((o) => o.reward.packs[type]) ? ', or won in battle' : ''}${type === 'gilded' ? ' and by finishing card sets' : ''}.${odds.common ? '' : ' Every card is Uncommon or better.'}`), el('table', '', el('thead', '', el('tr', '', el('th', '', 'Rarity'), el('td', '', 'Each card'), el('td', '', 'At least 1 in a pack'))), el('tbody', '', ...rows)));
   });
+  const { legendaries, odds: godOdds } = GOD_PACK, types = Object.values(PACK_TYPES);
+  const mythics = types.map(({ name, size }) => `${atLeastOne(godOdds.mythic, size - legendaries)} of ${name}s`).join(' and ');
+  const gods = el('section', 'odds', el('h2', '', 'God pack'),
+    el('p', '', `Every pack, bought or won, is a god pack with a chance of ${GOD_PACK_ONE_IN} (${percent(GOD_PACK.chance)}). In one, ${legendaries} cards are always Legendary, and each of the others is rolled with these odds, so all are Epic or better.`),
+    el('table', '', el('tbody', '', ...RARITIES.filter((r) => godOdds[r.id]).map((r) => oddsRow(r, percent(godOdds[r.id]))))),
+    el('p', '', `That puts at least one Mythic in ${mythics} that are god packs.`));
+  const friends = CARDS.filter((c) => c.kind === 'companion');
+  const companions = el('section', 'odds', el('h2', '', 'Companions'),
+    el('p', '', `Companions are among the cards above, as likely as any other card of their rarity. That makes a card one with a chance of ${types.map(({ name }, i) => `${percent(Number(kindOdds(Object.keys(PACK_TYPES)[i], 'companion').toFixed(4)))} in a ${name}`).join(' and ')}.`),
+    el('table', '', el('tbody', '', ...RARITIES.filter((r) => friends.some((c) => c.rarity === r.id)).map((r) => oddsRow(r, `${friends.filter((c) => c.rarity === r.id).length} of ${CARDS.filter((c) => c.rarity === r.id).length} cards`)))));
   const criticals = el('section', 'odds', el('h2', '', 'Critical hits'), el('p', '', `Each hit has this chance to deal ×${CRIT_DAMAGE} damage, set by the rarity of the body part it comes from. A basic attack uses your arms. Opponents follow the same rule.`),
-    el('table', '', el('tbody', '', ...RARITIES.filter((r) => CRIT_CHANCE[r.id]).map((r) => {
-      const row = el('tr', '', el('th', '', rarityIcon(r), r.name), el('td', '', percent(CRIT_CHANCE[r.id])));
-      row.style.setProperty('--rarity', r.color);
-      return row;
-    }))));
-  openPanel('Odds', el('div', 'panel__scroll', el('p', '', `Every card is its own random roll. Past packs, your collection and time played change nothing, and nothing is promised beyond what is listed here. Within a rarity, every card is equally likely. Each card is then attuned to one of the ${Object.keys(RACES).length} races at random, each with the same chance (${percent(1 / Object.keys(RACES).length)}), whatever your own race is.`), ...tables, criticals));
+    el('table', '', el('tbody', '', ...RARITIES.filter((r) => CRIT_CHANCE[r.id]).map((r) => oddsRow(r, percent(CRIT_CHANCE[r.id]))))));
+  openPanel('Odds', el('div', 'panel__scroll', el('p', '', `One roll decides whether a pack is a god pack. In every other pack, each card is its own random roll with the odds below. Past packs, your collection and time played change nothing, and nothing is promised beyond what is listed here. Within a rarity, every card is equally likely. Each card is then attuned to one of the ${Object.keys(RACES).length} races at random, each with the same chance (${percent(1 / Object.keys(RACES).length)}), whatever your own race is.`), ...tables, gods, companions, criticals));
 }
 
 const TILT_HELP = {

@@ -118,6 +118,8 @@ export function checkSave(data) {
     }
     loadout[slot] = { part, abilities: [...abilities] };
   }
+  const companion = data.companion ?? null; // new in version 0.15.0
+  need(companion === null || (isCard(companion, 'companion') && cards[companion]), 'The companion space is damaged.');
   const passive = data.passive ?? null;
   need(passive === null || (isCard(passive, 'passive') && cards[passive]), 'The Mythic space is damaged.');
   need(Array.isArray(data.legends), 'The Legendary record is damaged.');
@@ -126,7 +128,7 @@ export function checkSave(data) {
     // Before version 0.5.3 the type was not recorded. It is only known for a pack
     // that is still being opened.
     const type = l.type ?? (data.reveal?.pack === l.pack ? data.reveal.type : undefined);
-    return { id: l.id, pack: l.pack, date: l.date, ...(Object.hasOwn(PACK_TYPES, type) ? { type } : {}) };
+    return { id: l.id, pack: l.pack, date: l.date, ...(Object.hasOwn(PACK_TYPES, type) ? { type } : {}), ...(l.god === true ? { god: true } : {}) };
   });
   for (const l of legends) known.add(baseOf(l.id));
   const found = [...known].filter((id) => CARD_BY_ID.has(id));
@@ -155,7 +157,7 @@ export function checkSave(data) {
   const items = ITEMS.map((i) => i.id).filter((id) => Array.isArray(data.items) && data.items.includes(id));
   const wearing = nothingWorn();
   for (const { id, kind } of ITEMS) if (items.includes(id) && data.wearing?.[kind] === id) wearing[kind] = id;
-  const state = { version: SAVE_VERSION, shards: data.shards, packs, opened: data.opened, race, cards, found, loadout, passive, legends, reveal, battle: null, wins, level, beaten, rival, sets: [], items, wearing };
+  const state = { version: SAVE_VERSION, shards: data.shards, packs, opened: data.opened, race, cards, found, loadout, companion, passive, legends, reveal, battle: null, wins, level, beaten, rival, sets: [], items, wearing };
   state.sets = ALL_SETS.filter((id) => (Array.isArray(data.sets) ? data.sets.includes(id) : isComplete(state, id)));
   state.battle = checkBattle(data.battle, state);
   // Nothing may be left to do on a level after an update that makes levels shorter.

@@ -6,19 +6,19 @@
 // Pictures are saved under their content, so an update only downloads those that changed.
 
 // Stands for the content of all files in CORE. Written by: node tools/offline.mjs
-const VERSION = 'b9ecba2c715f';
+const VERSION = 'b5a9bd8ee137';
 const SAVED = `bonewright-${VERSION}`, PICTURES = 'bonewright-pictures';
 const ASK_MS = 3000, LOAD_MS = 10000; // how long to wait for the newest sw.js, and for other code
 
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'art/list.json',
   'css/base.css', 'css/cards.css', 'css/app.css',
-  'data/theme.js', 'data/attacks.js', 'data/balance.js', 'data/body.js', 'data/cards.js', 'data/celebrations.js', 'data/effects.js', 'data/items.js', 'data/odds.js', 'data/online.js', 'data/opponents.js', 'data/races.js',
+  'data/theme.js', 'data/attacks.js', 'data/balance.js', 'data/body.js', 'data/cards.js', 'data/celebrations.js', 'data/companions.js', 'data/effects.js', 'data/items.js', 'data/odds.js', 'data/online.js', 'data/opponents.js', 'data/races.js',
   'js/main.js', 'js/music.js', 'js/store.js', 'js/settings.js', 'js/tilt.js', 'js/audio.js', 'js/share.js',
   'js/core/battle.js', 'js/core/best.js', 'js/core/copies.js', 'js/core/fighter.js', 'js/core/items.js', 'js/core/levels.js', 'js/core/game.js', 'js/core/packs.js', 'js/core/save.js', 'js/core/sets.js', 'js/core/strength.js', 'js/core/versus.js',
   'js/online/check.js', 'js/online/line.js', 'js/online/lobby.js', 'js/online/match.js', 'js/online/mqtt.js', 'js/online/nostr.js', 'js/online/room.js', 'js/online/sign.js',
   'js/dev/panel.js', 'js/dev/forced.js',
-  'js/ui/attacks.js', 'js/ui/body.js', 'js/ui/builder.js', 'js/ui/card.js', 'js/ui/celebrate.js', 'js/ui/compare.js', 'js/ui/details.js', 'js/ui/dom.js', 'js/ui/fight.js', 'js/ui/focus-card.js', 'js/ui/foil.js',
+  'js/ui/attacks.js', 'js/ui/body.js', 'js/ui/builder.js', 'js/ui/card.js', 'js/ui/celebrate.js', 'js/ui/companion.js', 'js/ui/compare.js', 'js/ui/details.js', 'js/ui/dom.js', 'js/ui/fight.js', 'js/ui/focus-card.js', 'js/ui/foil.js',
   'js/ui/motion.js', 'js/ui/pack.js', 'js/ui/pile.js', 'js/ui/panels.js', 'js/ui/particles.js', 'js/ui/portrait.js', 'js/ui/prize.js', 'js/ui/progress.js', 'js/ui/quality.js', 'js/ui/race.js', 'js/ui/reveal.js', 'js/ui/sale.js', 'js/ui/screens.js', 'js/ui/servers.js', 'js/ui/sets.js', 'js/ui/shards-shop.js', 'js/ui/versus.js',
   'fonts/grenze-gotisch-latin-600-normal.woff2', 'fonts/grenze-latin-400-normal.woff2', 'fonts/grenze-latin-600-normal.woff2',
   'icons/sabre-180.png', 'icons/sabre-192.png', 'icons/sabre-512.png', 'icons/sabre-maskable-512.png',

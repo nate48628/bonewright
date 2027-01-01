@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { INK, reseed, between, paper, pen, form, blob, spiral, eye, stitches } from './ink.mjs';
-import { writeList } from './art-list.mjs';
+import { writeVersion } from './offline.mjs';
 
 const OUT = fileURLToPath(new URL('../art/fx/', import.meta.url)), SIZE = 320;
 const BONE = '#f3e9d0', DIM = '#c3b393';
@@ -87,5 +87,5 @@ for (const [name, draw] of Object.entries(DRAWINGS)) {
   writeFileSync(`${OUT}${name}.webp`, Buffer.from(data, 'base64'));
 }
 await browser.close();
-writeList();
+writeVersion();
 console.log(`Pictures written to ${OUT}`);

@@ -22,8 +22,8 @@ const orc = (cards = {}) => {
 test('both passives can be pulled attuned to every race', () => {
   const pulled = new Set();
   for (const which of [0, 0.6]) for (const race of [0, 0.2, 0.4, 0.6, 0.8]) {
-    let n = 0; // a roll asks for the rarity, the card and then the race
-    rollPack('standard', () => [0, which, race][n++ % 3]).forEach((key) => pulled.add(key));
+    let n = -1; // after the one for the pack, a roll asks for the rarity, the card and then the race
+    rollPack('standard', () => (n++ < 0 ? 0.5 : [0, which, race][(n - 1) % 3])).forEach((key) => pulled.add(key));
   }
   assert.deepEqual([...pulled].sort(), [HEART, WRATH].flatMap((id) => Object.keys(RACES).map((race) => `${id}@${race}`)).sort());
 });

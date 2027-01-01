@@ -26,7 +26,7 @@ export function openDetails(id, { equipping = true } = {}) {
     const level = game.state.cards[id];
     const { equipped, node } = comparison(game.state, id);
     const pulls = game.state.legends.filter((l) => l.id === id);
-    info.replaceChildren(el('p', 'info__status', level >= MAX_LEVEL ? `Level ${level}, the highest` : `Level ${level} of ${MAX_LEVEL}. Each duplicate adds 5%.`), ...(pulls.length ? [el('p', 'info__pull', pulls.map((l) => `Pack ${l.pack}, ${when(l.date)}`).join('. '))] : []), node);
+    info.replaceChildren(el('p', 'info__status', level >= MAX_LEVEL ? `Level ${level}, the highest` : `Level ${level} of ${MAX_LEVEL}. Each duplicate adds 5%.`), ...(pulls.length ? [el('p', 'info__pull', pulls.map((l) => `${l.god ? 'God pack' : 'Pack'} ${l.pack}, ${when(l.date)}`).join('. '))] : []), node);
     actions.replaceChildren(
       button('Close', () => dialog.close()),
       ...(pulls.length ? [button('Share', () => shareLegend(pulls.at(-1)).catch(() => toast('The picture could not be made.')))] : []),

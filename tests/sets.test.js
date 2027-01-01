@@ -68,15 +68,15 @@ test('selling the last card of a set before it is finished does not count as own
 });
 
 test('finding every card pays as well, whatever race each is for', () => {
-  const s = knight(), missing = CARDS.find((c) => c.rarity === 'mythic').id;
+  const s = knight(), at = CARDS.findIndex((c) => c.rarity === 'mythic'), missing = CARDS[at].id;
   CARDS.forEach((c, i) => {
     if (c.id === missing) return;
     s.cards[keyFor(c.id, races[i % races.length])] = 1;
     if (!s.found.includes(c.id)) s.found.push(c.id);
   });
-  assert.deepEqual([setCount(s, EVERY_CARD), finishSets(s)], [101, []]);
+  assert.deepEqual([setCount(s, EVERY_CARD), finishSets(s)], [CARDS.length - 1, []]);
   s.packs.gilded = 1;
-  assert.deepEqual(openPacks(s, 'gilded', { roll: () => Array(5).fill(`${missing}@orc`) }).sets, [EVERY_CARD]);
+  assert.deepEqual(openPacks(s, 'gilded', { roll: () => Array(5).fill(keyFor(missing, races[at % races.length])) }).sets, [EVERY_CARD]);
   assert.equal(s.packs.gilded, EVERY_CARD_PRIZE);
 });
 

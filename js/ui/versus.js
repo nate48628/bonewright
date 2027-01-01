@@ -63,7 +63,7 @@ export function multiplayerScreen() {
   const { state } = game, { match, error } = lobby;
   const mine = state.race ? yourStrength(state) : 0;
   const top = el('header', 'topbar', el('p', 'topbar__title', 'Multiplayer'), button('Settings', openSettings, 'chip'));
-  const stage = el('div', 'arena', bodyOf(state.loadout, 'Your', state.passive));
+  const stage = el('div', 'arena', bodyOf(state, 'Your'));
   const page = (title, texts, actions, extra = []) => el('section', 'screen versus', top, stage,
     el('div', 'versus__text', el('h1', '', title), ...texts.map((t) => (typeof t === 'string' ? el('p', '', t) : t)), ...(error ? [el('p', 'versus__error', error)] : [])),
     ...extra, el('div', 'actions', ...actions));

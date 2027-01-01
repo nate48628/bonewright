@@ -158,10 +158,27 @@ const SOUNDS = {
     [146.8, 174.6, 220, 293.7, 349.2, 440].forEach((f) => tone(f, { at: 0.08, hold: 5, attack: 0.4, peak: 0.085, type: 'sawtooth' }));
     [587, 698, 880, 1175, 1397, 1760, 2349].forEach((f, i) => bell(f, 0.5 + i * 0.19, 0.16, 3.4));
   },
+  // A god pack: a chord that climbs with quicker and quicker bells, then two great chords.
+  godRise: () => {
+    [73.4, 110, 146.8, 185].forEach((f) => tone(f, { hold: 1.2, attack: 1.1, peak: 0.12, type: 'sawtooth', to: f * 2 }));
+    hiss({ hold: 0.6, attack: 1.7, peak: 0.24, from: 180, to: 8000 });
+    [0, 0.3, 0.56, 0.79, 0.99, 1.17, 1.33, 1.47, 1.6, 1.72, 1.83, 1.93, 2.03, 2.12].forEach((at, i) => bell(294 * 2 ** ([0, 2, 4, 7, 9][i % 5] / 12 + Math.floor(i / 5)), at, 0.07 + i * 0.004, 0.7));
+  },
+  god: () => {
+    tone(65.4, { hold: 0.6, peak: 0.7, to: 52 });
+    [130.8, 164.8, 196, 261.6, 329.6].forEach((f) => tone(f, { hold: 0.5, attack: 0.03, peak: 0.09, type: 'sawtooth' }));
+    [523, 659, 784].forEach((f, i) => bell(f, i * 0.05, 0.16, 0.9));
+    tone(73.4, { at: 0.5, hold: 3.6, peak: 0.8, to: 36 });
+    hiss({ at: 0.5, hold: 1.8, peak: 0.42, from: 8000, to: 200 });
+    [146.8, 185, 220, 293.7, 370, 440].forEach((f) => tone(f, { at: 0.5, hold: 5, attack: 0.12, peak: 0.085, type: 'sawtooth' }));
+    [587, 740, 880, 1175, 1480, 1760, 2349].forEach((f, i) => { bell(f, 0.52 + i * 0.1, 0.15, 3); bell(f, 1.9 + i * 0.13, 0.09, 2.6); });
+  },
   levelUp: () => { [262, 330, 392, 523, 659, 784].forEach((f, i) => bell(f, i * 0.1, 0.16, 2)); [131, 196, 262].forEach((f) => tone(f, { at: 0.55, hold: 2, attack: 0.1, peak: 0.1, type: 'sawtooth' })); },
   equip: () => { hiss({ hold: 0.06, peak: 0.6, from: 1400 }); tone(294, { hold: 0.16, peak: 0.26, type: 'square', to: 220 }); },
   strike: () => { hiss({ hold: 0.14, peak: 0.95, from: 2400, to: 400 }); tone(380, { hold: 0.09, peak: 0.3, to: 120 }); tone(140, { hold: 0.16, peak: 0.45, to: 55 }); },
   hurt: () => { hiss({ hold: 0.18, peak: 0.85, from: 1300, to: 260 }); tone(260, { hold: 0.14, peak: 0.35, to: 90 }); tone(90, { hold: 0.24, peak: 0.6, to: 40 }); },
+  // A companion's strike is lighter.
+  nip: () => { hiss({ hold: 0.1, peak: 0.9, from: 3000, to: 700 }); tone(460, { hold: 0.08, peak: 0.36, to: 170 }); tone(150, { hold: 0.12, peak: 0.42, to: 70 }); },
   // Added to a critical hit: a crack, then a bright ring.
   critical: () => { hiss({ hold: 0.07, peak: 1, from: 6200, to: 1500, q: 0.7 }); tone(70, { hold: 0.42, peak: 0.75, to: 32 }); [784, 1175, 1568].forEach((f, i) => bell(f, 0.03 + i * 0.045, 0.15, 0.9)); },
   // On the way, for how an ability attacks (data/attacks.js). hit is when it lands, in seconds.

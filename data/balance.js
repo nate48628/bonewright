@@ -26,10 +26,10 @@ export const FULL_BATTLE_SHARDS = 5; // for every battle fought to the end, won 
 
 // Game levels. Each takes this many wins over every opponent with every race, and this
 // many different cards found: one number for each level, and the last for all that follow.
-// 92 is every card up to Epic, so no level ever waits for a Legendary or a Mythic.
+// 102 is every card up to Epic, so no level ever waits for a Legendary or a Mythic.
 // After changing these, look at how long whole games take with tools/balance.mjs.
 export const WINS_EACH = 3;
-export const CARDS_NEEDED = [85, 90, 92];
+export const CARDS_NEEDED = [90, 98, 102];
 export const LEVEL_REWARD = 0.2; // how many more shards battles pay on each level
 
 // Card sets: all cards of one rarity, attuned to one race. Owning a whole set pays this

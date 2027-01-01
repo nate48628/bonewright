@@ -2,7 +2,7 @@
 import { RACES } from '../data/races.js';
 import { PACK_TYPES } from '../data/odds.js';
 import { baseOf, cardOf, raceOf } from './core/copies.js';
-import { oneIn } from './core/packs.js';
+import { GOD_PACK_ONE_IN, oneIn } from './core/packs.js';
 import { GAME } from '../data/theme.js';
 import { artUrl, describe, rarityOf } from './ui/card.js';
 
@@ -18,14 +18,18 @@ async function picture(src) {
 export const when = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 
 /** The odds on the picture, or nothing for old pulls whose pack type is unknown. */
-export const oddsText = ({ id, type }) => (type ? `${oneIn(type, cardOf(id).rarity)} per card, ${PACK_TYPES[type].name}` : '');
+export function oddsText({ id, type, god }) {
+  if (god) return `From a god pack, ${GOD_PACK_ONE_IN}`;
+  return type ? `${oneIn(type, cardOf(id).rarity)} per card, ${PACK_TYPES[type].name}` : '';
+}
 
 const LOOKS = {
   legendary: { glow: '232,134,28', shade: '24,8,3', edge: '#ffd873', name: '#ffe9ae' },
   mythic: { glow: '190,20,34', shade: '14,3,6', frame: 'frame-mythic', name: '#fff0d8' },
 };
 
-async function draw({ id, pack, date, type }) {
+async function draw(pull) {
+  const { id, pack, date } = pull;
   const card = cardOf(id), rarity = rarityOf(card), look = LOOKS[rarity.id];
   const [scene, subject, frame] = await Promise.all([picture(artUrl(card.art.background)), picture(artUrl(card.art.subject)), look.frame && picture(artUrl(look.frame)), document.fonts.load('600 90px "Grenze Gotisch"'), document.fonts.load('400 40px Grenze')]);
   const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
@@ -67,7 +71,7 @@ async function draw({ id, pack, date, type }) {
   };
   text(card.name, 92, y + 850, look.name, 600);
   text(`${rarity.name} ${describe(card).toLowerCase()}, ${RACES[raceOf(id)].name}`, 42, y + 920, rarity.color, 400);
-  text(oddsText({ id, type }), 42, y + 985, '#ebe2cd', 400);
+  text(oddsText(pull), 42, y + 985, '#ebe2cd', 400);
   text(`Pack ${pack}, ${when(date)}`, 46, 1200, '#ebe2cd', 400);
   text(GAME.title, 58, 1284, '#ffc648', 600);
   return new Promise((done) => canvas.toBlob(done, 'image/png'));

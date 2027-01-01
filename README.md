@@ -6,9 +6,9 @@ Its working title was Bonewright, which is still the name of the repository and 
 saved data in the browser. To change the title, edit `data/theme.js`, `index.html`
 and `manifest.webmanifest`.
 
-**Status: all five milestones are built, plus Mythic passives, game levels, critical
-hits, the shards shop and multiplayer by invite. Packs, 102 cards, collection, shop,
-saving, races, the character builder, battles, music and a balance pass.**
+**Status: all five milestones are built, plus companions, Mythic passives, god packs, game
+levels, critical hits, the shards shop and multiplayer by invite. Packs, 114 cards,
+collection, shop, saving, races, the character builder, battles, music and a balance pass.**
 
 ## Run it on a computer
 
@@ -39,7 +39,7 @@ Tilt, installation, offline play and multiplayer need an `https://` address.
 
 Each push to `main` updates the site, and the next time the game is opened it is the new
 version. For offline play, open the game once online and leave it open for a minute while
-it saves the art (about 15 MB). See **Updates and offline play**.
+it saves the art (about 16 MB). See **Updates and offline play**.
 
 ### Same Wi-Fi (quick look only)
 
@@ -79,9 +79,10 @@ never loses or rerolls a card: reopening it continues at the next unflipped card
 ## Odds
 
 `data/odds.js` holds the odds, and the in-game odds page is calculated from the
-same numbers. Every card is an independent roll in `js/core/packs.js`. The tests
-simulate a million cards for each pack type and check that no normal code path
-can choose a rarity.
+same numbers. One roll decides whether a pack is a god pack (see **Packs**), and after that
+every card is an independent roll in `js/core/packs.js`. The tests simulate a million cards
+for each pack type, and 40,000 god packs, and check that no normal code path can choose a
+rarity.
 
 ## Packs
 
@@ -105,8 +106,20 @@ is in the list at the end. Closing the game half-way loses nothing.
 The rarest cards are Mythic: 1 in 10,000 cards in a Standard pack and 1 in 1,000 in a
 Gilded one. They are neither body parts nor abilities, see **Passives** below.
 
+### God packs
+
+Any pack, bought or won, turns out to be a god pack with a chance of 1 in 500. At least two
+of its cards are Legendary, and each of the others is rolled with odds of 65% Epic, 30%
+Legendary and 5% Mythic. It looks like any other pack until it is torn: then everything goes
+dark, light breaks out of it, and its name appears before the first card. A god pack among
+several is announced in the same way, and its cards have a golden frame in the list at the
+end. The numbers are `GOD_PACK` in `data/odds.js`. In whole simulated games they bring about
+40% more Legendaries than the ordinary odds alone.
+
+### Races and duplicates
+
 Each card pulled is attuned to one of the five races at random. It is 20% stronger
-(part stats or ability power) while the player is that race. The same card for
+(the stats of a part, the power of an ability or a companion) while the player is that race. The same card for
 another race is a separate card, but only one of them can be equipped at a time.
 A duplicate, the same card for the same race, is sold for shards at once and raises
 the card's level, up to 5. A pack in which every card is a duplicate pays back less than
@@ -115,14 +128,14 @@ not equipped can be sold for about a fifth of the duplicate price from its detai
 
 ## The collection
 
-There are 102 different cards, and each can be owned for each of the five races: 510 in
-all. The Collection shows how many of the 102 have been found. The first copy of a card
+There are 114 different cards, and each can be owned for each of the five races: 570 in
+all. The Collection shows how many of the 114 have been found. The first copy of a card
 that was never seen before is announced as a **New card**, and one for another race as a
 **New copy**.
 
 **Sets** on the Collection screen lists 30 card sets: every card of one rarity for one
 race. Owning a whole set at once pays Gilded packs, a single time: 1 for Commons, 2 for
-Uncommons, 3 for Rares, 5 for Epics, 10 for Legendaries and 20 for Mythics. Finding all 102
+Uncommons, 3 for Rares, 5 for Epics, 10 for Legendaries and 20 for Mythics. Finding all 114
 cards, for any race, pays 25 more. Tapping a set shows what is missing from it. A finished
 set stays finished if its cards are sold. The prizes are fixed and listed in the game, and
 the odds in packs never change because of them.
@@ -158,6 +171,39 @@ toughness, where a new player has 96 (`js/core/strength.js`). Before a card is e
 game shows how it would change that number: the power of an ability with an effect says
 little on its own. **Undo** brings back the previous build until something else is changed.
 
+## Companions
+
+A companion is a creature that stands next to the character, moves, and joins every fight by
+itself. It has its own space on the Character screen, which holds one. They only come as
+Rare, Epic and Legendary cards.
+
+| Companion | Power | Strikes | And |
+| --- | --- | --- | --- |
+| Coffin Cat (Rare) | 11 | every 2nd round | bleeding, 70% of the hit |
+| Grave Toad (Rare) | 17 | every 3rd round | poison, 110% of the hit |
+| Cinder Bat (Rare) | 11 | every 2nd round | burn, 80% of the hit |
+| Tomb Tortoise (Rare) | 10 | every 2nd round | defense +16 for its owner |
+| Skull Snail (Rare) | 13 | every 2nd round | speed −8 |
+| Grim Goose (Rare) | 19 | every 3rd round | attack −22 |
+| Bone Hound (Epic) | 13 | every 2nd round | heals its owner by 70% of the hit |
+| Hungry Chest (Epic) | 36 | every 3rd round | |
+| Mourning Moth (Epic) | 14 | every 2nd round | defense −20 |
+| Forgotten Doll (Epic) | 21 | every 3rd round | bleeding, 110% of the hit |
+| Crypt Dragon (Legendary) | 34 | every 3rd round | burn, 130% of the hit |
+| Little Cerberus (Legendary) | 13 | every round | |
+
+- It strikes right after its owner's own move, without using a turn. The small label at its
+  feet counts the rounds until then.
+- Its damage follows the formula under **Battles** with its own power. Body parts do not
+  change it, and it is never critical.
+- Its health, 12, 18 or 28 by rarity, is added to its owner's.
+- Against opponents matched to the player, a Rare one adds about 15 points to the chance to
+  win in percent, an Epic one 20 and a Legendary one 25 to 30.
+- Opponents have companions too. On level 1 these are Molly, Greta and Maura.
+
+`data/cards.js` holds the numbers, and `data/companions.js` how each one is put together,
+moves and strikes.
+
 ## Passives
 
 A Mythic card is a permanent passive. It has its own space on the Character screen,
@@ -169,8 +215,8 @@ which holds one, and is always on in battle without using a turn:
 | The Endless Wrath | Every hit deals 25% more damage | 30% | 36% |
 
 Like any card, each can be pulled attuned to any of the five races. The two are worth
-about the same: against equal opponents either turns a 57% chance to win into about 80%.
-Opponents never have one. `data/effects.js` holds their wording, `data/cards.js` their
+about the same: against opponents matched to the player, either adds 15 to 20 points to the
+chance to win in percent. Opponents never have one. `data/effects.js` holds their wording, `data/cards.js` their
 numbers.
 
 ## Levels
@@ -179,8 +225,8 @@ A game level takes two things, and the chip on the Battle screen shows how far a
 are:
 
 - **75 wins.** Every opponent has to be beaten three times with each of the five races.
-- **Different cards found:** 85 of the 102 for level 1, 90 for level 2 and 92 for each level
-  after that. No level waits for a Legendary or a Mythic: there are 92 cards up to Epic.
+- **Different cards found:** 90 of the 114 for level 1, 98 for level 2 and 102 for each level
+  after that. No level waits for a Legendary or a Mythic: there are 102 cards up to Epic.
 
 Every battle fought to the end pays 5 shards on level 1, won or lost. A win adds 5 for Erica,
 10, 15, 20, and 25 for Maura. Each level pays 20% of that more. The third win over an
@@ -195,7 +241,7 @@ hard:
 
 - **Opponents are matched to the player.** When a level begins, the strength of the
   player's best cards is averaged over all five races. Each opponent gets a share of
-  that (`share` in `data/opponents.js`), from 80% for Erica to 105% for Maura. Strength
+  that (`share` in `data/opponents.js`), from 80% for Erica to 106% for Maura. Strength
   is measured the same way for both sides, and the chance to win depends almost only
   on the ratio between the two, not on how high they are.
 - **They stay as they are during a level**, so new cards help at once.
@@ -222,7 +268,7 @@ any race on that level, and only the match-up changes.
 
 `js/core/battle.js` holds the rules. Only critical hits are left to chance. The faster side
 goes first each round, and the player wins ties. A turn uses one ability that is
-ready, or the basic attack. Abilities that lower speed can change who is faster, and
+ready, or the basic attack. In some rounds the companion strikes right after it. Abilities that lower speed can change who is faster, and
 then the side that went last in one round goes first in the next: two turns in a row, but
 never more, and still one turn each per round. It works the same for both sides.
 
@@ -331,11 +377,11 @@ stand-ins for them, in `tests/servers.js`.
 minute and prints five things: the win rate of every card against others of its
 rarity (44 to 57% is healthy), how often thoughtful play beats always tapping the
 biggest number, how many Standard packs it takes to beat each opponent on level 1 without
-Legendaries, how many fights and packs each level takes in whole games, and what each passive
-adds. A simulated player who opens every pack at once and equips the strongest cards
+Legendaries, how many fights and packs each level takes in whole games, and what each
+companion and passive adds. A simulated player who opens every pack at once and equips the strongest cards
 typically needs 80 to 100 fights for each level and opens 65 to 125 packs on it. One game in
-ten takes more than 125 fights for level 1. Always using the biggest number takes about 10%
-more fights. Using only **Equip best** for the own race takes two to six times as many,
+ten takes more than 110 fights for level 1. Always using the biggest number takes about 10%
+more fights. Using only **Equip best** for the own race takes two to three times as many,
 because a few cards for one race are much weaker: the two buttons on the Character screen
 show the strength each would give, and the stronger one stands out.
 
@@ -354,7 +400,7 @@ for all sound and one for music alone. Both stop when the game is in the backgro
 ## Test mode
 
 Open Settings and tap the version number seven times. Test mode can force a
-rarity, add packs and shards, unlock every card and shop item, and finish the current level,
+rarity, companions or god packs, add packs and shards, unlock every card and shop item, and finish the current level,
 with the wins and the cards it takes. It has its own save and never touches the real game. Its code is in `js/dev/`.
 
 ## Change the art and numbers
@@ -362,18 +408,20 @@ with the wins and the cards it takes. It has its own save and never touches the 
 | File | Contents |
 | --- | --- |
 | `data/theme.js` | Title, rarity names, colours, icons |
-| `data/cards.js` | All 102 cards, and which background each one uses |
+| `data/cards.js` | All 114 cards, and which background each one uses |
 | `data/opponents.js` | The five opponents: cards for low and high levels, share of the player's strength, rewards, pictures and movement |
 | `data/races.js` | The five races, which beats which, and their emblems |
 | `data/body.js` | How the character's limbs fit together |
+| `data/companions.js` | The parts of each companion, how they move, and how it strikes |
 | `data/effects.js` | What ability effects and passives do, in words |
 | `data/attacks.js` | How each ability attacks: movement, sound and what it breaks into |
-| `data/odds.js` | Pack types: size, price, odds and art |
+| `data/odds.js` | Pack types: size, price, odds and art, and the odds of a god pack |
 | `data/balance.js` | Balance numbers, critical hits, how long a level is, card set prizes, what duplicates and sold cards pay |
 | `data/items.js`, `data/celebrations.js` | The shards shop: items, prices and movements |
 | `art/` | Card backgrounds and transparent subjects, `card-back.webp`, `shop.webp` (behind the shopkeeper), `shop-counter.webp` (in front), `keeper-*.webp` (her layers), `pack-*.webp` (foil packs and their highlights), `foe-*.webp` (opponents) |
 | `art/small/` | The same card art at 40% size, for grids |
 | `art/fx/` | Small pictures for attacks and effects |
+| `art/body/`, `art/pet/` | The limbs of the characters, and the parts of the companions |
 
 Replace a WebP file in `art/` with one of the same name and shape, and its copy in
 `art/small/` too.
@@ -387,6 +435,8 @@ Playwright. The game itself does not. For the cards, `tools/art-more.mjs` holds 
 drawings, `tools/art-scenes.mjs` the backgrounds, `tools/art-finery.mjs` the gems and
 metalwork and `tools/shine.mjs` the light. After changing the drawing of a body part, run
 `node tools/make-art.mjs --body [card-id ...]` as well, so the character wears the new one.
+`tools/art-pets.mjs` holds the companions, each drawn in parts, and
+`node tools/make-art.mjs --pets [card-id ...]` makes the pictures of these parts.
 
 The shop is a 3D scene rendered with Blender: `tools/shop-products.mjs` prints the
 boxes and packs from the game's cards, `tools/make-shop-scene.py` renders them and
@@ -404,7 +454,7 @@ opponent pictures into layers, and `js/ui/portrait.js` moves them.
   | --- | --- | --- |
   | Common | Rough ink on stained paper | One of 3 bare graveyards |
   | Uncommon | Cleaner, with a little warm light | One of 6 in moss green and bronze |
-  | Rare | Silver scrollwork, sapphires and cold light | One of 10 moonlit places, shared by two cards |
+  | Rare | Silver scrollwork, sapphires and cold light | One of 13 moonlit places, shared by two cards |
   | Epic | Gold, amethysts and a violet glow | Its own |
   | Legendary | Gold leaf, rubies and a golden outline | Its own, full height, under a band of rainbow foil |
   | Mythic | Bone, gold and rubies | Its own, full height, in a frame of bones |

@@ -2,7 +2,9 @@
 // of any race. Used by the two buttons on the Character screen.
 import { ABILITIES_PER_PART, ATTUNED, PART_MULTIPLIER, SLOTS } from '../../data/balance.js';
 import { baseOf, cardOf } from './copies.js';
-import { abilityWorth, isMatched, levelScale, partStats } from './game.js';
+import { yourFighter } from './fighter.js';
+import { abilityWorth, isMatched, levelScale, OWN_SPACE, partStats } from './game.js';
+import { strengthOf } from './strength.js';
 
 const MATCHED = 1e6; // a card of the player's race always comes before any other
 
@@ -89,9 +91,20 @@ export function bestPassive(state, raceFirst = true) {
   return all.sort((a, b) => worth(b) - worth(a) || (b === state.passive) - (a === state.passive) || a.localeCompare(b))[0] ?? null;
 }
 
-/** Everything a player can equip: the loadout and the passive. */
-export const bestBuild = (state, raceFirst = true) => ({ loadout: bestLoadout(state, raceFirst), passive: bestPassive(state, raceFirst) });
-export const sameBuild = (a, b) => a.passive === b.passive && sameLoadout(a.loadout, b.loadout);
+/** The companion that makes this loadout the strongest, or null if none is owned. */
+export function bestCompanion(state, loadout, raceFirst = true) {
+  const worth = (companion) => strengthOf(yourFighter({ ...state, loadout, companion, passive: null })) + (raceFirst && isMatched(state, companion) ? MATCHED : 0);
+  const all = Object.keys(state.cards).filter((key) => cardOf(key).kind === 'companion').map((key) => [key, worth(key)]);
+  return all.sort(([a, x], [b, y]) => y - x || (b === state.companion) - (a === state.companion) || a.localeCompare(b))[0]?.[0] ?? null;
+}
+
+/** Everything a player can equip: the loadout, the companion and the passive. */
+export function bestBuild(state, raceFirst = true) {
+  const loadout = bestLoadout(state, raceFirst);
+  return { loadout, companion: bestCompanion(state, loadout, raceFirst), passive: bestPassive(state, raceFirst) };
+}
+export const buildOf = ({ loadout, companion, passive }) => ({ loadout, companion, passive });
+export const sameBuild = (a, b) => OWN_SPACE.every((space) => a[space] === b[space]) && sameLoadout(a.loadout, b.loadout);
 
 /** Equips the best cards. Returns false if they already are. */
 export function equipBest(state, raceFirst = true) {

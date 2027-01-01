@@ -1,5 +1,6 @@
-// All 102 cards: 100 parts and abilities, and 2 Mythic passives. After changing numbers, run  node tools/balance.mjs  to see whether
-// any card has become too strong or too weak.
+// All 114 cards: 100 parts and abilities, 12 companions, and 2 Mythic passives. After
+// changing numbers, run  node tools/balance.mjs  to see whether any card has become too
+// strong or too weak.
 //
 // Pictures live in art/<id>.webp, with a small copy in art/small/<id>.webp for
 // grids. The rarer a card, the more its background is its own: Commons share three scenes
@@ -21,11 +22,18 @@ const part = (rarity) => (id, name, slot, health, attack, defense, speed, scene)
 const ability = (rarity) => (id, name, slots, power, cooldown, effect = null, scene) =>
   make(rarity, 'ability', id, name, { slots: slots.split(' '), power, cooldown, effect }, scene);
 
+// id, name, power, every how many rounds it strikes, [effect, amount, turns], health. A companion
+// strikes by itself after its owner's turn, and its health is added to its owner's.
+// Companions are Rare or better. How they look and move is in companions.js.
+const companion = (rarity) => (id, name, power, every, effect, health, scene) =>
+  make(rarity, 'companion', id, name, { power, every, effect, stats: { health } }, scene);
+
 // id, name, [passive, amount], see PASSIVES in effects.js
 const passive = (id, name, what) => make('mythic', 'passive', id, name, { passive: what });
 
 const cp = part('common'), up = part('uncommon'), rp = part('rare'), ep = part('epic'), lp = part('legendary');
 const ca = ability('common'), ua = ability('uncommon'), ra = ability('rare'), ea = ability('epic'), la = ability('legendary');
+const rf = companion('rare'), ef = companion('epic'), lf = companion('legendary');
 
 export const CARDS = [
   // ----- Common: 16 body parts, 4 per slot -----
@@ -116,6 +124,13 @@ export const CARDS = [
   ra('sapphire-wyrm', 'Sapphire Wyrm', 'torso arms', 16, 2, ['poison', 120, 3], 'tide'),
   ra('midnight-hourglass', 'Midnight Hourglass', 'torso legs', 18, 2, ['guard', 34, 2], 'clock'),
   ra('ghost-lantern', 'Ghost Lantern', 'head arms', 16, 1, ['burn', 100, 2], 'snow'),
+  // ----- Rare: 6 companions -----
+  rf('coffin-cat', 'Coffin Cat', 11, 2, ['bleed', 70, 2], 12, 'crypt'),
+  rf('grave-toad', 'Grave Toad', 17, 3, ['poison', 110, 2], 12, 'pond'),
+  rf('cinder-bat', 'Cinder Bat', 11, 2, ['burn', 80, 2], 12, 'rafters'),
+  rf('tomb-tortoise', 'Tomb Tortoise', 10, 2, ['guard', 16, 2], 12, 'crypt'),
+  rf('skull-snail', 'Skull Snail', 13, 2, ['slow', 8, 2], 12, 'pond'),
+  rf('grim-goose', 'Grim Goose', 19, 3, ['weaken', 22, 2], 12, 'rafters'),
 
   // ----- Epic: 6 body parts -----
   ep('thousand-eye-cowl', 'Thousand-Eye Cowl', 'head', 35, 16, 11, 12),
@@ -131,6 +146,11 @@ export const CARDS = [
   ea('cathedral-bell', 'Cathedral Bell', 'torso head', 31, 3, ['weaken', 34, 2]),
   ea('abyssal-eye', 'Abyssal Eye', 'head', 30, 3, ['sunder', 30, 2]),
   ea('crimson-grimoire', 'Crimson Grimoire', 'head arms', 23, 2, ['burn', 110, 2]),
+  // ----- Epic: 4 companions -----
+  ef('bone-hound', 'Bone Hound', 13, 2, ['heal', 70], 18),
+  ef('hungry-chest', 'Hungry Chest', 36, 3, null, 18),
+  ef('mourning-moth', 'Mourning Moth', 14, 2, ['sunder', 20, 2], 18),
+  ef('forgotten-doll', 'Forgotten Doll', 21, 3, ['bleed', 110, 2], 18),
 
   // ----- Legendary: 4 body parts, 1 per slot -----
   lp('hollow-king', 'The Hollow King', 'head', 44, 20, 16, 9),
@@ -142,6 +162,9 @@ export const CARDS = [
   la('final-toll', 'The Final Toll', 'torso head', 41, 3, ['weaken', 45, 3]),
   la('moon-devourer', 'Moon Devourer', 'head legs', 35, 3, ['heal', 90]),
   la('the-blank-page', 'The Blank Page', 'head arms', 40, 3, ['sunder', 36, 3]),
+  // ----- Legendary: 2 companions -----
+  lf('crypt-dragon', 'Crypt Dragon', 34, 3, ['burn', 130, 2], 28),
+  lf('little-cerberus', 'Little Cerberus', 13, 1, null, 28),
 
   // ----- Mythic: 2 permanent passives, one for healing and one for damage -----
   passive('undying-heart', 'The Undying Heart', ['mend', 5]),
